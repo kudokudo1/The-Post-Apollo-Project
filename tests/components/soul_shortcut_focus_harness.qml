@@ -12,6 +12,8 @@ Window {
     Item{objectName:"soulTestHeader";anchors.top:parent.top;width:90;height:20;z:300;activeFocusOnTab:true
         Keys.onPressed:event=>work.routePanelShortcut(event)
     }
+    function prepareRail(){layout.setRailVisible("upper-2",true);layout.setPaneMode(3,2);}
+    function placementState(){return JSON.stringify({kind:work.placingKind,preview:work.placementPreview,rail:layout.paneLocation(3)});}
     function resetHotkeys(){layout.shortcutDraft.resetRow("open-hotkeys");}
     function setHelp(value){work.helpOpen=value;}
     function walk(i,name){if(i.objectName===name)return i;for(const c of i.children){const r=walk(c,name);if(r)return r;}return null;}

@@ -42,7 +42,7 @@ ShellRoot{
      if(!h.require(manager.mapToItem(work,0,0).x<gear.mapToItem(work,0,0).x&&h.get("soulArtboardTabList").count===1&&a.boardIds.length===1
         &&pane(1).height===480&&stack("left-outer").height>pane(1).height+30&&h.get("soulPaneEnd_1")
         &&band.y>=tabs.y+tabs.height&&band.y+band.height<=h.get("soulWorkspaceHorizontalBar").y&&band.x+band.width<=viewArea.x
-        &&top.maximumValue===200&&top.currentValue===10&&bottom.maximumValue===100&&bottom.currentValue===100
+        &&top.maximumValue===1000&&top.currentValue===10&&bottom.maximumValue===100&&bottom.currentValue===100
         &&top.verticalTrackPaint===null&&bottom.verticalTrackPaint!==null&&h.get("soulStrokeOpacityGuideTrack")?.height>0
         &&top.quietVerticalGripLight&&top.emissiveVerticalRail&&top.insetMetalVerticalTrack&&top.compactVerticalStep&&top.slimVerticalTrack,
         "real initial artboard, independent pane1 gap, central faders and exact stacked PX6 geometry with guide paint only on opacity"))return;
@@ -55,8 +55,8 @@ ShellRoot{
    if(h.step===7){if(!h.require(Math.abs(pane(1).height-410)<2&&Math.abs(pane(2).height-h.snapshot.pane2)<1&&Math.abs(pane(3).height-h.snapshot.pane3)<1,"independent only pane 1 shrinks, neighbor untouched"))return;h.drag(h.get("soulPaneEnd_4"),0,-60);h.step++;return;}
    if(h.step===8){if(!h.require(Math.abs(pane(4).height-(h.snapshot.pane4-60))<2&&Math.abs(pane(2).height-h.snapshot.pane2)<2&&Math.abs(pane(3).height-h.snapshot.pane3)<2&&pane(4).y+pane(4).height<stack("left-inner").height-50,"last pane independent gap, siblings unchanged"))return;
       h.dragFader(top,100);h.step++;return;}
-   if(h.step===9){if(!h.require(Math.abs(d.activeStroke.thickness-100)<3&&top.currentValue===d.activeStroke.thickness&&h.get("soulStrokeReadout_thickness").text===d.activeStroke.thickness+"px","actual midpoint thickness px"))return;
-      const fill=h.get("soulStrokeIndicatorFill_thickness");if(!h.require(Math.abs(fill.width/fill.parent.width-d.activeStroke.thickness/200)<.01,"top actual level indicator"))return;
+   if(h.step===9){if(!h.require(Math.abs(d.activeStroke.thickness-100)<3&&top.currentValue===d.activeStroke.thickness&&h.get("soulStrokeReadout_thickness").text===d.activeStroke.thickness+"px","actual pointer thickness px within full 1000px brush range"))return;
+      const fill=h.get("soulStrokeIndicatorFill_thickness");if(!h.require(Math.abs(fill.width/fill.parent.width-d.activeStroke.thickness/1000)<.01,"top actual level indicator"))return;
       h.dragFader(bottom,40);h.step++;return;}
    if(h.step===10){if(!h.require(Math.abs(d.activeStroke.opacity-40)<3&&h.get("soulStrokeReadout_opacity").text===d.activeStroke.opacity+"%"&&JSON.stringify(a.boards)===h.snapshot.board,"actual opacity percentage, no artboard mutation"))return;
       h.snapshot.thickness=d.activeStroke.thickness;h.snapshot.opacity=d.activeStroke.opacity;if(h.click(actualBtn))h.step++;return;}

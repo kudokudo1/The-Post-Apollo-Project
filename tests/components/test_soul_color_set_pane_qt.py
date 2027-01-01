@@ -45,8 +45,8 @@ QTest.qWait(100)
 assert state()["name"]=="studio",(state(),field.property("text"),field.hasActiveFocus())
 click("soulPane4TopButton_2");assert w.property("writes")==1 and not state()["dirty"] and state()["record"]["sets"][0]["name"]=="studio"
 click("soulPane4Choice");QTest.qWait(100)
-# Select next actual dropdown item with keyboard; activation uses same native combo.
-QTest.keyClick(w,Qt.Key_Down);QTest.keyClick(w,Qt.Key_Return);QTest.qWait(200)
+# Actual second dropdown entry is now bounded inside the same window.
+click("soulPane4ChoiceOption_2");QTest.qWait(200)
 assert state()["id"]=="set-2" and state()["colors"]==[]
 print("SOUL_COLOR_SET_PANE_PASS canonical top/bottom SD artwork and exact positions, native ink add/dedup/recall/name/save receipt, dropdown switches actual named set")
 # Create a second distinct draft, then switch back without committing either.

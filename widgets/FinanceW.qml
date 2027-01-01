@@ -430,7 +430,21 @@ PanelWindow {
     // Keyboard follows the shared Post-Apollo control grammar. The two
     // future slots never enter the keyboard selection cycle.
     property string navigationZone: "main"
-    property int navigationIndex: 0
+    // Main navigation starts on the actual Budget mode, not the first
+    // (Banking) row. Hotkey admission is not a keyboard hover by itself.
+    property int navigationIndex: 1
+    property bool modeRailKeyboardPrimary: false
+    property point modeRailPointerScene: Qt.point(-10000,-10000)
+    function observeModeRailPointer(position) {
+        if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+        if (position.x !== modeRailPointerScene.x || position.y !== modeRailPointerScene.y)
+            modeRailKeyboardPrimary = false;
+        modeRailPointerScene = position;
+    }
+    function synchronizeMainNavigation() {
+        navigationZone = "main";
+        navigationIndex = Math.max(0, activeMainModes().findIndex(mode=>mode.id===selectedMainMode));
+    }
     // Presentation-only selector samples: no finance service, transaction
     // mutation, storage writer or persistent account selection.
     property string selectorPreviewActive: "a"
@@ -443,6 +457,7 @@ PanelWindow {
     }
 
     function cycleMainMode(direction) {
+        modeRailKeyboardPrimary = true;
         const modes = activeMainModes();
         const at = Math.max(0, modes.findIndex(function(mode) {
             return mode.id === selectedMainMode;
@@ -457,6 +472,7 @@ PanelWindow {
     function cycleBudgetSubMode(direction) {
         if (selectedMainMode !== "budget")
             return;
+        modeRailKeyboardPrimary = false;
         const at = Math.max(0, budgetSubModes.findIndex(function(mode) {
             return mode.id === selectedBudgetSubMode;
         }));
@@ -495,6 +511,8 @@ PanelWindow {
     Connections {
         target: root
         function onSelectedMainModeChanged() {
+            if(root.navigationZone==="main" || root.selectedMainMode!=="budget")
+                root.synchronizeMainNavigation();
             if(root.selectedMainMode!=="budget") {
                 envelopeMovePreviewPane.clear();
                 expenseCategoryPreviewPane.clear();
@@ -506,6 +524,8 @@ PanelWindow {
             });
         }
         function onSelectedBudgetSubModeChanged() {
+            if(root.navigationZone==="sub")
+                root.navigationIndex=Math.max(0,root.budgetSubModes.findIndex(mode=>mode.id===root.selectedBudgetSubMode));
             if(root.selectedBudgetSubMode!=="budget") {
                 envelopeMovePreviewPane.clear();
                 expenseCategoryPreviewPane.clear();
@@ -624,6 +644,9 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
+        modeRailKeyboardPrimary = false;
+        modeRailPointerScene = Qt.point(-10000,-10000);
+        synchronizeMainNavigation();
         if (menuOpen) {
             // Refresh on each real closed → open transition, not shell boot.
             financeBudget.refresh();
@@ -1003,20 +1026,26 @@ PanelWindow {
             width: 102
             spacing: 8
 
+            // Same passive rail-level input handoff as the Clock: synthetic
+            // stationary hover updates cannot erase real keyboard primary.
+            HoverHandler {
+                target: null
+                onPointChanged: if (hovered) root.observeModeRailPointer(point.scenePosition)
+            }
             Repeater {
                 model: root.mainModes
 
                 ModeButton {
                     id: mainModeButton
+                    objectName: "financeMainMode_" + modelData.id
                     required property var modelData
                     required property int index
                     width: mainModeRail.width
                     height: 55
                     interactive: !modelData.future
                     selected: root.selectedMainMode === modelData.id
-                    keyboardActive: root.standardKeysAvailable
-                    keyboardSelected: root.navigationZone === "main"
-                                      && root.navigationIndex === index
+                    keyboardActive: root.standardKeysAvailable && root.modeRailKeyboardPrimary
+                    keyboardSelected: keyboardActive && selected
                     opacity: modelData.future ? 0.42 : 1.0
                     customArtwork: true
                     customPrimaryGlowSource: mainIcon
@@ -1153,6 +1182,7 @@ PanelWindow {
                     }
 
                     onTriggered: {
+                        root.modeRailKeyboardPrimary = false;
                         root.selectMainMode(modelData.id);
                         root.navigationZone = "main";
                         root.navigationIndex = index;
@@ -1275,6 +1305,7 @@ PanelWindow {
 
                     ActionButton {
                         id: budgetSubButton
+                        objectName: "financeBudgetSubMode_" + modelData.id
                         required property var modelData
                         required property int index
                         readonly property color identityColor:
@@ -1289,7 +1320,7 @@ PanelWindow {
                         selected: root.selectedBudgetSubMode === modelData.id
                         keyboardSelected: root.standardKeysAvailable
                                           && root.navigationZone === "sub"
-                                          && root.navigationIndex === index
+                                          && selected
                         accentColor: identityColor
                         idleForegroundColor: identityColor
                         hoverForegroundColor: identityColor
@@ -1299,7 +1330,12 @@ PanelWindow {
                         hoverContentGlowColor: identityGlow
                         pressedContentGlowColor: identityGlow
                         selectedContentGlowColor: identityGlow
-                        contentGlowSource: subIcon
+                        // DropShadow also paints the foreground. Its mapped
+                        // source can become displaced on compact/wide reflow.
+                        // Use one exact visible glyph plus a local blurred
+                        // hidden ink mask, retaining the original halo hue.
+                        contentGlowEnabled: false
+                        contentGlowSource: null
                         idleSoftGlowColor: identityGlow
                         hoverSoftGlowColor: identityGlow
                         pressedSoftGlowColor: identityGlow
@@ -1309,61 +1345,37 @@ PanelWindow {
                         selectedBorderColor: identityColor
 
                         Item {
-                            id: subIcon
+                            id: subIconSlot
                             anchors.top: parent.top
                             anchors.topMargin: 10
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width - 8
                             height: 35
-
-                            GohuText {
-                                anchors.centerIn: parent
-                                visible: !modelData.core
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData.icon
-                                textFormat: Text.PlainText
-                                font.pixelSize: 22
-                                fontSizeMode: Text.Fit
-                                minimumPixelSize: 12
-                                color: budgetSubButton.foregroundColor
+                            FinanceBudgetGlyph {
+                                id: subGlowMask
+                                objectName: "financeBudgetMask_" + budgetSubButton.modelData.id
+                                anchors.fill: parent
+                                modelData: budgetSubButton.modelData
+                                ink: budgetSubButton.identityGlow
+                                visible: false
                             }
-
-                            Row {
-                                id: subGlyphParts
-                                anchors.centerIn: parent
-                                visible: !!modelData.core
-                                spacing: 0
-                                scale: Math.min(1, subIcon.width
-                                                / Math.max(1, implicitWidth))
-
-                                GohuText {
-                                    // Keep small ornaments centered on the larger core glyph.
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.prefix || ""
-                                    font.pixelSize: 12
-                                    color: budgetSubButton.foregroundColor
-                                }
-                                // Same Gohu dollar size used by Main Budget.
-                                GohuText {
-                                    visible: !!modelData.dollar
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.dollar || ""
-                                    font.pixelSize: 24
-                                    color: budgetSubButton.foregroundColor
-                                }
-                                GohuText {
-                                    text: modelData.core || ""
-                                    font.pixelSize: 31
-                                    color: budgetSubButton.foregroundColor
-                                }
-                                GohuText {
-                                    // Keep small ornaments centered on the larger core glyph.
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.suffix || ""
-                                    font.pixelSize: 12
-                                    color: budgetSubButton.foregroundColor
-                                }
+                            SafeGaussianBlur {
+                                objectName: "financeBudgetIconGlow_" + budgetSubButton.modelData.id
+                                anchors.fill: subGlowMask
+                                safeSource: subGlowMask
+                                requestedVisible: budgetSubButton.visible
+                                    && budgetSubButton.effectiveContentGlowOpacity > 0
+                                radius: budgetSubButton.contentGlowRadius
+                                samples: budgetSubButton.contentGlowSamples
+                                opacity: budgetSubButton.effectiveContentGlowOpacity
+                                transparentBorder: true
+                            }
+                            FinanceBudgetGlyph {
+                                id: subIcon
+                                objectName: "financeBudgetIcon_" + budgetSubButton.modelData.id
+                                anchors.fill: parent
+                                modelData: budgetSubButton.modelData
+                                ink: budgetSubButton.foregroundColor
                             }
                         }
 
@@ -1380,6 +1392,7 @@ PanelWindow {
                         }
 
                         onLeftClicked: {
+                            root.modeRailKeyboardPrimary = false;
                             root.selectedBudgetSubMode = modelData.id;
                             root.navigationZone = "sub";
                             root.navigationIndex = index;

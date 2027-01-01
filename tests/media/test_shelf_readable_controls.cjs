@@ -29,7 +29,8 @@ const outlet=q.slice(q.indexOf('MediaEjectButton {'),q.indexOf('objectName:"shel
 assert.match(outlet,/objectName:"shelfSetOutEject"/);
 assert.match(outlet,/ejectMaterial:root.material/);
 assert.match(outlet,/root.sendOut\(ticket\)/);
-assert.match(outlet,/root.showOutletChoices\(ticket\)/);
+assert.match(outlet,/acceptedButtons:Qt.LeftButton/);
+assert.doesNotMatch(q,/showOutletChoices|shelfSetOutChoices|RIGHT-CLICK \/\/ OTHER CARRIER/);
 for (const id of ["cassette","fileOutlet","cd","dvd"]) assert.match(q,new RegExp(id+"Requested\\(ticket.row\\)"));
 assert.match(q,/objectName: "shelfSendOpticalUsb"/);
 assert.match(q,/objectName:"shelfWriteCdr"/);
@@ -38,4 +39,4 @@ assert.match(owner,/cdAvailable: !root.soulPickerActive && root.fileOutletAvaila
 assert.match(owner,/!pendingTape && !pendingCd && !pendingDisc && !pendingCassetteIssue && !pendingFileOutlet/);
 assert.match(q,/width: root.galleryMode&&root.gridMode \? Math.max\(0,Math.min\(root.galleryIconSize,parent.width-8\)\)\s*: root.gridMode \? root.mediaIconSize : root.rowIconSize/);
 assert.match(q,/id: listingRail[\s\S]*?flickable: files/);
-console.log("PASS adaptive Shelf typography, measured button faces, shared PX-5 Eject, explicit alternate route, and unchanged source callbacks.");
+console.log("PASS adaptive Shelf typography, measured button faces, shared PX-5 Eject, automatic contextual route, and unchanged source callbacks.");

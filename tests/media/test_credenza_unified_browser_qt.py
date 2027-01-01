@@ -148,15 +148,17 @@ Window {
         glyph=visual(item,"mediaDeckEjectArtwork");assert glyph and glyph.property("symbol")=="eject"
         assert not any(visual(w.contentItem(),old) for old in ("shelfSetOutFile","shelfSetOutCassette","shelfSetOutCd","shelfSetOutDvd"))
         return item
-    def choose_alternative(route):
+    def no_alternative():
         before=w.property("outletRequests")
         click("shelfSetOutEject",Qt.RightButton)
         assert w.property("outletRequests")==before
-        choice=visual(w.contentItem(),"shelfSetOutChoice_"+route);assert choice and choice.property("available"),route
-        if os.environ.get("PA_CREDENZA_EJECT_CHOICES") and layout.property("outletRoute")=="cd":
-            QTest.qWait(100);w.grabWindow().save(os.environ["PA_CREDENZA_EJECT_CHOICES"])
-        click("shelfSetOutChoice_"+route)
-        assert w.property("outletRequests")==before+1 and w.property("requested")==route
+        key=visual(w.contentItem(),"shelfSetOutEject")
+        key.forceActiveFocus()
+        QTest.keyClick(w,Qt.Key_Menu,Qt.NoModifier);wait()
+        QTest.keyClick(w,Qt.Key_F10,Qt.ShiftModifier);wait()
+        assert w.property("outletRequests")==before
+        assert not visual(w.contentItem(),"shelfSetOutChoices")
+        assert not visual(w.contentItem(),"shelfSetOutChoice_file")
     unavailable=outlet("",False)
     before=w.property("outletRequests");click("shelfSetOutEject");assert w.property("outletRequests")==before
     place("Music");assert finish_scan()==0
@@ -165,7 +167,7 @@ Window {
         QTest.mouseMove(w,QPointF(1,1).toPoint());wait(180)
         w.grabWindow().save(os.environ["PA_CREDENZA_EJECT_WIDE"])
     row=request("shelfSetOutEject","cd")
-    choose_alternative("file")
+    no_alternative()
     # Actual established no-follow media helper admits a real PCM file with
     # the exact native row's identity and observed modified timestamp.
     verify=subprocess.run(["/usr/bin/python3","-B",str(repo/"scripts/media/credenza_media_source.py"),"cd",row["path"],current(),*row["identity"],str(int(row["sizeBytes"])),row["modifiedExact"]],capture_output=True,text=True,check=True)
@@ -201,7 +203,7 @@ Window {
     assert open_file.property("accentColor").name()=="#ed981a"
     place("Videos");finish_scan();select("edit.mp4")
     outlet("dvd");available("shelfSendOpticalUsb",True)
-    request("shelfSetOutEject","dvd");choose_alternative("file");request("shelfSendOpticalUsb","usb")
+    request("shelfSetOutEject","dvd");no_alternative();request("shelfSendOpticalUsb","usb")
     place("Home");finish_scan();select("Private");outlet("cassette");request("shelfSetOutEject","cassette")
     open_folder=visual(w.contentItem(),"shelfOpenFolder")
     assert visual(open_folder,"openKeyArtwork") and open_folder.property("openKey"),"actual selected folder Open hardware"
@@ -231,4 +233,4 @@ Window {
     for name in ("shelfSetOutEject","shelfSendOpticalUsb"):
         assert visual(w.contentItem(),name),name
     w.close()
-print("CREDENZA_UNIFIED_NATIVE_PASS single listing/history, list/grid/gallery selection, ordinary file vs pinned media receipt, actual PCM admission, single PX-5 Eject routes; explicit alternate, held-selection refusal, keyboard, separate write/USB")
+print("CREDENZA_UNIFIED_NATIVE_PASS single listing/history, list/grid/gallery selection, ordinary file vs pinned media receipt, actual PCM admission, single PX-5 Eject routes; automatic carrier, no alternate popup, held-selection refusal, keyboard, separate write/USB")

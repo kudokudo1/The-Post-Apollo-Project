@@ -10,24 +10,23 @@ function exactRow(row, folder) {
     return Array.isArray(row.identity)&&row.identity.length===2
         && row.identity.every(part=>/^[0-9]+$/.test(part));
 }
-function choices(row, folder, options) {
-    if (!options || options.blocked || !exactRow(row,folder)) return [];
+function route(row, folder, options) {
+    if (!options || options.blocked || !exactRow(row,folder)) return null;
     if (row.kind==="d"&&row.isDir) {
-        return options.cassette ? [{id:"cassette",label:"SET OUT CASSETTE"}] : [];
+        return options.cassette ? {id:"cassette",label:"SET OUT CASSETTE"} : null;
     }
-    if (row.kind!=="f"||row.isDir||!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<0||!row.modifiedExact) return [];
-    const out=[];
-    // Prefer the admitted typed carrier. The original passive file carrier
-    // remains a deliberate alternate under the same key.
-    if(options.cd)out.push({id:"cd",label:"SET OUT CD"});
-    if(options.dvd)out.push({id:"dvd",label:"SET OUT DVD"});
-    if(options.file)out.push({id:"file",label:"SET OUT FILE"});
-    return out;
+    if (row.kind!=="f"||row.isDir||!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<0||!row.modifiedExact) return null;
+    // Prefer the single admitted typed carrier, otherwise the ordinary
+    // passive file route if admitted. No alternative or prompt is offered.
+    if(options.cd)return {id:"cd",label:"SET OUT CD"};
+    if(options.dvd)return {id:"dvd",label:"SET OUT DVD"};
+    if(options.file)return {id:"file",label:"SET OUT FILE"};
+    return null;
 }
 function ticket(row,folder,route) {
     return row&&route ? Object.freeze({row,folder,route:route.id}) : null;
 }
-function current(ticket, row, folder, routes, routeId) {
+function current(ticket, row, folder, route) {
     return !!ticket && ticket.row===row && ticket.folder===folder
-        && routes.some(route=>route.id===(routeId||ticket.route));
+        && !!route && route.id===ticket.route;
 }

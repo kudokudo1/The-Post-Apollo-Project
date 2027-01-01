@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/MediaFormatArtwork.js" as Formats
@@ -116,37 +115,32 @@ FocusScope {
         && [homePath,homePath+"/Music",homePath+"/Videos"].includes(currentPath)
     readonly property bool canSetOutDvd: mediaActionRow && dvdAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name) && MediaBrowse.typedDvdFolder(currentPath,homePath)
-    // One physical Eject key. These are only current admitted UI choices;
+    // One physical Eject key. This is the single current admitted route;
     // CredenzaW's existing exact asynchronous owner remains authoritative.
     readonly property bool writingToOptical: writeCdrVisible && /\.wav$/i.test(selectedEntry?.name ?? "")
     readonly property bool canWriteCdr: writingToOptical && writeCdrAvailable && !scanning
         && !soulImagePicker && !editAction && mediaActionRow && Formats.audioSeatAllowed(selectedEntry?.name)
-    readonly property var outletRoutes: Outlet.choices(selectedEntry,currentPath,{
+    readonly property var outletDefault: Outlet.route(selectedEntry,currentPath,{
         blocked:soulImagePicker||scanning||!!editAction,
         cassette:cassetteFolderSelected&&cassetteAvailable,
         file:regularOutletRow&&fileOutletAvailable,
         cd:!writingToOptical&&cdAvailable&&mediaActionRow&&Formats.audioSeatAllowed(selectedEntry?.name),
         dvd:canSetOutDvd
     })
-    readonly property var outletDefault: outletRoutes[0]??null
     readonly property string outletRoute: outletDefault?.id??""
     readonly property string outletFeedback: outletRoute==="cassette"?cassetteFeedback:
         outletRoute==="cd"?cdFeedback:outletRoute==="dvd"?dvdFeedback:fileOutletFeedback
     function captureOutlet(){return Outlet.ticket(selectedEntry,currentPath,outletDefault)}
-    function outletCurrent(ticket,routeId=""){return Outlet.current(ticket,selectedEntry,currentPath,outletRoutes,routeId)}
-    function sendOut(ticket,routeId="") {
-        const id=routeId||ticket?.route;
-        if(!outletCurrent(ticket,id))return false;
+    function outletCurrent(ticket){return Outlet.current(ticket,selectedEntry,currentPath,outletDefault)}
+    function sendOut(ticket) {
+        const id=ticket?.route;
+        if(!outletCurrent(ticket))return false;
         if(id==="cassette")cassetteRequested(ticket.row);
         else if(id==="file")fileOutletRequested(ticket.row);
         else if(id==="cd")cdRequested(ticket.row);
         else if(id==="dvd")dvdRequested(ticket.row);
         else return false;
         return true;
-    }
-    function showOutletChoices(ticket) {
-        if(!outletCurrent(ticket)||outletRoutes.length<2)return false;
-        outletChoices.ticket=ticket;outletChoices.open();return true;
     }
     required property var fileProvider
     readonly property string currentPath: fileProvider.currentDir
@@ -1428,10 +1422,11 @@ FocusScope {
                         ejectMaterial:root.material
                         available:!!root.outletDefault
                         visible:!root.soulImagePicker
+                        acceptedButtons:Qt.LeftButton
                         keyboardActivationSignal:"leftClicked"
                         activeFocusOnTab:available
                         Accessible.name:root.outletDefault?.label??"Set out selected item"
-                        Accessible.description:root.outletRoutes.length>1?"Right-click or Menu key for another admitted carrier.":"Eject the selected item as its displayed carrier."
+                        Accessible.description:"Eject the selected item as its displayed carrier."
                         property var pressedOutlet:null
                         onPressedChanged:if(pressed)pressedOutlet=root.captureOutlet()
                         onAvailableChanged:if(!available){pressedOutlet=null;keyboardPressPaint=false}
@@ -1441,13 +1436,9 @@ FocusScope {
                             pressedOutlet=null;
                             if(ticket?.route===root.outletRoute)root.sendOut(ticket);
                         }
-                        onRightClicked:event=>{const ticket=pressedOutlet;pressedOutlet=null;root.showOutletChoices(ticket)}
                         Accessible.onPressAction:if(available)root.sendOut(root.captureOutlet())
                         Keys.onPressed:event=>{
                             if(!available)return;
-                            if(event.key===Qt.Key_Menu||(event.key===Qt.Key_F10&&event.modifiers===Qt.ShiftModifier)){
-                                root.showOutletChoices(root.captureOutlet());event.accepted=true;return;
-                            }
                             if([Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)&&event.modifiers===Qt.NoModifier){
                                 if(!event.isAutoRepeat)keyboardPressPaint=true;event.accepted=true;
                             }
@@ -1486,7 +1477,7 @@ FocusScope {
                         }
                         GohuText {
                             Layout.fillWidth:true;Layout.minimumWidth:0
-                            text:root.outletFeedback||(root.outletRoutes.length>1?"RIGHT-CLICK // OTHER CARRIER":"")
+                            text:root.outletFeedback
                             font.pixelSize:root.readable(9);color:Colors.white;opacity:.78
                             elide:Text.ElideRight;visible:text.length>0
                         }
@@ -1577,50 +1568,4 @@ FocusScope {
             }
         }
     }
-    Controls.Popup {
-        id:outletChoices
-        objectName:"shelfSetOutChoices"
-        parent:root
-        property var ticket:null
-        width:Math.min(190,Math.max(1,root.width-8))
-        implicitHeight:choiceColumn.implicitHeight+10
-        x:Math.max(4,Math.min(root.width-width-4,outletEject.mapToItem(root,0,0).x))
-        y:Math.max(4,outletEject.mapToItem(root,0,0).y-height-4)
-        padding:5
-        focus:true
-        closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutside
-        background:Rectangle{color:Colors.black;border.color:Colors.cyan;border.width:1}
-        contentItem:Column {
-            id:choiceColumn;spacing:3
-            Repeater {
-                id:choiceRows
-                model:root.outletRoutes
-                delegate:ActionButton {
-                    required property var modelData
-                    objectName:"shelfSetOutChoice_"+modelData.id
-                    width:choiceColumn.width;height:27
-                    label:modelData.label;labelPixelSize:10
-                    available:root.outletCurrent(outletChoices.ticket,modelData.id)
-                    activeFocusOnTab:available
-                    acceptedButtons:Qt.LeftButton
-                    Accessible.name:label
-                    function choose(){if(root.sendOut(outletChoices.ticket,modelData.id))outletChoices.close()}
-                    onLeftClicked:choose()
-                    Accessible.onPressAction:if(available)choose()
-                    Keys.onReturnPressed:event=>{choose();event.accepted=true}
-                    Keys.onEnterPressed:event=>{choose();event.accepted=true}
-                    Keys.onSpacePressed:event=>{choose();event.accepted=true}
-                }
-            }
-        }
-        onOpened:if(choiceRows.count)choiceRows.itemAt(0)?.forceActiveFocus()
-        onClosed:{ticket=null;if(outletEject.visible&&outletEject.available)outletEject.forceActiveFocus()}
-        Connections{
-            target:root
-            function onOutletRoutesChanged(){if(outletChoices.opened&&(!root.outletCurrent(outletChoices.ticket)||root.outletRoutes.length<2))outletChoices.close()}
-            function onSelectedEntryChanged(){if(outletChoices.opened&&!root.outletCurrent(outletChoices.ticket))outletChoices.close()}
-            function onVisibleChanged(){if(!root.visible)outletChoices.close()}
-        }
-    }
-
 }

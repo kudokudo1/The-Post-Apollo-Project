@@ -19,9 +19,11 @@ with tempfile.TemporaryDirectory() as t:
     qml=base/"components/native.qml"
     qml.write_text("""import QtQuick
 Rectangle {
-  width:440;height:250;color:"#111019"
+  width:800;height:250;color:"#111019"
   SaveCardHardware { objectName:"card";x:10;y:10;width:180;height:228;assignedLabel:"STORAGE" }
   SaveCardHardware { objectName:"rear";x:250;y:10;width:180;height:228;rearFace:true }
+  Rectangle{x:440;y:10;width:180;height:228;color:"black";SaveCardHardware{width:180;height:228;rearFace:true}}
+  Rectangle{x:620;y:10;width:180;height:228;color:"white";SaveCardHardware{width:180;height:228;rearFace:true}}
   SaveCardHardware { objectName:"small";x:190;y:10;width:60;height:76;assignedLabel:"SD" }
 }""")
     view=QQuickView();view.setSource(QUrl.fromLocalFile(str(qml)))
@@ -65,6 +67,55 @@ Rectangle {
         assert not isGold(rearPixel(x,19.0))
     for x in (19.8,25.3,30.8,36.3,41.8,47.3,52.3):
         assert not isGold(rearPixel(x,10.5)),x
+    # All nine pads have an actual dark pocket margin on every side;
+    # metal cannot touch or protrude through the channel edge.
+    pockets=[(9.55,11.95,5.20,21.55),(14.72,5.50,5.28,17.16),
+             (20.18,5.60,5.28,16.80),(25.64,5.35,5.28,17.16),
+             (31.10,5.45,5.28,16.95),(36.56,5.56,5.28,17.16),
+             (42.02,5.48,5.28,16.53),(47.48,5.62,4.90,17.08),
+             (52.46,5.62,3.48,16.62)]
+    for l,t,w,b in pockets:
+        assert isGold(rearPixel(l+w/2,(t+b)/2))
+        # Check entire perimeter samples at 1/3 design-pixel pitch,
+        # not just the centre, on each pocket's dark border.
+        for i in range(int((b-t)*3)):
+            y=t+.10+i/3
+            assert not isGold(rearPixel(l+.08,y)),(l,y)
+            assert not isGold(rearPixel(l+w-.08,y)),(l+w,y)
+        for i in range(int(w*3)):
+            x=l+.10+i/3
+            assert not isGold(rearPixel(x,t+.08)),(x,t)
+            assert not isGold(rearPixel(x,b-.08)),(x,b)
+    # The six broad contact faces remain nearly 4px; their lengths
+    # differ by intentional shortened trailing ends.
+    for l,t,w,b in pockets[1:7]:
+        assert isGold(rearPixel(l+.93,11.0))
+        assert isGold(rearPixel(l+w-.93,11.0))
+    assert isGold(rearPixel(17.1,16.05))
+    assert not isGold(rearPixel(44.6,16.05))
+    # Exact original #6389 3x alpha rows, derived from paired white/black
+    # renders. The shadow may change RGB but not even one alpha sample.
+    solid="00000040ffffffffffffffffffffffffffff"
+    original=[solid]*9+[
+        "00000020808080f2ffffffffffffffffffff",
+        "00000000000000072cf6ffffffffffffffff",
+        "000000000000000000a3ffffffffffffffff",
+        "0000000000000000008cffffffffffffffff",
+        "0000000000000000008cffffffffffffffff",
+        "0000000000000000008cffffffffffffffff",
+        "000000208080808080ffffffffffffffffff"]+[solid]*8
+    actual=[]
+    for y in range(61,85):
+        alpha=[]
+        for x in range(18):
+            a=image.pixelColor(440+x,10+y).red()
+            b=image.pixelColor(620+x,10+y).red()
+            alpha.append(255-(b-a))
+        actual.append(bytes(alpha).hex())
+    assert actual==original,(actual,original)
+    # Shadow is now inside solid plastic just above the opening.
+    lip=rearPixel(6.65,24.15)
+    assert lip.name()!="#111019" and lip.red()<35 and lip.blue()<45,lip.name()
     # Existing square remains distinct from plain rear plastic.
     assert rearPixel(12,48).name()!=rearPixel(13.6,48).name()
     # The far-right pocket must end before the notch beginning at y=18.55.

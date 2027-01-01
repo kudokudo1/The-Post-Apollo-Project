@@ -40,6 +40,7 @@ Item {
     component PressureLine: Column {
         id:line
         required property string caption
+        required property color ink
         property var value:null
         property string explanation:""
         readonly property bool known: typeof value==="number" && Number.isFinite(value)
@@ -49,13 +50,13 @@ Item {
             width:parent.width;height:14;spacing:4
             CpuPlusMemoryReadout {
                 width:Math.max(0,parent.width-readback.width-parent.spacing);height:parent.height
-                verticalAlignment:Text.AlignVCenter;text:line.caption;color:Colors.cyan
+                verticalAlignment:Text.AlignVCenter;text:line.caption;color:line.ink
                 font.pixelSize:10;elide:Text.ElideRight
             }
             CpuPlusMemoryReadout {
                 id:readback;width:Math.min(parent.width*.63,Math.max(62,implicitWidth));height:parent.height
                 verticalAlignment:Text.AlignVCenter
-                text:line.explanation||pane.percent(line.value);color:line.known?Colors.yellow:Colors.white
+                text:line.explanation||pane.percent(line.value);color:line.known?line.ink:Colors.white
                 font.pixelSize:10;fontSizeMode:Text.HorizontalFit;minimumPixelSize:8;horizontalAlignment:Text.AlignRight
             }
         }
@@ -72,9 +73,9 @@ Item {
             WeatherDataMeter {
                 objectName:line.objectName+"Bar"
                 fillObjectName:line.objectName+"Fill"
-                anchors.fill:parent;borderColor:Colors.cyan
-                fillColor:Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.85)
-                trackColor:line.known?Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.22):"transparent"
+                anchors.fill:parent;borderColor:line.ink
+                fillColor:Qt.rgba(line.ink.r,line.ink.g,line.ink.b,.85)
+                trackColor:line.known?Qt.rgba(line.ink.r,line.ink.g,line.ink.b,.22):"transparent"
                 fraction:motion.displayedFraction
             }
         }
@@ -120,19 +121,21 @@ Item {
             }
             Reading{text:"SOME = AT LEAST ONE STALLED TASK. FULL = ALL NON-IDLE TASKS STALLED.";color:Colors.cyan}
             Repeater {
-                model:[{key:"cpu",label:"CPU"},{key:"memory",label:"MEMORY"},{key:"io",label:"I/O"}]
+                model:[{key:"cpu",label:"CPU",ink:Colors.resourceColor("CPU")},
+                       {key:"memory",label:"MEMORY",ink:Colors.resourceColor("MEMORY")},
+                       {key:"io",label:"I/O",ink:Colors.cyan}]
                 delegate:Column {
                     required property var modelData
                     width:parent.width;spacing:2
                     readonly property var pressure:pane.sample?.pressurePercent?.[modelData.key]??null
-                    Heading{text:modelData.label}
+                    Heading{text:modelData.label;color:modelData.ink}
                     PressureLine {
                         objectName:"cpuplusPsi_"+modelData.key+"_some"
-                        caption:"SOME";value:parent.pressure?.some??null
+                        caption:"SOME";ink:parent.modelData.ink;value:parent.pressure?.some??null
                     }
                     PressureLine {
                         objectName:"cpuplusPsi_"+modelData.key+"_full"
-                        caption:"FULL";value:modelData.key==="cpu"?null:parent.pressure?.full??null
+                        caption:"FULL";ink:parent.modelData.ink;value:modelData.key==="cpu"?null:parent.pressure?.full??null
                         explanation:modelData.key==="cpu"?"N/A // HOST":""
                     }
                     Reading {

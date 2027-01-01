@@ -55,7 +55,8 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
                "id: defaultArtworkGrid",
                "defaultArtworkGrid.x",
                "defaultArtworkGrid.y",
-               "modeButton.textOnly ? defaultLabel.x : defaultIcon.x",
+               "((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.x : defaultIcon.x)",
+               "((modeButton.textOnly || modeButton.settingsArtwork) ? defaultLabel.y : defaultIcon.y)",
                "defaultLabel.x",
                "defaultLabel.y"):
     assert needle in mode, f"Missing reactive default main-mode glow: {needle}"
@@ -63,6 +64,13 @@ for needle in ("property bool trackDefaultGlowsLocally: true",
 # ModeButton content effect plane. A caller with a custom effect host must
 # retain the established sourceOrigin path instead of using Grid coordinates
 # relative to the wrong parent.
+# The approved multi-color Settings artwork is rendered once without a
+# recolored sampled icon; when a caption exists, its own local glow follows it.
+assert "settingsArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon" in mode
+assert "(textOnly || settingsArtwork) ? null : defaultLabel" in mode
+assert "active: modeButton.settingsArtwork && !modeButton.customArtwork" in mode
+assert "sourceComponent: SettingsArtwork {}" in mode
+assert "visible: !modeButton.textOnly && !modeButton.settingsArtwork" in mode
 assert mode.count("modeButton.effectivePrimaryGlowHost === contentLayer") == 2
 assert mode.count("modeButton.effectiveLabelGlowHost === contentLayer") == 2
 assert mode.count(": sourceOrigin.x") == 2

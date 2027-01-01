@@ -25,6 +25,18 @@ class PowerFocus(unittest.TestCase):
     def test_dock_art_owned_outside_transient_window_data(self):
         self.assertIn("property Item hostedDockArea: Item {", SOURCE)
         self.assertIn("parent: powerWindow.dockHost ?? powerWindow.contentItem", SOURCE)
+    def test_power_shadows_have_stable_sibling_sources(self):
+        self.assertNotRegex(SOURCE, r"(?m)^\s*DropShadow \{")
+        self.assertNotIn("layer.enabled:", SOURCE)
+        self.assertNotIn("layer.effect:", SOURCE)
+        self.assertIn("component PowerSurfaceGlow: Item", SOURCE)
+        self.assertIn("safeSource: shapeInk", SOURCE)
+        self.assertIn("component PowerGlyphGlow: TextHashGlow", SOURCE)
+        self.assertEqual(SOURCE.count("PowerSurfaceGlow {"), 9)
+        self.assertEqual(SOURCE.count("PowerGlyphGlow {"), 8)
+        self.assertNotIn("source: powerMenu", SOURCE)
+        self.assertIn("opacity: illuminated ? 1.0 : 0", SOURCE)
+        self.assertRegex(SOURCE, r"Qt\.callLater\(\(\) => \{\s*powerWindow\.toggleMenu\(false\);")
     def test_exit_owner_runs_only_after_checkpoint_gate(self):
         for action in ("logout","reboot","shutdown"):
             self.assertEqual(SOURCE.count(action+"Process.running=true"),1)

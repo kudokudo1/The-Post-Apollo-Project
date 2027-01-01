@@ -2,13 +2,14 @@
 
 var maxFiles=128;
 function spec(value){
-    if(!value||Object.keys(value).sort().join(",")!=="extensions,mode,title"
+    if(!value||!["extensions,mode,title","extensions,mode,startDirectory,title"].includes(Object.keys(value).sort().join(","))
        ||!["file","files","directory"].includes(value.mode)
        ||typeof value.title!=="string"||!value.title.length||value.title.length>120||/[\x00-\x1f\x7f]/.test(value.title)
        ||!Array.isArray(value.extensions)||value.extensions.length>64
        ||!value.extensions.every(x=>typeof x==="string"&&/^[a-z0-9][a-z0-9._+-]{0,23}$/.test(x))
-       ||new Set(value.extensions).size!==value.extensions.length)return null;
-    return Object.freeze({mode:value.mode,title:value.title,extensions:Object.freeze(value.extensions.slice())});
+       ||new Set(value.extensions).size!==value.extensions.length
+       ||(value.startDirectory!==undefined&&value.startDirectory!==""&&!path(value.startDirectory)))return null;
+    return Object.freeze({mode:value.mode,title:value.title,extensions:Object.freeze(value.extensions.slice()),startDirectory:value.startDirectory??""});
 }
 function path(value){
     return typeof value==="string"&&value.startsWith("/")&&value.length<=4096&&!/[\x00-\x1f\x7f]/.test(value)

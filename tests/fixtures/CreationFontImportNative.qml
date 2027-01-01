@@ -2,9 +2,36 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "components"
 
 ShellRoot {
     id:root
+    // This isolated authoring fixture supplies explicit synthetic selections
+    // after the actual import pointer. The separate common-picker native test
+    // exercises the genuine Credenza browser and selection owner.
+    QtObject {
+        id: fixturePicker
+        property var lease:null
+        property int count:0
+        function ownsGeneralPicker(owner){return !!lease&&lease.owner===owner}
+        function cancelGeneralPick(owner,notify=true){
+            if(!ownsGeneralPicker(owner))return false;
+            const q=lease;lease=null;if(notify)q.canceled();return true;
+        }
+        function beginGeneralPick(owner,spec,accepted,canceled){
+            if(lease||spec.mode!=="file"||!spec.extensions.includes("ttf"))return false;
+            const n=count++,q={owner,accepted,canceled};lease=q;
+            const directory=Quickshell.env("PA_CREATION_PICKER_ROOT")||Quickshell.env("HOME");
+            const path=directory+"/"+(n===0?"selected.ttf":"invalid.ttf");
+            const uri="file://"+path.split("/").map(encodeURIComponent).join("/");
+            Qt.callLater(()=>{
+                if(lease!==q)return;lease=null;
+                if(n>=2)q.canceled();else q.accepted([uri]);
+            });
+            return true;
+        }
+    }
+    Component.onCompleted:CredenzaFilePicker.endpoint=fixturePicker
     property int phase:0
     property int ticks:0
     TestEvent{id:pointer}

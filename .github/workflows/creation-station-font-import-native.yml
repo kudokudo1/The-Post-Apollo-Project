@@ -62,7 +62,7 @@ jobs:
           cp tests/fixtures/CreationFontImportNative.qml "$work/candidate/shell.qml"
           printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           install -m 755 "$(command -v sway)" "$work/sway-headless"
-          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+          runuser -u nobody -- env PA_CREATION_PICKER_ROOT="$work" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
             WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
             "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
           sway_pid="$!"
@@ -73,7 +73,7 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" \
+          env PA_CREATION_PICKER_ROOT="$work" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" \
             XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" \
             QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 \
             WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/font.log" || {

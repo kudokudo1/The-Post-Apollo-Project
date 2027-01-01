@@ -72,6 +72,14 @@ def prefer_native_wayland():
 
 
 def main(argv):
+    if len(argv)==2 and argv[0]=="--inspect-uri":
+        try:
+            from credenza_picker_uri import local_path
+            folder=checked_directory(local_path(argv[1]))
+        except (ValueError,UnicodeError):return INVALID
+        if not folder or not os.access(folder,os.R_OK|os.X_OK):return INVALID
+        print(json.dumps({"version":1,"folder":folder},ensure_ascii=True))
+        return 0
     if len(argv) == 2 and argv[0] in ("--verify-existing", "--verify-existing-identity"):
         # An already-authorized physical cassette carries this exact path.
         # Verify only that directory: never enumerate, index, or open a picker.

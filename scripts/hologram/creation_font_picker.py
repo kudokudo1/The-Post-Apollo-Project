@@ -112,15 +112,21 @@ def choose(Gtk):
         dialog.destroy()
 
 def main():
-    if len(sys.argv)!=1:return 65
-    prefer_native_wayland()
-    try:
-        import gi
-        gi.require_version("Gtk","3.0")
-        from gi.repository import Gtk
-        if not Gtk.init_check([])[0]: return 70
-        path=choose(Gtk)
-    except (ImportError,ValueError,RuntimeError):return 71
+    if len(sys.argv)==3 and sys.argv[1]=="--inspect-uri":
+        try:
+            from credenza_picker_uri import local_path
+            path=local_path(sys.argv[2])
+        except (ValueError,UnicodeError):return 65
+    elif len(sys.argv)==1:
+        prefer_native_wayland()
+        try:
+            import gi
+            gi.require_version("Gtk","3.0")
+            from gi.repository import Gtk
+            if not Gtk.init_check([])[0]: return 70
+            path=choose(Gtk)
+        except (ImportError,ValueError,RuntimeError):return 71
+    else:return 65
     if not path:return 1
     try:
         result=inspect(read_font(path))

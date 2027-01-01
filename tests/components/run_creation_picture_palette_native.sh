@@ -26,8 +26,8 @@ for entry in widgets components assets services modules; do ln -s "$root/$entry"
 mkdir -p "$d/candidate/scripts/hologram"
 ln -s "$root/scripts/media" "$d/candidate/scripts/media"
 ln -s "$root/scripts/hologram/picture_palette_candidate.py" "$d/candidate/scripts/hologram/picture_palette_candidate.py"
-# Production helper accepts no override. Automate the real GTK chooser in
-# a disposable copy, preserving dialog setup, selection and process transport.
+# Synthetic files for the explicit test-only Credenza selection endpoint;
+# the decoder helper stays byte-for-byte production source.
 python3 - "$root" "$d" <<'PYFIX'
 from pathlib import Path
 import sys
@@ -37,32 +37,7 @@ valid=d/"selected.png"; invalid=d/"invalid.png"
 image=Image.new("RGB",(200,100),"#E04020")
 image.paste("#1248E0",(100,0,200,100)); image.save(valid)
 invalid.write_bytes(b"invalid")
-marker=d/"selection-count"
-script=(root/"scripts/hologram/creation_picture_picker.py").read_text()
-automation=f"""
-    from gi.repository import GLib
-    selected={str(invalid)!r} if Path({str(marker)!r}).exists() else {str(valid)!r}
-    Path({str(marker)!r}).touch()
-    selected_once=False
-    def select_fixture():
-        nonlocal selected_once
-        if not selected_once:
-            # Invalid bytes keep a .png name; add an All filter only in
-            # this fixture so the decoder, not chooser filtering, refuses.
-            if selected=={str(invalid)!r}:
-                any_file=Gtk.FileFilter(); any_file.set_name("Fixture"); any_file.add_pattern("*")
-                dialog.add_filter(any_file); dialog.set_filter(any_file)
-            selected_once=dialog.set_filename(selected)
-            return True
-        if dialog.get_filename()!=selected:
-            return True
-        dialog.response(Gtk.ResponseType.OK)
-        return False
-    GLib.timeout_add(180, select_fixture)
-"""
-assert "    try:\n        if dialog.run()" in script
-script=script.replace("    try:\n        if dialog.run()",automation+"    try:\n        if dialog.run()")
-(d/"candidate/scripts/hologram/creation_picture_picker.py").write_text(script)
+(d/"candidate/scripts/hologram/creation_picture_picker.py").write_text((root/"scripts/hologram/creation_picture_picker.py").read_text())
 PYFIX
 cp "$root/tests/fixtures/CreationPicturePaletteNative.qml" "$d/candidate/shell.qml"
 printf 'output HEADLESS-1 mode 1920x1200\n' > "$d/sway.conf"

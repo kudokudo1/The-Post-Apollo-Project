@@ -60,9 +60,23 @@ Column {
         pickerExited=false
         pickerSuccess=false
         pickerResult=""
-        folderPicker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
-                           indexedFolder || folder || owner.savedFolder || ""])
+        const exactOwner=pickerOwner,exactGeneration=pickerGeneration;
+        const initial=Policy.cleanFolder(indexedFolder||folder||owner.savedFolder||"")||"";
+        const admitted=CredenzaFilePicker.request(rail,{mode:"directory",title:"SELECT LOCAL HI-FI MUSIC FOLDER",extensions:[],startDirectory:initial},
+            urls=>{
+                if(!pickerPending||!pickerIsCurrent||pickerOwner!==exactOwner||pickerGeneration!==exactGeneration){cancelFolderChoice();return;}
+                folderPicker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--inspect-uri",urls[0]]);
+            },()=>cancelFolderChoice());
+        if(!admitted){cancelFolderChoice();owner.failure="HI-FI FOLDER PICKER UNAVAILABLE";folderPickerFailed(owner.failure);}
+        return admitted;
     }
+    function cancelFolderChoice(){
+        if(CredenzaFilePicker.owns(rail))CredenzaFilePicker.cancel(rail,false);
+        pickerPending=false;pickerOwner=null;pickerResult="";
+    }
+    onOwnerChanged:if(pickerPending&&owner!==pickerOwner)cancelFolderChoice()
+    onManagedModeChanged:if(pickerPending&&managedMode!==pickerManagedMode)cancelFolderChoice()
+    Component.onDestruction:cancelFolderChoice()
     function finishFolderPicker() {
         if (!pickerPending || !pickerOutputDone || !pickerExited) return
         const current=pickerIsCurrent
@@ -112,6 +126,7 @@ Column {
         ++generation
         attempted=false
         launchAfterDiscovery=false
+        cancelFolderChoice()
         folderPicker.running=false
         discover.running=false
     }
@@ -127,6 +142,7 @@ Column {
     }
     Process {
         id: folderPicker
+        objectName:"hifiFolderSelectionWorker"
         stdout: StdioCollector {
             onStreamFinished: {
                 rail.pickerResult=text.length <= 16000 ? text : ""

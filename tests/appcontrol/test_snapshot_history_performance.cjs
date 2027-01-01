@@ -849,7 +849,7 @@ test('mini graph publishes isolated equal-length frames and skips non-task refre
 
 test('application sort snapshots preserve favorites, source ties and row identity', () => {
     const start=app.indexOf('    function sortApplicationRows(');
-    const end=app.indexOf('    ScriptModel {',start);
+    const end=app.indexOf('    // Separate inventory ranking',start);
     assert.ok(start>=0&&end>start);
     const counters={favorite:0,source:0,key:0};
     const fav=e=>e.favorite;
@@ -879,7 +879,7 @@ test('application sort snapshots preserve favorites, source ties and row identit
         assert.ok(counters.source<=source.length);
         assert.ok(counters.key<=source.length);
     }
-    assert.match(app,/return appControlWindow.sortApplicationRows\(filtered\);/);
+    assert.match(app,/sortApplicationRows\(\[\.\.\.DesktopEntries.applications.values\]\)/);
 });
 test('task favorite first matches use one pass and avoid unneeded snapshot subscriptions',()=>{
     const combi=fs.readFileSync(path.join(root,'services/favorites/FavoritesAppControlCombiPolicy.js'),'utf8');

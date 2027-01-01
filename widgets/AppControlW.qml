@@ -7129,6 +7129,35 @@ AppControlPanel {
         return ranked.map(function(row) { return row.entry; });
     }
 
+    // Separate inventory ranking and search-source projection from the
+    // query. Warm reopen / typing reuses the actual installed row objects,
+    // while DesktopEntries, favorite membership, app source and route policy
+    // remain ordinary QML dependencies. No retained duplicate provider.
+    readonly property var rankedInstalledApps: appSourceMode === appSourceHidden
+        ? [] : sortApplicationRows([...DesktopEntries.applications.values])
+    readonly property bool installedSearchActive: appSourceMode !== appSourceHidden
+        && searchInput.text.trim().length > 0
+    readonly property var installedAppSearchRows: installedSearchActive
+        ? buildInstalledAppSearchRows(rankedInstalledApps) : []
+
+    function buildInstalledAppSearchRows(rows) {
+        return rows.map(function(entry) {
+            const haystack =
+                ((entry.name || "") + " "
+                 + (entry.genericName || "") + " "
+                 + (entry.comment || "") + " "
+                 + (entry.keywords || "") + " "
+                 + appControlWindow.appSourceLabel(entry) + " "
+                 + appControlWindow.appPackagingSourceLabel(entry)).toLowerCase();
+            return {entry:entry,haystack:haystack};
+        });
+    }
+
+    function searchRankedInstalledApps(searchRows,query) {
+        return searchRows.filter(row => row.haystack.indexOf(query) !== -1)
+            .map(row => row.entry);
+    }
+
     ScriptModel {
         id: filteredApps
 
@@ -7166,24 +7195,9 @@ AppControlPanel {
                 return hidden;
             }
 
-            const apps = [...DesktopEntries.applications.values];
-
-            const filtered = apps.filter(function (entry) {
-                if (query.length === 0)
-                    return true;
-
-                const haystack =
-                    ((entry.name || "") + " "
-                     + (entry.genericName || "") + " "
-                     + (entry.comment || "") + " "
-                     + (entry.keywords || "") + " "
-                     + appControlWindow.appSourceLabel(entry) + " "
-                     + appControlWindow.appPackagingSourceLabel(entry)).toLowerCase();
-
-                return haystack.indexOf(query) !== -1;
-            });
-
-            return appControlWindow.sortApplicationRows(filtered);
+            return query.length === 0 ? appControlWindow.rankedInstalledApps
+                : appControlWindow.searchRankedInstalledApps(
+                    appControlWindow.installedAppSearchRows,query);
         }
     }
 

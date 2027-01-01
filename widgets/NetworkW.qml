@@ -464,8 +464,16 @@ PanelWindow {
     exclusiveZone:0
     color:"transparent";surfaceFormat.opaque:false
     visible:true;focusable:menuOpen&&!vpnEditor.busy
+    // Yield the layer only after the real provider dialog maps. Until then
+    // Network remains visibly in place with a cancellable launch status.
+    WlrLayershell.layer:vpnEditor.busy&&vpnEditor.editorReady?WlrLayer.Bottom:WlrLayer.Top
     WlrLayershell.keyboardFocus:menuOpen&&!vpnEditor.busy?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
-    mask:Region{x:frame.x;y:frame.y;width:menuOpen&&!vpnEditor.busy?frame.width:0;height:menuOpen&&!vpnEditor.busy?frame.height:0}
+    mask:Region{
+        x:vpnOpeningOverlay.visible?vpnOpeningOverlay.x:frame.x
+        y:vpnOpeningOverlay.visible?vpnOpeningOverlay.y:frame.y
+        width:menuOpen?(vpnOpeningOverlay.visible?vpnOpeningOverlay.width:vpnEditor.busy?0:frame.width):0
+        height:menuOpen?(vpnOpeningOverlay.visible?vpnOpeningOverlay.height:vpnEditor.busy?0:frame.height):0
+    }
     // Syntagma: Tab main modes, Shift/Ctrl horizontal submodes,
     // bare arrows/HJKL content. This is window-local and never steals
     // native text, selector, drag or contextual-menu ownership.
@@ -491,11 +499,23 @@ PanelWindow {
         if(direction&&keyboardBody.canMove){keyboardBody.moveKey(direction[0],direction[1]);return true;}
         return false;
     }
+    Rectangle{
+        id:vpnOpeningOverlay;objectName:"networkVpnOpeningOverlay"
+        visible:root.menuOpen&&vpnEditor.busy&&!vpnEditor.editorReady
+        anchors.centerIn:frame;width:Math.min(300,Math.max(1,frame.width-24));height:openingColumn.implicitHeight+20
+        z:2000;color:Colors.black;border.color:Colors.orange;border.width:1
+        Column{
+            id:openingColumn;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:10;spacing:6
+            NetworkHashText{width:parent.width;text:vpnEditor.status;color:Colors.orange;font.pixelSize:11;wrapMode:Text.Wrap}
+            NetworkHashText{width:parent.width;text:"NO CONNECTION ACTIVATION REQUESTED";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            ModeButton{objectName:"networkVpnCancelOpening";width:parent.width;height:28;textOnly:true;bordered:true;labelText:"CANCEL OPENING";interactive:vpnEditor.canCancelOpening;opacity:interactive?1:.45;onTriggered:vpnEditor.cancelOpening()}
+        }
+    }
     WindowPanelFrame{
         id:frame;objectName:"networkWindowFrame"
         anchors.fill:parent;anchors.margins:root.gutter
         anchors.topMargin:root.frameTopInset;anchors.bottomMargin:root.bottomScreenGap
-        visible:root.menuOpen&&!vpnEditor.busy;focus:root.menuOpen&&!vpnEditor.busy
+        visible:root.menuOpen;enabled:!vpnEditor.busy;focus:root.menuOpen&&!vpnEditor.busy
         fillColor:Colors.black;fillOpacity:.96;borderColor:Colors.cyan
         managed:true;widgetName:"NETWORK";widgetHeading:"NETWORK // "+root.currentLabel
         managedHeadingColor:root.currentHeadingInk

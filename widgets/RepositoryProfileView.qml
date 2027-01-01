@@ -129,7 +129,7 @@ Item {
     function showAccountProfile() {
         root.profileMode = "account";
 
-        if (!root.accountService.busy)
+        if (!root.accountService.busy && !root.accountDirty)
             root.accountService.refreshProfile();
     }
 
@@ -1492,6 +1492,7 @@ Item {
                     height: 26
                     anchors.verticalCenter: parent.verticalCenter
                     label: "REPOSITORIES"
+                    enabledAction: !root.accountService.busy
                     onTriggered: root.showRepositoryProfiles()
                 }
 
@@ -1503,7 +1504,8 @@ Item {
                         root.accountService.loading
                         ? "READING"
                         : "REFRESH"
-                    enabledAction: !root.accountService.busy
+                    objectName:"githubAccountRefresh"
+                    enabledAction: !root.accountService.busy&&!root.accountDirty
                     onTriggered: root.accountService.refreshProfile()
                 }
             }
@@ -1511,16 +1513,55 @@ Item {
 
         Item {
             width: parent.width
-            height: parent.height - 46
+            height: Math.max(0,parent.height-52)
 
+            Flickable {
+                id:accountScroll
+                objectName:"githubAccountScroll"
+                anchors{top:parent.top;bottom:parent.bottom;left:parent.left;right:parent.right;rightMargin:accountScrollTrack.reservedExtent+4}
+                contentWidth:width
+                contentHeight:accountBody.implicitHeight+4
+                clip:true
+                boundsBehavior:Flickable.StopAtBounds
             Column {
-                anchors {
-                    fill: parent
-                    topMargin: 2
+                id:accountBody
+                width:accountScroll.width
+                y:2
+                spacing:6
+
+                Row {
+                    width:parent.width;height:30;spacing:8
+                    ManagerButton {
+                        id:signinButton
+                        objectName:"githubAccountSignin"
+                        width:Math.max(0,Math.min(136,(parent.width-8)*.5));height:30
+                        label:"SIGN IN";primaryBlue:true
+                        enabledAction:!root.accountService.busy&&!root.accountDirty
+                        onTriggered:root.accountService.openAuthentication("signin")
+                    }
+                    ManagerButton {
+                        objectName:"githubAccountSwitch"
+                        width:Math.max(0,Math.min(150,parent.width-8-signinButton.width));height:30
+                        label:"SWITCH ACCOUNT"
+                        enabledAction:!root.accountService.busy&&!root.accountDirty
+                        onTriggered:root.accountService.openAuthentication("switch")
+                    }
                 }
-
-                spacing: 6
-
+                GohuText {
+                    width:parent.width;height:32
+                    text:root.accountDirty?"SAVE OR RESET UNSAVED CHANGES FIRST":root.accountService.authHandoffStatus
+                    textFormat:Text.PlainText;wrapMode:Text.Wrap
+                    font.pixelSize:9;color:root.accountService.verifiedAccount?Colors.cyan:Colors.orange
+                }
+                GohuText {
+                    width:parent.width;height:26;text:"GH CLI OWNS AUTH // Browser sign-in, system keyring if available; CLI may warn about file storage."
+                    textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;font.pixelSize:8;color:Colors.cyan
+                }
+                GohuText {
+                    objectName:"githubAccountNotificationScope"
+                    width:parent.width;height:26;text:"NOTIFICATIONS // "+root.accountService.notificationScope
+                    textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;font.pixelSize:9;color:Colors.cyan
+                }
                 Rectangle {
                     width: parent.width
                     height: 38
@@ -1576,6 +1617,7 @@ Item {
                                 enabled:
                                     visible
                                     && !root.accountService.busy
+                                    && root.accountService.verifiedAccount
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectByMouse: true
                                 clip: true
@@ -1700,6 +1742,7 @@ Item {
                                 enabled:
                                     visible
                                     && !root.accountService.busy
+                                    && root.accountService.verifiedAccount
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectByMouse: true
                                 clip: true
@@ -1783,7 +1826,7 @@ Item {
                     width: parent.width
                     height: 72
                     placeholderText: "BIO"
-                    enabledInput: !root.accountService.busy
+                    enabledInput: !root.accountService.busy&&root.accountService.verifiedAccount
                     onEdited: root.accountDirty = true
                 }
 
@@ -1813,6 +1856,7 @@ Item {
                         enabledAction:
                             !root.accountService.busy
                             && root.accountDirty
+                            && root.accountService.verifiedAccount
 
                         onTriggered:
                             root.accountService.saveProfile(
@@ -1829,7 +1873,7 @@ Item {
                         text:
                             root.accountDirty
                             ? "UNSAVED CHANGES"
-                            : "SYNCED"
+                            : root.accountService.verifiedAccount?"SYNCED":"NOT VERIFIED"
                         font.pixelSize: 8
                         color:
                             root.accountDirty
@@ -1866,6 +1910,14 @@ Item {
                             : Colors.white
                     }
                 }
+            }
+            }
+            NeonScrollBar {
+                id:accountScrollTrack
+                flickable:accountScroll
+                geometryHost:parent
+                handleStyle:"star"
+                visible:accountScroll.visible&&scrollable
             }
         }
     }

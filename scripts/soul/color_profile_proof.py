@@ -50,13 +50,16 @@ def checked_profile(raw):
 def transform(raw, intent):
     require(intent in INTENTS, "INVALID RENDERING INTENT")
     p = checked_profile(raw)
-    # Output display is standard sRGB; the selected rendering intent belongs
-    # to the proof device. Preserve actual alpha separately in the renderer.
+    # LCMS's first intent governs entry into the simulated output device.
+    # Its second governs return to the actual display profile. Relative
+    # display mapping preserves ordinary display white; Absolute deliberately
+    # simulates the output device's media white point/paper color.
     srgb = ImageCms.createProfile("sRGB")
+    display_intent = ImageCms.Intent.ABSOLUTE_COLORIMETRIC if intent=="absolute" else ImageCms.Intent.RELATIVE_COLORIMETRIC
     t = ImageCms.buildProofTransformFromOpenProfiles(
         srgb, srgb, p, "RGB", "RGB",
-        renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
-        proofRenderingIntent=INTENTS[intent], flags=ImageCms.Flags.SOFTPROOFING)
+        renderingIntent=INTENTS[intent],
+        proofRenderingIntent=display_intent, flags=ImageCms.Flags.SOFTPROOFING)
     name = "".join(c for c in ImageCms.getProfileName(p).strip() if c.isprintable())[:96]
     return t, name or "ICC PROFILE", p.profile.xcolor_space.strip()
 

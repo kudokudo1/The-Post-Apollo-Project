@@ -5,7 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,6 +30,43 @@ for intent in Proof.INTENTS:
         assert atlas.getpixel((0,64))==green
         direct.append(green)
 assert len(set(direct))>=2
+# A stock SWOP profile may alias all three output intent tables. Create a
+# synthetic test-only copy with distinct B2A0/B2A2 output curves, leaving
+# device-to-PCS A2B tables unchanged. This independently detects swapping
+# LCMS's output-intent and display-intent arguments.
+def distinct_intents(raw):
+    data=bytearray(raw)
+    tags={bytes(data[i:i+4]):i for i in range(132,132+12*int.from_bytes(data[128:132],"big"),12)}
+    for name, factor in ((b"B2A0",.65),(b"B2A2",.25)):
+        idx=tags[name];off,sz=struct.unpack(">II",data[idx+4:idx+12])
+        table=bytearray(data[off:off+sz])
+        # The CI Ghostscript SWOP profile uses an ICC LUT8 output table.
+        assert table[:4]==b"mft1" and table[9]==4
+        start=48+256*table[8]+table[10]**table[8]*table[9]
+        assert start+256*table[9]==len(table)
+        table[start+256:start+512]=bytes(round(i*factor) for i in table[start+256:start+512])
+        while len(data)%4:data.append(0)
+        pos=len(data);data.extend(table);data[idx+4:idx+12]=struct.pack(">II",pos,sz)
+    data[:4]=struct.pack(">I",len(data));data[84:100]=bytes(16)
+    return bytes(data)
+
+test_raw=distinct_intents(raw)
+prof=Proof.checked_profile(test_raw)
+srgb_display=ImageCms.createProfile("sRGB")
+rgb=Image.new("RGB",(1,1),(255,0,0))
+witnesses=[]
+for name,intent in Proof.INTENTS.items():
+    to_device=ImageCms.buildTransform(srgb_display,prof,"RGB","CMYK",renderingIntent=intent)
+    from_device=ImageCms.buildTransform(prof,srgb_display,"CMYK","RGB",renderingIntent=3 if name=="absolute" else 1)
+    separation=ImageCms.applyTransform(rgb,to_device)
+    reference=ImageCms.applyTransform(separation,from_device).getpixel((0,0))
+    actual=ImageCms.applyTransform(rgb,Proof.transform(test_raw,name)[0]).getpixel((0,0))
+    assert all(abs(a-b)<=3 for a,b in zip(actual,reference)),(name,actual,reference)
+    witnesses.append((separation.getpixel((0,0)),actual))
+assert len({p[0] for p in witnesses[:3]})==3,witnesses
+assert len({p[1] for p in witnesses})==4,witnesses
+print("ICC_INTENT_WITNESSES",witnesses)
+
 srgb=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 assert Proof.atlas(srgb,"relative")["space"]=="RGB"
 

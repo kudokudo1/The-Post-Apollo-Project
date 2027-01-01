@@ -2,7 +2,10 @@
 
 **V / View → Color Profile / Preview Settings** chooses a local RGB or CMYK
 ICC/ICM output device profile with Credenza and selects perceptual, saturation,
-relative colorimetric, or absolute colorimetric intent. **V / View → Color
+relative colorimetric, or absolute colorimetric intent. The first LittleCMS
+transform intent controls entry into the simulated output profile. The return
+leg is relative to standard display white except for Absolute, which simulates
+the profile's actual media white/paper color. **V / View → Color
 Profile / Preview** toggles the already validated proof off/on. The profile
 digest is checked again on intent changes. Cancel or failed selection retains
 the previous valid settings. Switching canvas or closing the editor ends this

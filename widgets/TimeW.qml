@@ -1891,6 +1891,8 @@ PanelWindow {
         machineAutoRestoreResult = null;
         machineAutoRestoreStatus = "RESTORING DESKTOP // CHECKING WINDOWS";
         machineAutoRestoreBusy = true;
+        // Privacy-safe provenance: no checkpoint UUID, saved app IDs or titles.
+        console.info("TIMEW_RESTORE_REQUEST // explicit restore control")
         machineAutoRestoreProcess.exec(["python3", "-B", "-I",
             Quickshell.shellPath("services/time/MachineRestoreCheckpoint.py"),
             "restore", machineAutoRestoreKey]);
@@ -2942,6 +2944,7 @@ PanelWindow {
         }
         onExited: function(exitCode, exitStatus) {
             timew.machineAutoRestoreBusy = false;
+            console.info("TIMEW_RESTORE_FINISHED // exit", exitCode);
             if (exitCode !== 0 && !timew.machineAutoRestoreResult)
                 timew.machineAutoRestoreStatus =
                     "RESTORE COULD NOT COMPLETE // OPEN DETAILS";

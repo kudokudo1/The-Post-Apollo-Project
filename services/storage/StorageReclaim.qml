@@ -19,6 +19,7 @@ Scope {
     property string targetFsid: ""
     property int targetMountId: 0
     property string feedback: ""
+    property string capacityOutcome: ""
     property int revision: 0
     property bool outputDone: false
     property bool exitDone: false
@@ -56,7 +57,7 @@ Scope {
             +"try:\n"
             +"  if not all(trusted(p) for p in sys.argv[1:]): raise ValueError()\n"
             +"  p=subprocess.run([sys.argv[1],'probe'],capture_output=True,text=True,timeout=3)\n"
-            +"  r=json.loads(p.stdout); print(json.dumps({'ready':p.returncode==0 and r=={'version':1,'state':'ready'}}))\n"
+            +"  r=json.loads(p.stdout); print(json.dumps({'ready':p.returncode==0 and r=={'version':2,'state':'ready'}}))\n"
             +"except (OSError,ValueError,subprocess.SubprocessError): print('{\"ready\":false}')\n",
             helperPath, policyPath, "/usr/bin/pkexec"]);
     }
@@ -75,7 +76,7 @@ Scope {
         targetKey=k; targetMount=volume.mount; targetFsid=volume.id; targetMountId=volume.mountId;
         outputDone=false; exitDone=false; exitCode=-1; output="";
         TimeSettings.externalSystemAuthBusy=true;
-        busy=true; feedback="WAITING FOR SYSTEM AUTHORIZATION"; waiting=true;
+        busy=true; capacityOutcome=""; feedback="WAITING FOR SYSTEM AUTHORIZATION"; waiting=true;
         if (waiting) agentTimeout.restart();
     }
     function agentReady() {
@@ -103,16 +104,32 @@ Scope {
         if (!outputDone || !exitDone) return;
         let r={};
         try { r=JSON.parse(output); } catch (_) {}
-        const verified=exitCode===0 && r.version===1 && r.state==="completed"
+        const delta=r.afterBytes-r.beforeBytes
+        const expectedOutcome=delta>0?"gained":delta<0?"decreased":"no-change"
+        const verified=exitCode===0 && r.version===2 && r.state==="completed"
             && r.fsid===targetFsid && r.mountId===targetMountId
-            && [r.beforeBytes,r.afterBytes,r.expectedGroups,r.consideredGroups,r.completedGroups].every(validCount);
-        if(verified) feedback="COMPLETED // "+r.completedGroups+" GROUPS // DEVICE UNALLOCATED "
-            +bytes(r.beforeBytes)+" → "+bytes(r.afterBytes);
+            && [r.beforeBytes,r.afterBytes,r.expectedGroups,r.consideredGroups,r.completedGroups,r.dataUsedBytes].every(validCount)
+            && r.dataUsedBytes>0 && Number.isSafeInteger(r.deltaBytes)
+            && r.deltaBytes===delta && r.capacityOutcome===expectedOutcome;
+        capacityOutcome="";
+        if(verified) {
+            capacityOutcome=expectedOutcome;
+            const change=delta>0?"UNALLOCATED GAINED +"+bytes(delta)
+                : delta<0?"WARNING // UNALLOCATED DECREASED -"+bytes(-delta)
+                : "NO UNALLOCATED SPACE GAINED";
+            feedback="BALANCE COMPLETED // "+r.completedGroups+" GROUPS PROCESSED // "+change
+                +" // "+bytes(r.beforeBytes)+" → "+bytes(r.afterBytes)
+                +(delta<0?" // NO AUTOMATIC RETRY":"");
+        }
         else if(exitCode===126) feedback="AUTHORIZATION CANCELLED";
-        else if(r.version===1 && r.state==="balance-already-exists") feedback="BALANCE ALREADY EXISTS // NOT STARTED";
-        else if(r.version===1 && r.state==="stale-target") feedback="VOLUME CHANGED // NOT STARTED";
-        else if(r.version===1 && r.state==="exclusive-operation-active") feedback="DEVICE OPERATION ACTIVE // NOT STARTED";
-        else if(r.version===1 && ["status-unavailable","unsupported-allocation","read-only","preflight-unavailable"].includes(r.state))
+        else if(r.version===2 && r.state==="empty-data-pool" && r.dataUsedBytes===0 && validCount(r.unallocatedBytes)) {
+            capacityOutcome="refused";
+            feedback="EMPTY DATA POOL // NOT STARTED; KERNEL MAY ALLOCATE A REPLACEMENT CHUNK";
+        }
+        else if(r.version===2 && r.state==="balance-already-exists") feedback="BALANCE ALREADY EXISTS // NOT STARTED";
+        else if(r.version===2 && r.state==="stale-target") feedback="VOLUME CHANGED // NOT STARTED";
+        else if(r.version===2 && r.state==="exclusive-operation-active") feedback="DEVICE OPERATION ACTIVE // NOT STARTED";
+        else if(r.version===2 && ["status-unavailable","unsupported-allocation","read-only","preflight-unavailable"].includes(r.state))
             feedback="PREFLIGHT REFUSED // NOT STARTED";
         else feedback="OUTCOME NOT VERIFIED // RECHECK VOLUME; NO AUTO RETRY";
         busy=false; TimeSettings.externalSystemAuthBusy=false; revision++;

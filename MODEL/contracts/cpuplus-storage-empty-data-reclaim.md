@@ -9,6 +9,10 @@ empty-data-group reclaim on the selected mounted Btrfs volume. No file deletion,
 automatic balance, force, relocation of non-empty groups, metadata balance,
 arbitrary filters, or privileged shell execution is admitted. Empty data groups
 may not exist; completion does not guarantee newly unallocated space.
+Do not use this as an emergency tool on an exhausted filesystem. V1's real
+disposable test completed one empty data relocation yet physical unallocated
+decreased by 824 MiB. V2 explicitly distinguishes command completion and measured
+capacity delta, refuses a zero-used data pool, and requires a V2 installed helper.
 
 ## Trusted packaging boundary
 
@@ -49,7 +53,11 @@ user's disk remain separately approved deployment steps.
   filesystem through the status check, operation, and readback.
 - Refuse existing running or paused balance, an exclusive device operation,
   mixed allocation pools, missing devices, unreadable status, stale target,
-  unknown counters, and read-only mounts. Kernel itself serializes concurrent
+  unknown counters, and read-only mounts. V2 additionally reads precisely
+  `allocation/data/bytes_used` immediately before the balance and refuses
+  when it is zero: the kernel can force-allocate a new data chunk in that
+  condition to preserve the data profile. No arbitrary general headroom
+  threshold is implied; near-full operation is not qualified. Kernel itself serializes concurrent
   starts. Every failure after issuing the operation is treated as unverified
   until actual observation. No automatic retries, cancellation or resume.
 - The only action is the kernel equivalent of `btrfs balance start -dusage=0`:
@@ -62,7 +70,9 @@ user's disk remain separately approved deployment steps.
   menu closes. The UI says it is in progress, not an invented percentage.
   Authentication wait is bounded; the already-issued kernel operation is
   not interrupted by a GUI timeout or repeated. The completion receipt reports
-  actual completed group count and before/after physical unallocated bytes;
+  actual completed group count, before/after physical unallocated bytes, signed
+  delta and gained/no-change/decreased outcome; the UI warns explicitly on
+  decreased capacity. A successful operation is not equivalent to gained space;
   other live workloads can change these values. Refresh the existing telemetry
   owner afterward. Recovery from a dead shell is observation + fresh
   authorization, never auto-resume or re-submit.
@@ -79,3 +89,10 @@ disposable test VM with a disposable Btrfs volume, including interrupted,
 read-only, stalled and concurrent operations, and obtain operator approval
 for the trusted package installation. No live balance or installation has been
 attempted for this draft.
+
+V2 positive qualification requires a populated volume, an independently observed
+committed empty allocated data group, real before/after per-class data/metadata/system
+logical and physical counters, positive measured device-unallocated delta, retained
+file checksum and rollback. No empty group or no positive delta is a blocked
+qualification, not an artificial pass. No deployment, signer enrollment or operation
+on the user's exhausted host is authorized by these tests.

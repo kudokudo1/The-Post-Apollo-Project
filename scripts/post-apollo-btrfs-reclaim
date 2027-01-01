@@ -99,7 +99,7 @@ def unallocated(fd, fsid, max_id, count):
 
 
 def result(state, **values):
-    return {"version":1, "state":state, **values}
+    return {"version":2, "state":state, **values}
 
 
 def authorized_reclaim(mount, expected_fsid, expected_mid):
@@ -137,6 +137,14 @@ def authorized_reclaim(mount, expected_fsid, expected_mid):
             if stream.read(80).strip() != "none":
                 return result("exclusive-operation-active")
         before = unallocated(fd, actual, maximum, count)
+        # Linux btrfs_may_alloc_data_chunk force-allocates a replacement
+        # chunk if the data space has zero used bytes, even for usage=0.
+        # Read the kernel's exact data-space counter immediately before
+        # the operation; do not knowingly enter that allocation path.
+        data_used = integer(base+"/allocation/data/bytes_used")
+        if data_used == 0:
+            return result("empty-data-pool", dataUsedBytes=data_used,
+                          unallocatedBytes=before)
         # Exact kernel equivalent of btrfs balance start -dusage=0:
         # btrfs_ioctl_balance_args.flags = DATA, data.usage = 0,
         # data.flags = USAGE. Metadata/system remain all-zero. No resume,
@@ -153,8 +161,11 @@ def authorized_reclaim(mount, expected_fsid, expected_mid):
         if fs_identity(fd) != (actual, maximum, count) or mount_id(fd) != expected_mid or not mounted(mount, expected_mid):
             return result("readback-unavailable")
         after = unallocated(fd, actual, maximum, count)
+        delta = after-before
+        outcome = "gained" if delta > 0 else "decreased" if delta < 0 else "no-change"
         return result("completed", fsid=actual, mountId=expected_mid,
-                      beforeBytes=before, afterBytes=after,
+                      beforeBytes=before, afterBytes=after, deltaBytes=delta,
+                      capacityOutcome=outcome, dataUsedBytes=data_used,
                       expectedGroups=expected, consideredGroups=considered,
                       completedGroups=completed)
     except OSError as e:

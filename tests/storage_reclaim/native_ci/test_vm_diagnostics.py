@@ -36,6 +36,8 @@ class Diagnostics(unittest.TestCase):
         self.assertIn('exec >/dev/ttyS1 2>&1',guest)
         self.assertNotIn('systemctl reboot --no-block',guest)
         self.assertIn('STORAGE_VM_PASS // ROLLBACK_STAGED',guest)
+        self.assertIn('REAL_POPULATED_EMPTY_ONLY_POSITIVE_CAPACITY',runner)
+        self.assertIn('NO_POSITIVE_POPULATED_RECLAIM_PROOF',runner)
         self.assertIn('storage-vm-evidence,dst=/evidence',workflow)
         self.assertIn('name: storage-silverblue-native-evidence',workflow)
         self.assertIn('if: always()',workflow)
@@ -85,6 +87,8 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(check.count('"$helper" reclaim-empty-data'),1)
         self.assertLess(check.index("STORAGE_VM_HELPER_RECEIPT"),check.index("REAL_KERNEL_RECLAIM_REFUSED_"))
         self.assertIn('guard_witness "$label-after-refusal"',check)
+        self.assertIn("STORAGE_VM_CLASS_RECEIPT",check)
+        self.assertIn("POPULATED_BALANCE_DID_NOT_GAIN_SPACE",check)
         # Exercise the exact witness source without opening a real fd or
         # requesting any kernel mutation. Idle returns ENOTCONN as on 6.19.10.
         import errno,struct
@@ -111,6 +115,7 @@ class Diagnostics(unittest.TestCase):
         def opened(path,encoding="ascii"):
             if path.endswith("metadata/flags"): return io.StringIO("4\n")
             if path.endswith("data/flags"): return io.StringIO("1\n")
+            if path.endswith("data/bytes_used"): return io.StringIO("32768\n")
             if path.endswith("exclusive_operation"): return io.StringIO("none\n")
             if path.endswith("/missing"): return io.StringIO("0\n")
             self.fail("Unexpected read: "+path)
@@ -169,6 +174,34 @@ class Diagnostics(unittest.TestCase):
             self.assertFalse(helper["mounted"](canonical,333))
         self.assertIn('nochange stale-target "$helper" reclaim-empty-data "$refused_alias" "$fsid" "$mid"',guest)
         self.assertIn("CANONICAL_MOUNT_AND_ALIAS_REFUSAL",RUNNER.read_text())
+
+    def test_committed_group_witness_requires_empty_and_populated_data(self):
+        guest=GUEST.read_text()
+        snippet=re.search(r"<<'GROUP_WITNESS'\n(.*?)\nGROUP_WITNESS\n",guest,re.S)
+        self.assertIsNotNone(snippet)
+        text_rows=(
+          "item 0 key (100 BLOCK_GROUP_ITEM 8388608) itemoff 0 itemsize 24\n"
+          "\tblock group used 0 chunk_objectid 256 flags DATA|single\n"
+          "item 1 key (200 BLOCK_GROUP_ITEM 8388608) itemoff 0 itemsize 24\n"
+          "\tblock group used 1048576 chunk_objectid 256 flags DATA|single\n"
+          "item 2 key (300 BLOCK_GROUP_ITEM 8388608) itemoff 0 itemsize 24\n"
+          "\tblock group used 0 chunk_objectid 256 flags METADATA|DUP\n")
+        def run(rows):
+            sink=io.StringIO()
+            with patch("builtins.open",side_effect=lambda path,**kw:io.StringIO(rows if path=="extent" else "")), \
+                 patch.object(sys,"argv",["witness","extent","bg"]),contextlib.redirect_stdout(sink):
+                with self.assertRaises(SystemExit) as out:
+                    exec(compile(snippet[1],"<group fixture>","exec"),{})
+            return out.exception.code,json.loads(sink.getvalue().removeprefix("STORAGE_VM_GROUP_WITNESS // "))
+        rc,receipt=run(text_rows)
+        self.assertEqual(rc,0)
+        self.assertEqual([r["start"] for r in receipt["emptyDataGroups"]],[100])
+        rc,_=run(text_rows.replace("used 0 chunk_objectid 256 flags DATA","used 1 chunk_objectid 256 flags DATA"))
+        self.assertEqual(rc,1)
+        rc,_=run(text_rows.replace("used 1048576","used 0"))
+        self.assertEqual(rc,1)
+        self.assertIn("NO_VERIFIED_EMPTY_ALLOCATED_GROUP_IN_POPULATED_FIXTURE",guest)
+        self.assertIn("FRESH_ZERO_DATA_GUARD_REFUSED",guest)
 
     def test_workstation_guard(self):
         env=dict(os.environ)

@@ -14,7 +14,7 @@ Item{
     required property bool operation
     readonly property var mark:objectLayer?.content?.[0]
     readonly property bool selected:doc.selectedId===board?.id&&board.selectedLayerId===objectLayer?.id&&!board.selectedFolderId
-    readonly property bool editable:operation&&selected&&!Folders.locked(board,objectLayer)&&!doc.transformActive
+    readonly property bool editable:operation&&selected&&!objectLayer?.positionLocked&&!Folders.locked(board,objectLayer)&&!doc.transformActive
     property var pending:null
     readonly property var rect:pending??mark?.object
     visible:operation&&selected&&FileObject.validObject(rect)&&Folders.visible(board,objectLayer)&&objectLayer.opacity>0

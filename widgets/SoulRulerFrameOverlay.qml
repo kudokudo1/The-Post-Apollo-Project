@@ -16,7 +16,7 @@ Item{
     property var pending:null
     readonly property var recipe:pending??actual
     readonly property bool selected:doc.selectedId===board?.id&&board.selectedLayerId===guideLayer?.id&&!board.selectedFolderId
-    readonly property bool editable:operation&&selected&&!Folders.locked(board,guideLayer)&&!doc.transformActive
+    readonly property bool editable:operation&&selected&&!guideLayer?.positionLocked&&!Folders.locked(board,guideLayer)&&!doc.transformActive
     visible:Guide.valid(recipe)&&Folders.visible(board,guideLayer)&&opacity>0
     opacity:((guideLayer?.opacity??0)/100)*(Folders.ancestors(board,guideLayer)??[]).reduce((a,f)=>a*(f.opacity??100)/100,1)
     Canvas{

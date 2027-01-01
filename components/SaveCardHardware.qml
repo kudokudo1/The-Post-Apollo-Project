@@ -34,25 +34,44 @@ Item {
             c.reset();
             c.scale(width/60,height/76);
             c.translate(-4,-2);
-            // The same silhouette extrudes towards the lower-right.
-            for (let i=4; i>0; --i) {
-                c.save(); c.translate(i*.72,i*.78);
-                outline(c);
-                c.fillStyle=i===4 ? "#100b16" : i===3 ? "#2a1f32" : "#3d2d47";
-                c.fill(); c.restore();
+            // The existing front silhouette remains exact. A continuous
+            // 3px molded return reveals depth at the true lower/right edges.
+            c.save(); c.translate(2.8,3.1);
+            outline(c); c.fillStyle="#100b16"; c.fill(); c.restore();
+            c.save(); c.translate(1.9,2.2);
+            outline(c); c.fillStyle="#382b43"; c.fill(); c.restore();
+            c.save(); c.translate(.9,1.1);
+            outline(c); c.fillStyle="#5b4a67"; c.fill(); c.restore();
+            // A dark edge seam and tiny recessed contact ends: this is
+            // an edge detail, not contacts painted across the SAVE face.
+            c.beginPath(); c.moveTo(10,72.35); c.lineTo(55.8,72.35);
+            c.strokeStyle="#17101d"; c.lineWidth=.65; c.stroke();
+            for (let pin=0; pin<9; ++pin) {
+                const x=12.5+pin*4.45;
+                const edge=c.createLinearGradient(x,72.05,x,74.5);
+                edge.addColorStop(0,"#372c21");
+                edge.addColorStop(.48,"#a78a52");
+                edge.addColorStop(1,"#53422d");
+                c.fillStyle=edge; c.fillRect(x,72.15,2.7,1.65);
             }
             outline(c);
             const plastic=c.createLinearGradient(6,4,58,72);
-            plastic.addColorStop(0,"#493751");
-            plastic.addColorStop(.21,"#241a30");
-            plastic.addColorStop(.7,"#1b1224");
-            plastic.addColorStop(1,"#36283f");
+            plastic.addColorStop(0,"#51425b");
+            plastic.addColorStop(.13,"#30243a");
+            plastic.addColorStop(.54,"#21172b");
+            plastic.addColorStop(1,"#392b43");
             c.fillStyle=plastic; c.fill();
             c.strokeStyle="#0f0a15"; c.lineWidth=1.5; c.stroke();
             // Molded edge catches light in the cut, behind the original ink.
             c.save(); c.translate(.65,.65);
             outline(c); c.strokeStyle="#786780"; c.lineWidth=.55; c.stroke();
             c.restore();
+            // Low-energy bevel on the face's chamfer and leading edges;
+            // same shape, not another white outline or larger hit region.
+            c.beginPath(); c.moveTo(8.5,5.6); c.lineTo(49.5,5.6);
+            c.lineTo(56.4,12.5); c.strokeStyle="#73627e"; c.lineWidth=.7; c.stroke();
+            c.beginPath(); c.moveTo(7.8,37); c.lineTo(7.8,69.7);
+            c.lineTo(9,70.45); c.strokeStyle="#4c3b59"; c.lineWidth=.65; c.stroke();
         }
     }
     Image {

@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as d:
     QTest.keyPress(window,Qt.Key_Z,ctrl);repeat(Qt.Key_Z,n=2);QTest.keyRelease(window,Qt.Key_Z,ctrl);assert state()["marks"]==0
     assert window.rebindRedo()
     before=state();QTest.keyPress(window,Qt.Key_Z,mods);repeat(Qt.Key_Z,mods,n=3);QTest.keyRelease(window,Qt.Key_Z,mods);assert state()==before
-    QTest.keyPress(window,Qt.Key_J,ctrl);repeat(Qt.Key_J,n=2);QTest.keyRelease(window,Qt.Key_J,ctrl)
+    QTest.keyPress(window,Qt.Key_O,ctrl);repeat(Qt.Key_O,n=2);QTest.keyRelease(window,Qt.Key_O,ctrl)
     assert state()["marks"]==2 and state()["region"]>0 and window.resetRedo()
     QTest.keyPress(window,Qt.Key_Z,ctrl);repeat(Qt.Key_Z);QTest.keyRelease(window,Qt.Key_Z,ctrl)
     assert state()["marks"]==1 and state()["region"]==0

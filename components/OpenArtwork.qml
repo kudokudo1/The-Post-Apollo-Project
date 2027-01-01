@@ -6,7 +6,9 @@ Image {
     id: artwork
     objectName: "openKeyArtwork"
     property bool horizontal: false
-    source: Qt.resolvedUrl("../assets/icons/open-key-" + (horizontal ? "horizontal" : "diagonal") + ".svg")
+    property bool rightFacing: false
+    readonly property string artworkVariant: rightFacing ? "right" : (horizontal ? "horizontal" : "diagonal")
+    source: Qt.resolvedUrl("../assets/icons/open-key-" + artworkVariant + ".svg")
     fillMode: Image.PreserveAspectFit
     asynchronous: false
     smooth: true

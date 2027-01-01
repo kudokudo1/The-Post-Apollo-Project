@@ -10,7 +10,7 @@ from PySide6.QtQml import QQmlApplicationEngine,QQmlProperty
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 root=Path(__file__).resolve().parents[2]
-hashes={"diagonal":"520be2b3b3303122da438b7730503003c319daa957f48134b117ceb52472913b","horizontal":"8618bdeedff5f22bce681ae5dca6afe22d9e724be9ef9be9e3a48b45799e75f8"}
+hashes={"diagonal":"520be2b3b3303122da438b7730503003c319daa957f48134b117ceb52472913b","horizontal":"8618bdeedff5f22bce681ae5dca6afe22d9e724be9ef9be9e3a48b45799e75f8","right":"1e0cecf0b47a30e7da860f0fe33fb37c0ee72bd8abaabe22aa49f06761873a1b"}
 def orange_paths(xml):
     def walk(e,transforms=()):
         if e.get("transform"):transforms=(*transforms,e.get("transform"))
@@ -41,17 +41,23 @@ def render_svg(path,size=1200):
     renderer.render(painter,QRectF(0,0,size,height));painter.end()
     return q,box
 def pixel(kind,im,box,x,y):
-    if kind=="diagonal":
-        t=math.radians(-43);xx=x-67;yy=y-44;x,y=67+xx*math.cos(t)-yy*math.sin(t),44+xx*math.sin(t)+yy*math.cos(t)
+    if kind in ("diagonal","right"):
+        t=math.radians(-43 if kind=="diagonal" else 43);xx=x-67;yy=y-44;x,y=67+xx*math.cos(t)-yy*math.sin(t),44+xx*math.sin(t)+yy*math.cos(t)
     return im.pixelColor(round((x-box.x())*im.width()/box.width()),round((y-box.y())*im.height()/box.height()))
 for kind in hashes:
     file=root/"assets/icons"/f"open-key-{kind}.svg"
     image,box=render_svg(file);mask,_=render_svg(file.with_name(f"open-key-{kind}-markers.svg"))
-    for p in ((18.5,47),(96,43),(10.55,44)):assert pixel(kind,image,box,*p).alpha()==0
+    for p in (((19.8,46),(100,40.5),(25,44)) if kind=="right" else ((18.5,47),(96,43),(10.55,44))):assert pixel(kind,image,box,*p).alpha()==0
     for p in ((36.5,44),(52.8,39)):
         assert pixel(kind,image,box,*p)==QColor("#ED981A")
         assert pixel(kind,mask,box,*p)==QColor("#ED981A")
     for p in ((28,44),(100,44),(17.3,44)):assert pixel(kind,mask,box,*p).alpha()==0
+    if kind=="right":
+        # The alternative keeps the same screen-depth vector, not a
+        # reflected/rotated old shadow. Visible metal extends behind tip.
+        assert pixel(kind,image,box,133.5,44.5).alpha()>180
+        assert pixel(kind,image,box,136.3,44.9).alpha()<20
+        continue
     apex=(130.891255,44.063340);v=(3.1,4) if kind=="horizontal" else (-.461,5.04)
     length=math.hypot(*v);inside=(-v[1]/length,v[0]/length)
     for t in (.3,.6,.8):
@@ -99,6 +105,13 @@ for name,horiz,raw,caption in (("compact",True,"OPEN",""),("square",False,"OPEN"
     QTest.mouseMove(window,QPointF(600,410).toPoint());QTest.qWait(60)
 assert window.property("actions")==4
 click(find("disabled"),False);assert window.property("actions")==4
+right=find("rightButton");rightArt=find("openKeyArtwork",right)
+assert right.property("rightFacing") and not right.property("horizontalArtwork")
+assert rightArt.property("artworkVariant")=="right" and not find("actionButtonRenderedLabel",right).isVisible()
+assert QAccessible.queryAccessibleInterface(right).text(QAccessible.Text.Name)=="GO TO"
+click(right);assert window.property("actions")==5
+rc=find("rightContent");assert find("openKeyArtwork",rc).property("artworkVariant")=="right"
+assert not find("openActionRenderedCaption",rc).isVisible()
 assert not any(i.objectName()=="openKeyArtwork" for i in walk(find("ordinary")))
 canvas=find("soulCanvasCommand_open");assert find("openKeyArtwork",canvas)
 assert find("openActionRenderedCaption",canvas).isVisible()
@@ -111,20 +124,25 @@ button=next(i for i in walk(today) if i.property("label")=="OPEN" and i.isVisibl
 assert not find("actionButtonRenderedLabel",button).isVisible()
 assert find("openKeyArtwork",button).property("horizontal")
 click(button);assert window.property("openTask")==1
+for name,variant in (("markerWitness","diagonal"),("rightMarkerWitness","right")):
+    witness=find(name);mask=find("openKeyMarkerMask",witness)
+    assert mask.property("source").toString().endswith(f"open-key-{variant}-markers.svg")
+    assert find("openControlHash",witness).property("safeSource")==mask
 witness=find("markerWitness");mask=find("openKeyMarkerMask",witness)
 halo=find("openControlHash",witness);art=find("openKeyArtwork",witness)
 assert halo.property("safeSource")==mask and halo.property("sourceAttached")
 assert not mask.isVisible()
 if os.environ.get("PA_REQUIRE_HASH_PIXELS")=="1":
-    lit=grab(witness);witness.setProperty("illuminate",False);QTest.qWait(80);unlit=grab(witness)
-    # Only orange light is added by the two exact marker shapes. A broad
-    # white/cyan/purple key halo cannot pass this color test.
-    delta=[]
-    for x in range(2,lit.width()-2):
-        for y in range(2,lit.height()-2):
-            a=lit.pixelColor(x,y);b=unlit.pixelColor(x,y)
-            if a.alpha()>b.alpha()+12:delta.append(a)
-    assert delta and all(p.red()>p.blue()*1.3 for p in delta), "marker-only actual halo"
+    for witness in (find("markerWitness"),find("rightMarkerWitness")):
+        lit=grab(witness);witness.setProperty("illuminate",False);QTest.qWait(80);unlit=grab(witness)
+        # Only orange light is added by the two exact marker shapes. A broad
+        # white/cyan/purple key halo cannot pass this color test.
+        delta=[]
+        for x in range(2,lit.width()-2):
+            for y in range(2,lit.height()-2):
+                a=lit.pixelColor(x,y);b=unlit.pixelColor(x,y)
+                if a.alpha()>b.alpha()+12:delta.append(a)
+        assert delta and all(p.red()>p.blue()*1.3 for p in delta), "marker-only actual halo"
 if os.environ.get("PA_OPEN_KEY_SCREENSHOT"):
     window.grabWindow().save(os.environ["PA_OPEN_KEY_SCREENSHOT"])
-print("Open key exact approved V16 vectors, true alpha/apex, marker alignment, square diagonal/icon-only and wide horizontal/full caption, native sizes, orange rim and unchanged Canvas/Task routes PASS")
+print("Open key exact approved V16 vectors, true alpha/apex, marker alignment, square diagonal/icon-only and wide horizontal/full caption, native sizes, explicit right key, orange rim and unchanged Canvas/Task routes PASS")

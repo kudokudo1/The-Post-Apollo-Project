@@ -6,18 +6,20 @@ Item {
     id: control
     objectName: "openControlArtwork"
     property bool horizontal: false
+    property bool rightFacing: false
     property bool illuminate: true
     OpenArtwork {
         id: artwork
         anchors.fill: parent
         horizontal: control.horizontal
+        rightFacing: control.rightFacing
     }
     Image {
         id: markers
         objectName: "openKeyMarkerMask"
         anchors.fill: artwork
         visible: false
-        source: Qt.resolvedUrl("../assets/icons/open-key-" + (control.horizontal ? "horizontal" : "diagonal") + "-markers.svg")
+        source: Qt.resolvedUrl("../assets/icons/open-key-" + artwork.artworkVariant + "-markers.svg")
         fillMode: Image.PreserveAspectFit
         asynchronous: false
         smooth: true

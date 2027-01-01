@@ -18,6 +18,7 @@ Item {
     property int captionPixelSize: 10
     property bool illuminate: true
     property bool compactIconOnly: false
+    property bool rightFacing: false
     readonly property real innerWidth: Math.max(0,width-2)
     readonly property real desiredHeight: Math.max(0,Math.min(height-4,28))
     readonly property real captionNatural: Math.ceil(label.implicitWidth)
@@ -26,7 +27,7 @@ Item {
     readonly property real gap: showCaption ? 2 : 0
     readonly property real availableArt: Math.max(0,innerWidth-(showCaption?captionNatural+gap:0))
     readonly property real horizontalRatio: OpenPresentation.horizontalRatio
-    readonly property bool horizontalArtwork: OpenPresentation.horizontal(width,height)
+    readonly property bool horizontalArtwork: !rightFacing && OpenPresentation.horizontal(width,height)
     readonly property real artH: horizontalArtwork ? Math.min(desiredHeight,availableArt/horizontalRatio)
         : Math.min(desiredHeight,availableArt)
     readonly property real artW: artH*(horizontalArtwork?horizontalRatio:1)
@@ -36,6 +37,7 @@ Item {
         x:(parent.width-content.combined)/2
         anchors.verticalCenter:parent.verticalCenter
         horizontal:content.horizontalArtwork
+        rightFacing:content.rightFacing
         illuminate:content.illuminate
     }
     GohuText {

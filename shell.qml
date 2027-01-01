@@ -131,6 +131,8 @@ PanelWindow {
         Quickshell.watchFiles = false;
         // Preserve one warm collector, now independent of widget visibility.
         KillBackend.KillStore.collectionEnabled = true;
+        // One guarded cursor resume; no saved preference means no mutation.
+        Qt.callLater(() => CursorSettings.resumeSavedSelection());
     }
 
     // User-Sway hotkeys: the system-owned bootstrap performs an isolated,

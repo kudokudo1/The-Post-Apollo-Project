@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit, recoverable live Xcursor theme changes; never edits Sway config."""
+"""Recoverable Soul Xcursor selection with explicit preference and session readback."""
 import fcntl
 import importlib.util
 import json
@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
@@ -30,6 +31,25 @@ def session():
     require(stat.S_ISSOCK(meta.st_mode) and meta.st_uid == os.getuid(),
             "UNSAFE_SWAY_SOCKET")
     return [path, meta.st_dev, meta.st_ino]
+
+
+def boot_identity():
+    # A verified boot identity prevents a recycled PID/socket pathname from
+    # lending yesterday's recovery receipt authority in the new compositor.
+    value = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    require(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value),
+            "BOOT_ID_UNAVAILABLE")
+    return value
+
+
+def same_session(saved, identity):
+    return (saved is not None and saved["session"] == identity
+            and (saved.get("boot_id") is None or saved["boot_id"] == boot_identity()))
+
+
+def committed_record(identity, original, target):
+    return {"version": 1, "session": identity, "boot_id": boot_identity(),
+            "original": original, "target": target}
 
 
 def ipc(identity, args):
@@ -102,6 +122,8 @@ def load_journal(path):
             and not is_soul(value["original"])
             and is_soul(value["target"])
             and isinstance(value.get("session"), list)
+            and ("boot_id" not in value or isinstance(value["boot_id"], str)
+                 and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value["boot_id"]))
             and (value["version"] == 1 and "pending" not in value or
                  value["version"] == 2 and valid_cursor(value.get("pending"))
                  and is_soul(value["pending"])), "INVALID_JOURNAL")
@@ -207,7 +229,7 @@ def ended_session_recovery(saved, current, identity):
     request, or a currently managed Soul cursor. A live old session remains
     authoritative and a new session's verified non-Soul baseline is independent.
     """
-    if saved is None or saved["session"] == identity or is_soul(current):
+    if saved is None or same_session(saved, identity) or is_soul(current):
         return False
     old = saved["session"]
     if len(old) != 3 or not isinstance(old[0], str) or any(
@@ -216,10 +238,16 @@ def ended_session_recovery(saved, current, identity):
     previous = Path(old[0])
     active = Path(identity[0])
     socket_name = re.compile(r"sway-ipc\." + str(os.getuid()) + r"\.[0-9]+\.sock\Z")
-    if (not previous.is_absolute() or previous == active
+    if (not previous.is_absolute()
             or previous.parent != active.parent
             or not socket_name.fullmatch(previous.name)
             or not socket_name.fullmatch(active.name)):
+        return False
+    # A different verified kernel boot proves the old compositor ended even
+    # if the same pathname was recycled. Legacy records still need absence.
+    if saved.get("boot_id") is not None and saved["boot_id"] != boot_identity():
+        return True
+    if previous == active:
         return False
     try:
         previous.lstat()
@@ -291,7 +319,7 @@ def forget_preference(path):
 
 def preference_for_current(saved, current, identity):
     require(saved is not None and saved["version"] == 1
-            and saved["session"] == identity and current == saved["target"],
+            and same_session(saved, identity) and current == saved["target"],
             "VERIFIED_SOUL_SELECTION_REQUIRED")
     fallback = saved["original"]["name"] or "default"
     installer = bundle_installer()
@@ -304,9 +332,15 @@ def preference_for_current(saved, current, identity):
 def resume_preference(preference, current, saved, identity, journal, icons):
     if preference is None:
         return {"status": "not-configured", "persistent": False}
-    if saved is not None and saved["session"] == identity:
+    if same_session(saved, identity):
         require(saved["version"] == 1, "RECOVERY_PENDING")
         if current == saved["target"]:
+            require(preference_for_current(saved, current, identity) == preference,
+                    "SAVED_SELECTION_DIFFERS_FROM_LIVE")
+            # Upgrade a legacy exact *current* committed receipt, never a
+            # stale session. No compositor application is needed.
+            if saved.get("boot_id") is None:
+                replace_journal(journal, saved, committed_record(identity, saved["original"], current))
             return {"status": "already-applied", "persistent": True, "current": current}
         # A Sway reload can restore the original configured cursor. Do not
         # override an unrelated explicit theme change during the session.
@@ -320,8 +354,8 @@ def resume_preference(preference, current, saved, identity, journal, icons):
                     "RECOVERY_SESSION_MISMATCH")
     target = package(icons, original, preference["size"], preference["animated"])
     require(observe(identity) == current, "STALE_CURSOR_STATE")
-    committed = {"version": 1, "session": identity, "original": original, "target": target}
-    if saved is not None and saved["session"] != identity:
+    committed = committed_record(identity, original, target)
+    if saved is not None and not same_session(saved, identity):
         archive_ended_recovery(journal, saved, current, identity)
         saved = None
     if saved is None:
@@ -340,7 +374,15 @@ def operate(action, args, identity, journal, icons):
     preference = load_preference(preference_path)
     if action == "resume-persisted":
         require(not args, "INVALID_ACTION")
-        return resume_preference(preference, current, saved, identity, journal, icons)
+        result = resume_preference(preference, current, saved, identity, journal, icons)
+        if result["status"] == "not-configured":
+            return result
+        # Return the same truthful manager and durable-selection receipt as
+        # manual inspection, rather than a minimal startup-only status.
+        receipt = operate("inspect", [], identity, journal, icons)
+        require(receipt["current"] == result["current"], "CURSOR_CHANGE_NOT_VERIFIED")
+        receipt["status"] = result["status"]
+        return receipt
     if action in ("remember", "forget"):
         require(len(args) == 1 and json.loads(args[0]) ==
                 {"current": current, "session": identity}, "STALE_REVIEW")
@@ -351,8 +393,14 @@ def operate(action, args, identity, journal, icons):
             forget_preference(preference_path)
         return operate("inspect", [], identity, journal, icons)
     if action == "inspect":
-        same = saved is not None and saved["session"] == identity
+        same = same_session(saved, identity)
         restorable = same and current in recovery_states(saved)
+        selection = None
+        if same and saved["version"] == 1 and current == saved["target"]:
+            try:
+                selection = preference_for_current(saved, current, identity)
+            except (OSError, ValueError):
+                pass
         return {"status": "observed", "current": current,
                 "session": identity, "recovery": saved is not None,
                 "can_restore": restorable,
@@ -360,6 +408,8 @@ def operate(action, args, identity, journal, icons):
                 "can_apply": ((saved is None and not is_soul(current)) or retired or
                               (restorable and is_soul(current))) and bundle_available(),
                 "persistent": preference is not None,
+                "preference": preference, "selection": selection,
+                "can_remember": selection is not None,
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
@@ -369,7 +419,7 @@ def operate(action, args, identity, journal, icons):
             require(not is_soul(current), "UNOWNED_SOUL_CURSOR")
             original = current
         else:
-            require(saved["session"] == identity, "RECOVERY_SESSION_MISMATCH")
+            require(same_session(saved, identity), "RECOVERY_SESSION_MISMATCH")
             require(current in recovery_states(saved) and is_soul(current),
                     "RESTORE_BEFORE_APPLY")
             original = saved["original"]
@@ -380,8 +430,7 @@ def operate(action, args, identity, journal, icons):
         if retired:
             archive_ended_recovery(journal, saved, current, identity)
             saved = None
-        committed = {"version": 1, "session": identity,
-                     "original": original, "target": target}
+        committed = committed_record(identity, original, target)
         if saved is not None and target == current:
             # Same verified package: no compositor write. Normalize any pending journal.
             if saved != committed:
@@ -392,20 +441,31 @@ def operate(action, args, identity, journal, icons):
         else:
             # Both possible live states remain recoverable across a crash,
             # timeout or failed readback. Never replace the original baseline.
-            pending = {"version": 2, "session": identity,
+            pending = {"version": 2, "session": identity, "boot_id": committed["boot_id"],
                        "original": original, "target": current, "pending": target}
             replace_journal(journal, saved, pending)
             set_cursor(identity, current, target)
             replace_journal(journal, pending, committed)
-        if preference is not None:
-            save_preference(preference_path, {"version": 1, "size": size, "animated": args[2] == "on"})
-        return {"status": "applied", "current": target, "recovery": True,
-                "persistent": preference is not None,
-                "can_restore": True, "can_apply": bundle_available(), "session": identity}
+        # An explicit successful Apply is a new user-authorized selection.
+        # Save only AFTER the real manager receipt, never its unverified draft.
+        chosen = {"version": 1, "size": size, "animated": args[2] == "on"}
+        failed = False
+        try:
+            if preference != chosen:
+                save_preference(preference_path, chosen)
+        except (OSError, ValueError):
+            failed = True
+        # If disk persistence failed, still report the verified live result
+        # and distinguish any previously saved preference from this selection.
+        receipt = operate("inspect", [], identity, journal, icons)
+        require(receipt["current"] == target, "CURSOR_CHANGE_NOT_VERIFIED")
+        receipt["status"] = "applied"
+        receipt["preference_write_failed"] = failed or receipt["preference"] != chosen
+        return receipt
     if action == "restore":
         require(len(args) == 1 and json.loads(args[0]) ==
                 {"current": current, "session": identity}, "STALE_REVIEW")
-        require(saved is not None and saved["session"] == identity,
+        require(same_session(saved, identity),
                 "RECOVERY_SESSION_MISMATCH")
         require(current in recovery_states(saved), "EXTERNAL_CURSOR_CHANGE")
         # Explicit restore cancels future login application even if the live
@@ -418,15 +478,37 @@ def operate(action, args, identity, journal, icons):
         return {"status": "restored", "current": saved["original"],
                 "recovery": False, "can_restore": False,
                 "can_apply": bundle_available(),
-                "session": identity}
+                "session": identity, "preference": None, "selection": None,
+                "can_remember": False}
     raise ValueError("INVALID_ACTION")
+
+
+def acquire_lock(fd, startup=False):
+    # The dormant Sway login hook and Quickshell startup may meet. Wait only
+    # in the helper, never the UI thread, then read back the winning receipt.
+    deadline = time.monotonic() + (5 if startup else 0)
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            require(time.monotonic() < deadline, "CURSOR_STARTUP_BUSY" if startup else "CURSOR_BUSY")
+            time.sleep(0.1)
 
 
 def main():
     try:
         action, *args = sys.argv[1:]
-        identity = session()
         state, icons = locations()
+        # Ordinary startup without a saved preference must not create files,
+        # probe the compositor or turn defaults into a selection.
+        if action == "resume-persisted":
+            require(not args, "INVALID_ACTION")
+            require(not state.is_symlink(), "UNSAFE_STATE_DIRECTORY")
+            if load_preference(state / "selection.json") is None:
+                print(json.dumps({"status": "not-configured", "persistent": False}))
+                return 0
+        identity = session()
         # Inspection never creates directories or files.
         if action == "inspect":
             require(not state.is_symlink(), "UNSAFE_STATE_DIRECTORY")
@@ -438,7 +520,7 @@ def main():
                 meta = os.fstat(fd)
                 require(stat.S_ISREG(meta.st_mode) and meta.st_uid == os.getuid()
                         and meta.st_nlink == 1, "UNSAFE_LOCK")
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquire_lock(fd, action == "resume-persisted")
                 result = operate(action, args, identity, state / "recovery.json", icons)
             finally:
                 os.close(fd)

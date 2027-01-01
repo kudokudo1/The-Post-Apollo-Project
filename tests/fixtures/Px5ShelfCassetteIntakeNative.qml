@@ -45,7 +45,7 @@ ShellRoot {
             case 0:
                 witness.lease=deck.opticalPlaybackLease;
                 witness.require(tape.bay.toggleLid(),"B lid unavailable");
-                const reply=deck.setOutShelfCassette(witness.proof,({visible:true,screen:deck.screen,
+                const reply=deck.setOutCredenzaCassette(witness.proof,({visible:true,screen:deck.screen,
                     point:Qt.point(1000,700),aperture:400}));
                 witness.require(reply==="CASSETTE SET OUT / DRAG TO AN OPEN BAY","Shelf exact receipt refused "+reply);
                 witness.phase=1; return;

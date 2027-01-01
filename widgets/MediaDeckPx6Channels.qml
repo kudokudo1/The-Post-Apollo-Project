@@ -529,7 +529,7 @@ Item {
             desiredNode: strip.node
         }
 
-        ShelfEngravedText {
+        CredenzaEngravedText {
             id: faderLabel
             objectName: "mediaDeckPx6ChannelEngraving_" + strip.modelData
             anchors {

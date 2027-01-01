@@ -82,7 +82,7 @@ def transfer(path, folder, expected_size, expected_mtime, device, inode, token):
             or path.suffix.lower() != ".mp4" or any(ord(c) < 32 for c in str(path))
             or len(os.fsencode(path)) > 4096 or not TOKEN.fullmatch(token)
             or not 12 <= expected_size <= MAX_BYTES):
-        raise ValueError("CHOOSE ONE SHELF MP4 UP TO 256 MIB")
+        raise ValueError("CHOOSE ONE CREDENZA MP4 UP TO 256 MIB")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     with open_directory(runtime) as runtime_fd, open_directory(folder) as folder_fd:
         runtime_info = os.fstat(runtime_fd)

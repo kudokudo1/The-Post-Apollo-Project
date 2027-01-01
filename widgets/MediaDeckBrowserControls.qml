@@ -1029,7 +1029,7 @@ Item {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
                 legendFace: Component {
-                    ShelfEngravedText {
+                    CredenzaEngravedText {
                         objectName: "selectorJoystickLegend"
                         text: tuningJoystick.legend
                         ink: tuningJoystick.legendInk

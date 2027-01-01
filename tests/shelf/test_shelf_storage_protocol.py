@@ -28,7 +28,7 @@ class ShelfStorageProtocol(unittest.TestCase):
             self.assertEqual(folder[:3],["d","-Synthetic Tuple",str(selected)])
             self.assertNotIn(b"fake-audio.wav", raw)
             stamp = int(Decimal(folder[8])*1000000000)
-            args = [sys.executable, "-B", str(REPO/"scripts/shelf_folder_size.py"),
+            args = [sys.executable, "-B", str(REPO/"scripts/credenza_folder_size.py"),
                     "--parent="+parent[2], "--parent-dev="+parent[6], "--parent-ino="+parent[7],
                     "--name="+folder[1], "--dev="+folder[6], "--ino="+folder[7], "--ctime-ns="+str(stamp),
                     "--max-entries=10","--max-ms=1200"]

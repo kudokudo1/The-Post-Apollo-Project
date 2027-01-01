@@ -8,9 +8,9 @@ import unittest
 from argparse import Namespace
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts/shelf_folder_size.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts/credenza_folder_size.py"
 sys.path.insert(0, str(SCRIPT.parent))
-import shelf_folder_size as size  # noqa: E402
+import credenza_folder_size as size  # noqa: E402
 
 
 class FolderSize(unittest.TestCase):

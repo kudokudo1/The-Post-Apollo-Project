@@ -2642,7 +2642,7 @@ PanelWindow {
         }
 
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
-        ShelfDock {
+        CredenzaDock {
             id: shelfDock
             anchors.right: parent.right
             anchors.rightMargin: 83
@@ -2981,19 +2981,19 @@ PanelWindow {
     }
 
     // The file window is independent of the shared tray/Shelf launch panel.
-    ShelfW {
+    CredenzaW {
         id: shelfWindow
         geometryStore: widgetGeometryStore
         shelfMediaDeck: sharedMediaDock.systemMonitorDeck
-        onShelfDvdRequested: request => sharedMediaDock.setOutShelfDvd(request)
+        onCredenzaDvdRequested: request => sharedMediaDock.setOutCredenzaDvd(request)
         opticalUsbLink: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbLink
         opticalUsbAvailable: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbAvailable
-        onShelfUsbRequested: request => sharedMediaDock.systemMonitorDeck.receiveShelfUsb(request)
+        onCredenzaUsbRequested: request => sharedMediaDock.systemMonitorDeck.receiveCredenzaUsb(request)
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: shelfWindow
             widgetId: "shelf"
-            displayName: "SHELF"
+            displayName: "CREDENZA"
         }
         screen: shellRoot.bottomDockOutput
         visible: shellRoot.bottomDockMayMap

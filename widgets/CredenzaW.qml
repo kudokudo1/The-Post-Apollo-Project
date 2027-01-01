@@ -6,10 +6,10 @@ import "../components"
 import "../services/files"
 import "../components/MediaCassettePhysical.js" as Cassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
-import "ShelfMediaSlotPolicy.js" as TopSlot
+import "CredenzaMediaSlotPolicy.js" as TopSlot
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
-// SHELF // Read-only local browse using the same provider as App Control.
+// CREDENZA // Read-only local browse using the same provider as App Control.
 PanelWindow {
     id: root
     objectName: "shelfWindow"
@@ -29,6 +29,7 @@ PanelWindow {
     }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
+    readonly property string activeDirectory: (filesView ? ordinaryFiles : shelfFiles).currentDir || "/"
     property var soulImagePick:null
     function beginSoulImagePick(owner,accepted,canceled,purpose="open"){
         if(soulImagePick||!owner||!["open","import"].includes(purpose)||typeof accepted!=="function"||typeof canceled!=="function")return false;
@@ -64,6 +65,12 @@ PanelWindow {
         ordinaryFiles.enterDirectory({isDir:true,path:path});
     }
     IpcHandler {
+        target: "credenza"
+        function openFiles(): void { root.openOrdinaryFiles(); }
+        function openDirectory(path: string): bool { return root.openOrdinaryDirectory(path); }
+    }
+    // Existing installed shelf-open and desktop shortcuts retain their route.
+    IpcHandler {
         target: "shelf"
         function openFiles(): void { root.openOrdinaryFiles(); }
         function openDirectory(path: string): bool { return root.openOrdinaryDirectory(path); }
@@ -94,7 +101,7 @@ PanelWindow {
         const draft = {action, path: ordinaryFiles.currentDir, entry, receipt: null};
         editor = draft;
         editorRequest = {draft, preparing: true};
-        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/shelf_file_mutation.py"),
+        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/credenza_file_mutation.py"),
             "prepare", "--folder=" + draft.path, "--old=" + (entry ? entry.name : "")]);
     }
     function submitEdit(newName) {
@@ -102,7 +109,7 @@ PanelWindow {
                 || !fileBody.canEditFolder || (editor.entry && fileBody.selectedEntry !== editor.entry)) return;
         const draft = editor;
         editorRequest = {draft, preparing: false};
-        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/shelf_file_mutation.py"),
+        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/credenza_file_mutation.py"),
             draft.action, "--folder=" + draft.path, "--old=" + (draft.entry ? draft.entry.name : ""),
             "--new=" + newName, "--receipt=" + JSON.stringify(draft.receipt)]);
     }
@@ -149,7 +156,7 @@ PanelWindow {
     property int usbEpoch: 1
     property var usbRequest: null
     property string usbFeedback: ""
-    signal shelfUsbRequested(var request)
+    signal credenzaUsbRequested(var request)
     readonly property bool usbSourceVisible: menuOpen && !filesView && !!screen
     readonly property string usbSelection: {
         const row = shelfBody.selectedEntry;
@@ -180,7 +187,7 @@ PanelWindow {
             }});
         usbRequest = ticket;
         usbFeedback = "USB-C SENDING " + row.sizeBytes + " B TO OPTICAL";
-        shelfUsbRequested(ticket);
+        credenzaUsbRequested(ticket);
         return true;
     }
     property var shelfMediaDeck: null
@@ -209,7 +216,7 @@ PanelWindow {
     }
     readonly property var topPort: ({point:shelfMediaSlotPort.point, visible:shelfMediaSlotPort.visible,
         screen:shelfMediaSlotPort.screen, aperture:shelfMediaSlotPort.openingWidth})
-    function setOutShelfFile(row) {
+    function setOutCredenzaFile(row) {
         const provider=filesView ? ordinaryFiles : shelfFiles;
         const view=filesView ? fileBody : shelfBody;
         if (!menuOpen || !fileOutletAvailable || !row || row!==view.selectedEntry
@@ -221,7 +228,7 @@ PanelWindow {
         const ticket=Object.freeze({row, provider, view, files:filesView, folder:provider.currentDir, screen:screen});
         pendingFileOutlet=ticket;
         fileOutletFeedback="VERIFYING SELECTED FILE / NO FILE COPIES";
-        shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_disc_source.py"),
+        shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_disc_source.py"),
             "disc",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
         return true;
     }
@@ -244,10 +251,10 @@ PanelWindow {
                 root.fileOutletFeedback="FILE CHANGED, INACCESSIBLE, OR NOT SELECTED";
                 return;
             }
-            root.fileOutletFeedback=root.shelfMediaDeck?.setOutShelfFile(proof,port) || "FILE COULD NOT BE SET OUT";
+            root.fileOutletFeedback=root.shelfMediaDeck?.setOutCredenzaFile(proof,port) || "FILE COULD NOT BE SET OUT";
         }
     }
-    function setOutShelfCassette(row) {
+    function setOutCredenzaCassette(row) {
         const port=topPort;
         if (!menuOpen || !filesView || !fileOutletAvailable
                 || !port.visible || !shelfMediaDeck || row!==fileBody.selectedEntry || row?.kind!=="d" || row.isParent
@@ -261,7 +268,7 @@ PanelWindow {
         pendingCassetteIssue=Object.freeze({row, parent:ordinaryFiles.currentDir, screen:port.screen,
             identity:row.identity.join(":")});
         cassetteIssueFeedback="VERIFYING SELECTED FOLDER / NO FILE COPIES";
-        shelfCassetteIssueVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+        shelfCassetteIssueVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
             "tape-selected",row.path,ordinaryFiles.currentDir,String(row.identity[0]),String(row.identity[1])]);
         return true;
     }
@@ -282,7 +289,7 @@ PanelWindow {
                 root.cassetteIssueFeedback="FOLDER CHANGED, INACCESSIBLE, OR NOT SELECTED";
                 return;
             }
-            root.cassetteIssueFeedback=root.shelfMediaDeck?.setOutShelfCassette(proof,here)
+            root.cassetteIssueFeedback=root.shelfMediaDeck?.setOutCredenzaCassette(proof,here)
                 || "CASSETTE COULD NOT BE SET OUT";
         }
     }
@@ -292,7 +299,7 @@ PanelWindow {
             && !shelfFiles.scanLoading && !shelfFiles.scanError
             && shelfFiles.browseRowsDirectory===ticket.folder && shelfBody.selectedEntry===ticket.row;
     }
-    function setOutShelfCd(row, write=false) {
+    function setOutCredenzaCd(row, write=false) {
         const port=topPort;
         if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
                 || !shelfMediaDeck || row!==shelfBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
@@ -303,7 +310,7 @@ PanelWindow {
         const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen,write,blank});
         pendingCd=ticket;
         topMediaFeedback="VERIFYING SELECTED "+MediaFormats.formatFor(row.name).toUpperCase();
-        shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+        shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
             "cd",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
         return true;
     }
@@ -321,7 +328,7 @@ PanelWindow {
             pendingTape={source,object,output:screen,port:topPort};
             source.receiving=true;
             topMediaFeedback="CHECKING CASSETTE FOLDER";
-            shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+            shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
                 "tape",object.folder]);
         }
         return true;
@@ -344,12 +351,12 @@ PanelWindow {
         }
         return true;
     }
-    function ejectShelfMedia(exact) {
+    function ejectCredenzaMedia(exact) {
         if (!exact || exact!==topMediaPacket || pendingTape || pendingCd) return false;
         const object=exact.media;
         const dest=TopSlot.ejectPosition(topPort,object.width||object.diameter,object.height||object.diameter);
-        if (!dest || !shelfMediaDeck?.returnShelfMedia(exact,topPort,dest)) {
-            topMediaFeedback="MAKE ROOM ABOVE SHELF TO EJECT";
+        if (!dest || !shelfMediaDeck?.returnCredenzaMedia(exact,topPort,dest)) {
+            topMediaFeedback="MAKE ROOM ABOVE CREDENZA TO EJECT";
             return false;
         }
         topMediaPacket=null;
@@ -378,8 +385,8 @@ PanelWindow {
                         ? "PX-9 WRITING EXACT SELECTED WAV / ORIGINAL UNCHANGED" : "PX-9 BLANK OR SELECTION CHANGED";
                     return;
                 }
-                const placed=root.shelfMediaDeck?.setOutShelfCd(proof,here);
-                root.topMediaFeedback=placed ? "DISC SET OUT / DRAG TO OPTICAL" : "MAKE ROOM ABOVE SHELF TO SET OUT CD";
+                const placed=root.shelfMediaDeck?.setOutCredenzaCd(proof,here);
+                root.topMediaFeedback=placed ? "DISC SET OUT / DRAG TO OPTICAL" : "MAKE ROOM ABOVE CREDENZA TO SET OUT CD";
             } else if (tape) {
                 tape.source.receiving=false;
                 const here=root.topPort;
@@ -399,7 +406,7 @@ PanelWindow {
             }
         }
     }
-    signal shelfDvdRequested(var request)
+    signal credenzaDvdRequested(var request)
     property var pendingDvd: null
     property string dvdFeedback: ""
     function setOutDvd(row) {
@@ -429,7 +436,7 @@ PanelWindow {
             }});
         pendingDvd = ticket;
         dvdFeedback = "VERIFYING LOCAL MP4";
-        shelfDvdRequested(ticket);
+        credenzaDvdRequested(ticket);
         return true;
     }
     onMenuOpenChanged: {
@@ -506,16 +513,16 @@ PanelWindow {
             height: shelfTopMediaSlot.height
             intersection: Intersection.Combine
         }
-        ShelfGripBand { band: 0 }
-        ShelfGripBand { band: 1 }
-        ShelfGripBand { band: 2 }
-        ShelfGripBand { band: 3 }
-        ShelfGripBand { band: 4 }
-        ShelfGripBand { band: 5 }
-        ShelfGripBand { band: 6 }
-        ShelfGripBand { band: 7 }
+        CredenzaGripBand { band: 0 }
+        CredenzaGripBand { band: 1 }
+        CredenzaGripBand { band: 2 }
+        CredenzaGripBand { band: 3 }
+        CredenzaGripBand { band: 4 }
+        CredenzaGripBand { band: 5 }
+        CredenzaGripBand { band: 6 }
+        CredenzaGripBand { band: 7 }
     }
-    component ShelfGripBand: Region {
+    component CredenzaGripBand: Region {
         required property int band
         readonly property rect grip: shelfTopMediaSlot.exposedBand(band,8)
         x: shelfTopMediaSlot.x + grip.x
@@ -545,7 +552,7 @@ PanelWindow {
         seatExposureLimit: Math.max(0,root.viewportHeight-root.margins.bottom-root.shelfGeometry.height)
         packet: root.topMediaPacket
         preview: !!root.topMediaPreview
-        onEjectRequested: exact => root.ejectShelfMedia(exact)
+        onEjectRequested: exact => root.ejectCredenzaMedia(exact)
         x: panel.x + 14
         y: panel.y - chassisInset + 2
         // A 195px reference CD scales to a 247.65px six-inch postcard.
@@ -587,7 +594,7 @@ PanelWindow {
         visible: root.menuOpen && panel.width >= 135
         enabled: false
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Shelf USB-C receptacle"
+        Accessible.name: "Credenza USB-C receptacle"
     }
 
     WindowPanelFrame {
@@ -603,9 +610,12 @@ PanelWindow {
         borderWidth: 1
         clipContent: true
         managed: true
-        widgetName: "SHELF"
+        widgetName: "CREDENZA"
+        widgetHeading: widgetName + " // " + root.activeDirectory
         managedHeadingColor: Colors.blue
-        managedHeaderTitle: ShelfEngravedText {
+        managedHeaderTitle: CredenzaEngravedText {
+            objectName: "credenzaDirectoryHeader"
+            Accessible.name: text
             text: panel.widgetHeading
             ink: panel.managedHeadingColor
             recess: panel.shelfMaterial.recess
@@ -645,8 +655,8 @@ PanelWindow {
         persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
         persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
-        soulExplanation: "Shelf gives your local belongings a place. FILES reads immediate folder contents, opens files and measures folders on request. Create folders or rename permitted Home items without replacement. MEDIA browses supported media. Set a file or folder out as a carrier or cassette without changing the original; Hi-Fi admits compatible media separately."
-        prismExplanation: "Blue identifies Shelf and its storage domain."
+        soulExplanation: "Credenza gives your local belongings a place. FILES reads immediate folder contents, opens files and measures folders on request. Create folders or rename permitted Home items without replacement. MEDIA browses supported media. Set a file or folder out as a carrier or cassette without changing the original; Hi-Fi admits compatible media separately."
+        prismExplanation: "Blue identifies Credenza and its storage domain."
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.
         // Only artwork reaches the perimeter; control hitboxes remain inset.
@@ -716,7 +726,7 @@ PanelWindow {
             readonly property real bottomInset: panel.managedBodyHost
                 ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12
 
-            ShelfExplorerLayout {
+            CredenzaExplorerLayout {
                 id: shelfBody
                 anchors.fill: parent
                 visible: !root.filesView
@@ -724,13 +734,13 @@ PanelWindow {
                 mediaCassetteRoot: root.mediaCassetteRoot
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
-                onFileOutletRequested: row => root.setOutShelfFile(row)
+                onFileOutletRequested: row => root.setOutCredenzaFile(row)
                 cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
                 cdFeedback: root.topMediaFeedback
-                onCdRequested: row => root.setOutShelfCd(row)
+                onCdRequested: row => root.setOutCredenzaCd(row)
                 writeCdrVisible: root.shelfMediaDeck?.opticalBlankDisc?.kind === "data-cdr"
                 writeCdrAvailable: cdAvailable && root.shelfMediaDeck?.opticalWriteReady === true
-                onWriteCdrRequested: row => root.setOutShelfCd(row,true)
+                onWriteCdrRequested: row => root.setOutCredenzaCd(row,true)
                 dvdAvailable: !root.pendingDvd
                 dvdFeedback: root.dvdFeedback
                 onDvdRequested: row => root.setOutDvd(row)
@@ -743,7 +753,7 @@ PanelWindow {
                 screenColor: panel.fillColor
                 outerBottomInset: shelfViews.bottomInset
             }
-            ShelfExplorerLayout {
+            CredenzaExplorerLayout {
                 id: fileBody
                 objectName: "shelfOrdinaryFiles"
                 anchors.fill: parent
@@ -758,10 +768,10 @@ PanelWindow {
                 storageActive: root.menuOpen && root.filesView
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
-                onFileOutletRequested: row => root.setOutShelfFile(row)
+                onFileOutletRequested: row => root.setOutCredenzaFile(row)
                 cassetteAvailable: root.fileOutletAvailable
                 cassetteFeedback:root.cassetteIssueFeedback
-                onCassetteRequested: folder => root.setOutShelfCassette(folder)
+                onCassetteRequested: folder => root.setOutCredenzaCassette(folder)
                 editAction: root.editor?.action || ""
                 editOriginal: root.editor?.entry?.name || ""
                 editReady: root.editingReady

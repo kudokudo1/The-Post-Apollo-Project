@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"scripts/media"))
-from shelf_media_source import inspect_mp3, inspect_tape
+from credenza_media_source import inspect_mp3, inspect_tape
 
 
 class ShelfMedia(unittest.TestCase):

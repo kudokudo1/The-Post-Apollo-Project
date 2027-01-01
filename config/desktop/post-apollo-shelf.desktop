@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Post Apollo Shelf
+Name=Post Apollo Credenza
 Comment=Browse local files in the running Post Apollo shell
-Exec=shelf-open %u
+Exec=credenza-open %u
 Icon=system-file-manager
 Terminal=false
 Categories=System;FileTools;FileManager;

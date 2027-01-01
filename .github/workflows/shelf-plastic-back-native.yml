@@ -1,8 +1,11 @@
-name: Shelf plastic history keys native
+name: Credenza plastic history keys native
 on:
   pull_request:
     paths:
-      - 'widgets/ShelfExplorerLayout.qml'
+      - 'widgets/CredenzaExplorerLayout.qml'
+      - 'widgets/CredenzaW.qml'
+      - 'widgets/CredenzaEngravedText.qml'
+      - 'tests/fixtures/CredenzaDirectoryHeaderNative.qml'
       - 'components/DeckButton.qml'
       - 'components/DaggerGlyph.js'
       - 'components/CrossCloseButton.qml'
@@ -31,7 +34,7 @@ jobs:
           sway_pid=""
           trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
           chmod 755 "$work"
-          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/shelf-plastic-back-previews"
+          mkdir -p "$work/home/Documents" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/shelf-plastic-back-previews"
           chmod 700 "$work/runtime"
           printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
@@ -49,6 +52,10 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" PA_MANIFEST_OUT="$PWD/shelf-plastic-back-previews" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
           grep -q SHELF_PLASTIC_BACK_NATIVE_PASS "$work/native.log"
           ! grep -q SHELF_PLASTIC_BACK_FAIL "$work/native.log"
+          cp tests/fixtures/CredenzaDirectoryHeaderNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/header.log"
+          grep -q CREDENZA_HEADER_NATIVE_PASS "$work/header.log"
+          ! grep -q CREDENZA_HEADER_FAIL "$work/header.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

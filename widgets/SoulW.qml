@@ -16,15 +16,15 @@ PanelWindow {
     property bool menuOpen:false
     onMenuOpenChanged:{if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil();else if(!menuOpen)shelfPicker?.cancelSoulImagePick(root)}
     property var shelfPicker:null
-    function openThroughShelf(point){
-        if(!menuOpen||canvasArchive.busy||!point||!shelfPicker){canvasArchive.notice="SHELF PICKER UNAVAILABLE";return false;}
+    function openThroughCredenza(point){
+        if(!menuOpen||canvasArchive.busy||!point||!shelfPicker){canvasArchive.notice="CREDENZA PICKER UNAVAILABLE";return false;}
         const origin=Qt.point(point.x,point.y);
-        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.openLocalImage(row,origin)},()=>{canvasArchive.notice="OPEN CANCELLED"})){canvasArchive.notice="SHELF PICKER BUSY";return false;}return true;
+        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.openLocalImage(row,origin)},()=>{canvasArchive.notice="OPEN CANCELLED"})){canvasArchive.notice="CREDENZA PICKER BUSY";return false;}return true;
     }
-    function importThroughShelf(){
+    function importThroughCredenza(){
         const receipt=artboardDraft.fileObjectReceipt("new");
         if(!menuOpen||canvasArchive.busy||!receipt||!shelfPicker){canvasArchive.notice="CURRENT CANVAS NOT READY FOR IMPORT";return false;}
-        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.importLocalFileObject(row,receipt)},()=>{canvasArchive.notice="IMPORT CANCELLED"},"import")){canvasArchive.notice="SHELF PICKER BUSY";return false;}return true;
+        if(!shelfPicker.beginSoulImagePick(root,row=>{if(root.menuOpen)canvasArchive.importLocalFileObject(row,receipt)},()=>{canvasArchive.notice="IMPORT CANCELLED"},"import")){canvasArchive.notice="CREDENZA PICKER BUSY";return false;}return true;
     }
     property var spatialRouter:null
     property var geometryStore:null
@@ -204,8 +204,8 @@ PanelWindow {
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on
-                onOpenLocalImageRequested:point=>root.openThroughShelf(point)
-                onImportLocalImageRequested:root.importThroughShelf()
+                onOpenLocalImageRequested:point=>root.openThroughCredenza(point)
+                onImportLocalImageRequested:root.importThroughCredenza()
                 onEditorRequested:on=>root.settingsOpen=on
                 onCloseRequested:root.requestClose()
             }

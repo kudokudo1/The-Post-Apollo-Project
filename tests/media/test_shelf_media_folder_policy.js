@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path"), vm=require("node:vm");
 const g=vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets/ShelfMediaBrowsing.js"),"utf8").replace(/^.pragma library/m,""),g);
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets/CredenzaMediaBrowsing.js"),"utf8").replace(/^.pragma library/m,""),g);
 const home="/private/home", music=home+"/Music", videos=home+"/Videos", recording=music+"/Album", cassette="/read-only/cassette";
 const row=(path,kind="d")=>({path,kind,isDir:kind==="d",isParent:false});
 assert.ok(g.visibleDirectory(row(music), home, home, cassette));

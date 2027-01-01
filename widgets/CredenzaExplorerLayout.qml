@@ -4,10 +4,10 @@ import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/MediaFormatArtwork.js" as Formats
 import "../components/MediaFormatReference.js" as FormatReference
-import "ShelfFileSizes.js" as Sizes
-import "ShelfMediaBrowsing.js" as MediaBrowse
+import "CredenzaFileSizes.js" as Sizes
+import "CredenzaMediaBrowsing.js" as MediaBrowse
 
-// The Shelf's Media and Files views share the chassis but not view state.
+// The Credenza's Media and Files views share the chassis but not view state.
 Item {
     id: root
     objectName: "shelfExplorerLayout"
@@ -89,7 +89,7 @@ Item {
         && fileProvider.browseRowsDirectory===currentPath && Sizes.ids(fileProvider.measuredDirectoryIdentity)
         && homePath!=="/" && (currentPath===homePath || currentPath.startsWith(homePath+"/"))
         ? JSON.stringify([currentPath].concat(fileProvider.measuredDirectoryIdentity)) : ""
-    ShelfFolderMeasurements {
+    CredenzaFolderMeasurements {
         id:folderMeter
         context:root.measurementScope
         filter:root.fileFilter
@@ -352,7 +352,7 @@ Item {
                             Accessible.ignored: true
                         }
                     }
-                    ShelfEngravedText {
+                    CredenzaEngravedText {
                         visible: !key.cassetteGlyph
                         anchors.fill: parent
                         anchors.leftMargin: 4
@@ -463,7 +463,7 @@ Item {
                         onTriggered: root.go(root.parentLocation,0) }
                     HardwareKey { objectName: "shelfSwitchView"; label: root.filesView ? "MEDIA" : "FILES"; wide: true
                         accentColor: Colors.magenta
-                        accessibleLabel: root.filesView ? "Switch to Shelf Media" : "Switch to Shelf Files"
+                        accessibleLabel: root.filesView ? "Switch to Credenza Media" : "Switch to Credenza Files"
                         onTriggered: root.viewRequested()
                         available: true }
                     // Passive single-line address display. Search donor is not yet confirmed.
@@ -966,7 +966,7 @@ Item {
                         available: !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable
                             : root.regularOutletRow && root.fileOutletAvailable)
                         accessibleLabel: root.cassetteFolderSelected
-                            ? "Set this exact folder out from the Shelf top slot as a cassette"
+                            ? "Set this exact folder out from the Credenza top slot as a cassette"
                             : "Set this exact local file out as a passive carrier"
                         onTriggered: {
                             if (root.cassetteFolderSelected) root.cassetteRequested(root.selectedEntry);
@@ -1002,7 +1002,7 @@ Item {
                         objectName: root.writeCdrVisible && /\.wav$/i.test(root.selectedEntry?.name ?? "") ? "shelfWriteCdr" : "shelfSetOutCd"
                         readonly property bool writingToOptical: objectName === "shelfWriteCdr"
                         label: writingToOptical ? "WRITE CD-R" : "SET OUT CD"; wide: true; accentColor: writingToOptical ? Colors.yellow : Colors.cyan
-                        accessibleLabel: writingToOptical ? "Write the selected WAV to the seated PX-9 Data CD-R" : "Set the selected audio file out from the Shelf top slot as a disc"
+                        accessibleLabel: writingToOptical ? "Write the selected WAV to the seated PX-9 Data CD-R" : "Set the selected audio file out from the Credenza top slot as a disc"
                         available: (writingToOptical ? root.writeCdrAvailable : root.cdAvailable) && !root.scanning && !!Formats.supportedLocalMediaFormat(root.selectedEntry)
                         onTriggered: if (writingToOptical) root.writeCdrRequested(root.selectedEntry); else root.cdRequested(root.selectedEntry)
                     }

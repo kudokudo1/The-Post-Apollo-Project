@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issue a passive Shelf object for one explicitly selected local file.
+"""Issue a passive Credenza object for one explicitly selected local file.
 
 There is intentionally no decoder, file-content access, player or device
 requirement. Any later host must independently verify its own media contract.
@@ -11,7 +11,7 @@ import os
 import stat
 import sys
 
-from shelf_media_source import clean, fingerprint, open_absolute
+from credenza_media_source import clean, fingerprint, open_absolute
 
 
 def timestamp_ns(raw):

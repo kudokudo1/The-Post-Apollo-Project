@@ -11,7 +11,7 @@ ShellRoot {
         splitHifiPlayers:false; anchors.top:true; anchors.left:true; shelfMediaPortOwner:shelf
         sideMixerOpen:true; opticalOpen:true
     }
-    ShelfW {id:shelf;menuOpen:true;sizeTick:33;screen:Quickshell.screens[0];shelfMediaDeck:deck}
+    CredenzaW {id:shelf;menuOpen:true;sizeTick:33;screen:Quickshell.screens[0];shelfMediaDeck:deck}
     readonly property bool saving: Quickshell.env("PA_PX9_DURABLE_STAGE")==="save"
     property int phase:0
     onPhaseChanged:console.info("PX9_DURABLE_PHASE",saving,phase)

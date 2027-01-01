@@ -9,7 +9,7 @@ import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "MediaDeckConnectedRail.js" as ConnectedRail
 import "MediaDeckElevationLighting.js" as ElevationLighting
 import "MediaDeckInstrumentShape.js" as InstrumentShape
-import "ShelfMediaSlotPolicy.js" as ShelfTop
+import "CredenzaMediaSlotPolicy.js" as ShelfTop
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
@@ -5164,7 +5164,7 @@ PanelWindow {
             if (!source || source.disc!==disc) return false;
             shelfCdAdmission={disc,source};
             opticalDiscPickup.awaitingSeat=true;
-            shelfCdRecheck.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+            shelfCdRecheck.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py"),
                 "cd-recheck",disc.shelfSource.path,disc.shelfSource.folder,disc.shelfSource.identity]);
             return true;
         }
@@ -5349,7 +5349,7 @@ PanelWindow {
     readonly property var shelfTopPacket: shelfMediaPortOwner?.topMediaPacket ?? null
     function shelfCatalogDiscValid(disc) {
         const file=disc?.shelfSource;
-        return !!file?.uri && shelfFileRefValid(disc) && ownsShelfLooseDisc(disc)
+        return !!file?.uri && shelfFileRefValid(disc) && ownsCredenzaLooseDisc(disc)
             && opticalSpindle.fitsPortableDiameter(disc.diameter);
     }
     function shelfFileRefValid(disc) {
@@ -5358,11 +5358,11 @@ PanelWindow {
             && disc.shelfSource.format===MediaFormats.formatFor(disc.shelfSource.name)
             && ownedMpd.isOpticalTrack(disc.ref);
     }
-    function ownsShelfLooseDisc(disc) {
+    function ownsCredenzaLooseDisc(disc) {
         return ejectedTakeDisc.windows.some(surface=>surface.disc===disc && surface.parkedOutput===screen)
             || ejectedOpticalDisc.disc===disc && ejectedOpticalDisc.parkedOutput===screen;
     }
-    function setOutShelfCd(file, port) {
+    function setOutCredenzaCd(file, port) {
         const format=MediaFormats.formatFor(file?.name);
         const d=physicalDiscFullDiameter*(format==="wav" ? 2/3 : 1);
         if (!file || !MediaFormats.audioSeatAllowed(file.name) || file.format!==format || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
@@ -5374,13 +5374,13 @@ PanelWindow {
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
             shelfSource:Object.freeze(file),identity:file.identity,
             artwork:Qt.resolvedUrl("../assets/media/"+MediaFormats.artworkName(format)+".svg"),diameter:d,coverPng:file.coverPng||""});
-        return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
+        return ejectedTakeDisc.issueCredenzaMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
     }
-    function setOutShelfFile(file, port) {
+    function setOutCredenzaFile(file, port) {
         if (file?.kind!=="shelf-file" || typeof file.uri!=="string" || !file.uri.startsWith("file:///")
                 || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity ?? "")
                 || !Number.isSafeInteger(file.bytes) || file.bytes<0 || !port?.visible || port.screen!==screen
-                || shelfTopPacket) return "SELECT AN EXACT FILE / CLEAR THE SHELF SLOT";
+                || shelfTopPacket) return "SELECT AN EXACT FILE / CLEAR THE CREDENZA SLOT";
         const ext=MediaFormats.extension(file.name);
         const format=MediaFormats.formatFor(file.name);
         const art=MediaFormats.artworkName(format) || (ext==="aea" ? "atrac1-apollo-minidisc" : "");
@@ -5393,16 +5393,16 @@ PanelWindow {
         // Fit the available slot without requiring that a device can read it.
         const d=Math.min(preferredDiameter,port.aperture,port.point.y-18);
         const home=d>=32 ? ShelfTop.ejectPosition(port,d,d) : null;
-        if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT TO SET OUT THIS FILE";
+        if (!home) return "MAKE ROOM ABOVE THE CREDENZA SLOT TO SET OUT THIS FILE";
         const exact=Object.freeze({kind:"shelf-file",name:file.name,caption:file.name,
             extension:ext, fileSizeBytes:file.bytes, shelfFile:Object.freeze(file),
             identity:file.identity, diameter:d, artwork:art ? Qt.resolvedUrl("../assets/media/"+art+".svg") : ""});
-        return ejectedTakeDisc.issueShelfMedia(exact,port,home)
+        return ejectedTakeDisc.issueCredenzaMedia(exact,port,home)
             ? "FILE SET OUT / ORIGINAL UNCHANGED" : "MOVE THE EXISTING LOOSE MEDIA CLEAR OF THE MOUTH";
     }
-    function setOutShelfCassette(proof, port) {
+    function setOutCredenzaCassette(proof, port) {
         if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
-                || port.screen!==screen || shelfTopPacket) return "FOLDER OR SHELF SLOT NOT AVAILABLE";
+                || port.screen!==screen || shelfTopPacket) return "FOLDER OR CREDENZA SLOT NOT AVAILABLE";
         if (px7LooseTape.token || px7LooseTape.transferring || px7LooseTape.receiving)
             return "PUT AWAY THE LOOSE CASSETTE FIRST";
         // A newly issued Shelf tape should fit both Tape A and the real
@@ -5413,17 +5413,17 @@ PanelWindow {
         const scale=commonScale>0 ? Math.min(tapeAScale,commonScale) : tapeAScale;
         const preview=PhysicalCassette.preview(proof.folder,scale);
         const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
-        if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT FOR A FULL CASSETTE";
+        if (!home) return "MAKE ROOM ABOVE THE CREDENZA SLOT FOR A FULL CASSETTE";
         const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity,proof.desktopIdentity ?? "");
         return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
             ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
     }
-    function returnShelfMedia(packet,port,position) {
+    function returnCredenzaMedia(packet,port,position) {
         const exact=packet?.media;
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
         if (packet.kind==="tape")
             return px7LooseTape.park(exact,Qt.point(position.x,position.y),Qt.point(position.x,port.point.y-exact.height*.15));
-        if (packet.kind==="cd") return ejectedTakeDisc.issueShelfMedia(exact,port,position);
+        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position);
         return false;
     }
     property var shelfCdAdmission: null
@@ -5441,11 +5441,11 @@ PanelWindow {
                     || deck.opticalTransferOrigin!==exact.source
                     || !deck.requestOpticalAudioDrop(exact.disc,exact.source,true)) {
                 deck.finishOpticalDiscDrop(exact.disc,false);
-                opticalTransport.notice="DISC RETURNED / SHELF AUDIO CHANGED OR OPTICAL BUSY";
+                opticalTransport.notice="DISC RETURNED / CREDENZA AUDIO CHANGED OR OPTICAL BUSY";
             }
         }
     }
-    function setOutShelfDvd(request) {
+    function setOutCredenzaDvd(request) {
         if (!request || typeof request.finish !== "function") return false;
         if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path
                 || ejectedTakeDisc.outOfStack.some(disc=>disc.video?.path===request.path)) {
@@ -5453,7 +5453,7 @@ PanelWindow {
             return false;
         }
         if (!screen || request.output !== screen) {
-            request.finish(false,"SHELF AND OPTICAL MUST SHARE AN OUTPUT");
+            request.finish(false,"CREDENZA AND OPTICAL MUST SHARE AN OUTPUT");
             return false;
         }
         if (!/^\//.test(request.path) || !Number.isSafeInteger(request.bytes) || request.bytes < 12
@@ -5494,7 +5494,7 @@ PanelWindow {
             }
             const spaceAboveShelf = request.top >= d + 16;
             if (!spaceAboveShelf && request.edge < d + 16) {
-                request.finish(false,"MAKE ROOM BESIDE SHELF TO SET OUT DVD"); return;
+                request.finish(false,"MAKE ROOM BESIDE CREDENZA TO SET OUT DVD"); return;
             }
             const x = Math.max(4, Math.min(screen.width-d-4,
                 spaceAboveShelf ? request.edge+18 : request.edge-d-12));
@@ -6490,7 +6490,7 @@ PanelWindow {
             if (port) port.browserSelection="";
             return true;
         }
-        function issueShelfMedia(receipt,port,position) {
+        function issueCredenzaMedia(receipt,port,position) {
             if (!receipt || !position || windows.length>=limit || port.screen!==deck.screen
                     || windows.some(surface=>surface.disc?.identity===receipt.identity)) return false;
             const d=receipt.diameter;
@@ -8195,7 +8195,7 @@ PanelWindow {
         px7LooseTape.receiving = true;
         cassetteFolderProof.reply = "";
         cassetteFolderProof.haveReply = cassetteFolderProof.exited = false;
-        const verify=object.folderIdentity ? [Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+        const verify=object.folderIdentity ? [Quickshell.shellPath("scripts/media/credenza_media_source.py"),
             "tape-exact",object.folder,object.folderIdentity] : [Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
             target.which==="OPTICAL" ? "--verify-existing-identity" : "--verify-existing",object.folder];
         cassetteFolderProof.exec(["/usr/bin/python3","-B"].concat(verify));
@@ -8685,7 +8685,7 @@ PanelWindow {
         px7MagazineProof.reply="";
         px7MagazineProof.haveReply=px7MagazineProof.exited=false;
         const expected=staged.object.folderIdentity || px7FolderFingerprints.get(staged.object) || "";
-        const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py")];
+        const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_source.py")];
         command.push(...(expected ? ["tape-exact",staged.object.folder,expected] : ["tape",staged.object.folder]));
         px7MagazineProof.exec(command);
         return true;
@@ -9954,7 +9954,7 @@ PanelWindow {
         link: deck.shelfOpticalUsbLink
         output: deck.screen
     }
-    function receiveShelfUsb(request) { return opticalUsbInbox.receive(request); }
+    function receiveCredenzaUsb(request) { return opticalUsbInbox.receive(request); }
     MediaDeckPx9RcaAudio {
         id: px9RcaAudio
         presented: (deck.menuOpen || deck.opticalDetached) && deck.opticalOpen && opticalMotion.ready
@@ -11265,7 +11265,7 @@ PanelWindow {
                 height: titleHeight + titleGap + 2 * keyDiameter + keyGap
                 visible: px6Dial.visible && keyDiameter >= minimumKeyHeight
 
-                ShelfEngravedText {
+                CredenzaEngravedText {
                     objectName: "mediaDeckPx6FxEngraving"
                     width: parent.width
                     height: px6FxStack.titleHeight
@@ -11340,7 +11340,7 @@ PanelWindow {
                 }
             }
 
-            ShelfEngravedText {
+            CredenzaEngravedText {
                 id: px6ShiftLegend
                 objectName: "mediaDeckPx6ShiftEngraving"
                 anchors.horizontalCenter: px6ShiftKey.horizontalCenter
@@ -15224,7 +15224,7 @@ PanelWindow {
             }
         }
 
-        ShelfEngravedText {
+        CredenzaEngravedText {
             visible: recorderGrille.visible
             z: recorderGrille.z
             anchors.top: recorderGrille.bottom
@@ -18594,7 +18594,7 @@ PanelWindow {
         widgetName: "Media Deck"
         widgetHeading: deck.deckModelName + " // HI-FI"
         managedHeadingColor: Colors.cyan
-        managedHeaderTitle: ShelfEngravedText {
+        managedHeaderTitle: CredenzaEngravedText {
             id: engravedDeckTitle
             outerStrength: 0
             objectName: "mediaDeckEngravedTitle"
@@ -19575,7 +19575,7 @@ PanelWindow {
                         }
                     }
 
-                    ShelfEngravedText {
+                    CredenzaEngravedText {
                         id: receiverNameEtch
                         objectName: "mediaDeckReceiverBayLabel"
                         anchors { left: parent.left; top: parent.top }
@@ -20235,7 +20235,7 @@ PanelWindow {
                         }
                     }
 
-                    ShelfEngravedText {
+                    CredenzaEngravedText {
                         objectName: "mediaDeckEngravedLoadReminder"
                         anchors { bottom: parent.bottom; bottomMargin: -3; left: parent.left; right: parent.right }
                         visible: deck.transportMode === "mpd" && !deck.deckQueueOpen
@@ -20251,7 +20251,7 @@ PanelWindow {
                         sharpDeepCut: true
                         outerStrength: 0
                     }
-                    ShelfEngravedText {
+                    CredenzaEngravedText {
                         id: streamFooter
                         objectName: "mediaDeckStreamFooter"
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }

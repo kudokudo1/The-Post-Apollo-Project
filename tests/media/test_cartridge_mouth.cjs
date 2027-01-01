@@ -24,12 +24,12 @@ for (const bedH of [5,7,9]) {
 const core=read("components/MediaDeckCartridgeMouth.qml");
 const optical=read("widgets/MediaDeckOpticalSourceCartridge.qml");
 const px7=read("widgets/MediaDeckW.qml");
-const window=read("widgets/ShelfW.qml");
+const window=read("widgets/CredenzaW.qml");
 assert.match(core,/id: bed[\s\S]*id: rail[\s\S]*id: trim[\s\S]*Cartridge\.release/);
 assert.match(optical,/MediaDeckCartridgeMouth[\s\S]*onActionRequested/);
 assert.doesNotMatch(optical,/MouseArea|ShapePath|showOpening/);
 assert.match(px7,/id: px7CassetteMouth[\s\S]*onActionRequested:.*finishPx7MouthAction/);
-assert.match(window,/id: shelfTopMediaSlot[\s\S]*outwardUp: true[\s\S]*onEjectRequested:.*ejectShelfMedia/);
+assert.match(window,/id: shelfTopMediaSlot[\s\S]*outwardUp: true[\s\S]*onEjectRequested:.*ejectCredenzaMedia/);
 console.log("PASS shared lower geometry and exact feed/eject/cycle dispatch; Shelf inverted and eject only");
 const opticalMount=px7.slice(px7.indexOf("id: opticalSourceCartridge"),px7.indexOf("id: opticalKey",px7.indexOf("id: opticalSourceCartridge")));
 const widthExpr=opticalMount.match(/width: (Math\.max\(0,Math\.min\(opticalHousing\.width-20,[\s\S]+?\)\)\))/)[1];

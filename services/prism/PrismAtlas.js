@@ -38,7 +38,7 @@ var zones = [
         { name: "CREATION STATION", mount: "CreationStationDock" },
         { name: "MUSIC CREATION STATION", mount: "MusicCreationStationDock" },
         { name: "SOUL", mount: "SoulDock" },
-        { name: "SHELF", mount: "ShelfDock" }
+        { name: "CREDENZA", mount: "CredenzaDock" }
     ] },
     { id: "bottom-right", label: "BOTTOM RIGHT", entries: [
         { name: "POWER", mount: "Power" }
@@ -102,9 +102,9 @@ var guides = {
         related: ["AppControlW", "ForestW", "HospitalW"]
     },
     Workspaces: { title:"WORKSPACES",path:"TOP DOCK > WORKSPACES",purpose:"Switch between desktop workspaces.",detail:"Click a workspace to select it or scroll between workspaces.",related:[] },
-    // Mediaplayer.qml mounts MediaDeckW; Shelf uses its exact-media outlet and Optical USB inbox.
-    Mediaplayer: { title:"MEDIA",path:"TOP DOCK > MEDIA > HI-FI",purpose:"Browse sources, load media and control playback through the Hi-Fi deck.",detail:"The compact launcher presents its initial MPD controls; the expanded deck owns source selection, loading and playback. Shelf can set out local files and folder cassettes for the deck, but a carrier is not proof that every deck device can read its contents. Use the selected player's controls; Volume owns the separate master output.",related:["px7-formats","ShelfDock","Volumebar"] },
-    "px7-formats": { title:"HI-FI // PX-7 FORMATS",path:"MEDIA > HI-FI > OPEN PX-7 > TOP-RIGHT SCREEN > FORMATS",purpose:"Browse the illustrated media format catalog and distinguish recording, playback, and blank stock.",detail:"With PX-7 open and idle, click FORMATS on its small upper-right status screen. Scroll the illustrated format examples, then click CLOSE to return. The catalog automatically closes when the recorder becomes busy or another recorder menu opens. WAV take capture, conditional Voice-O-Graph / Opus, Ogg disc / Vorbis, FLAC, MP3, MiniDisc / ATRAC1, AAC-LC DataPlay capture/playback, CD-R and Mini CD-R virtual WAV capture, and folder cassette references are distinct. Examples are not loaded media. The guide also explains AIFF, WMA, ALAC, DSD, AAC versus M4A containers, MIDI event files, M3U/PLS reference lists, notation/document types and legacy audio/container formats; candidate carriers are not implementation claims. The same reference is available for selected files in Shelf Details. The blank DataPlay row can set out or return an actual empty cartridge when available. No audio is present until an exact seated compatible blank is recorded with an authorized input and available encoder. The recording profiles create private virtual backing files; neither CD-R size implies physical optical burning.",related:["Mediaplayer","ShelfDock"] },
+    // Mediaplayer.qml mounts MediaDeckW; Credenza uses its exact-media outlet and Optical USB inbox.
+    Mediaplayer: { title:"MEDIA",path:"TOP DOCK > MEDIA > HI-FI",purpose:"Browse sources, load media and control playback through the Hi-Fi deck.",detail:"The compact launcher presents its initial MPD controls; the expanded deck owns source selection, loading and playback. Credenza can set out local files and folder cassettes for the deck, but a carrier is not proof that every deck device can read its contents. Use the selected player's controls; Volume owns the separate master output.",related:["px7-formats","CredenzaDock","Volumebar"] },
+    "px7-formats": { title:"HI-FI // PX-7 FORMATS",path:"MEDIA > HI-FI > OPEN PX-7 > TOP-RIGHT SCREEN > FORMATS",purpose:"Browse the illustrated media format catalog and distinguish recording, playback, and blank stock.",detail:"With PX-7 open and idle, click FORMATS on its small upper-right status screen. Scroll the illustrated format examples, then click CLOSE to return. The catalog automatically closes when the recorder becomes busy or another recorder menu opens. WAV take capture, conditional Voice-O-Graph / Opus, Ogg disc / Vorbis, FLAC, MP3, MiniDisc / ATRAC1, AAC-LC DataPlay capture/playback, CD-R and Mini CD-R virtual WAV capture, and folder cassette references are distinct. Examples are not loaded media. The guide also explains AIFF, WMA, ALAC, DSD, AAC versus M4A containers, MIDI event files, M3U/PLS reference lists, notation/document types and legacy audio/container formats; candidate carriers are not implementation claims. The same reference is available for selected files in Credenza Details. The blank DataPlay row can set out or return an actual empty cartridge when available. No audio is present until an exact seated compatible blank is recorded with an authorized input and available encoder. The recording profiles create private virtual backing files; neither CD-R size implies physical optical burning.",related:["Mediaplayer","CredenzaDock"] },
     CameraW: { title:"CAMERA",path:"CAMERA > CAPTURE / GALLERY / ZOOM",purpose:"Capture, inspect and organize images.",detail:"Camera owns its capture, gallery and zoom views. The Cleanup workflow is presented in Trash while Camera retains its shared cleanup queue.",related:["Trash"] },
     FinanceW: { title:"FINANCE",path:"FINANCE",purpose:"Navigate budgeting, market research and account management.",detail:"Budget, public Market and manual Banking are distinct areas. A public market view does not grant permission to access or change banking data.",related:[] },
     GitW: { title:"GIT",path:"GIT",purpose:"Inspect repositories and navigate development work.",detail:"Use the Git workspace for project and repository operations. Reviewing information is separate from applying or merging changes.",related:["HospitalW"] },
@@ -120,15 +120,15 @@ var guides = {
     MessagingW: { title:"MESSAGING",path:"TOP DOCK > MESSAGING",purpose:"Find the messaging workspace.",detail:"Detailed provider and conversation navigation still need a source-backed guide.",related:[] },
     TimeW: { title:"CLOCK / TIME",path:"CLOCK > TIME",purpose:"Navigate clocks, time zones and time tools.",detail:"The Clock dock opens TimeW, which owns the time-tool views and timer state. Other widgets may present the same owner-controlled timers.",related:["ApolloHubW"] },
     NotificationsHubW: { title:"NOTIFICATIONS",path:"TOP DOCK > NOTIFICATIONS",purpose:"Find notification history and controls.",detail:"The shell mounts a separate incoming-notification popup and the notification history/control hub. Detailed mode navigation still needs a guide.",related:[] },
-    Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW","ShelfDock"] },
+    Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW","CredenzaDock"] },
     CreationStationDock: { title:"CREATION STATION",path:"BOTTOM DOCK > CREATION STATION",purpose:"Author widget appearance and reusable visual assets.",detail:"This is the independent Creation Station workspace. Use its own editing controls and explicit save actions; opening the Atlas guide does not change an active loadout.",related:["ProjectorDock"] },
     MusicCreationStationDock: { title:"MUSIC CREATION STATION",path:"BOTTOM DOCK > MUSIC CREATION STATION",purpose:"Open the separate music workshop.",detail:"Music Creation Station owns its own workspace and window position, independently of Projector and Creation Station.",related:["Mediaplayer"] },
     SoulDock: { title:"SOUL",path:"BOTTOM DOCK > SOUL",purpose:"Open the artwork workspace.",detail:"Soul owns its canvas and drawing controls. Opening this guide neither creates a canvas nor changes existing artwork.",related:["CreationStationDock"] },
     TomographDock: { title:"TOMOGRAPH",path:"BOTTOM DOCK > TOMOGRAPH",purpose:"Inspect available resource and activity observations.",detail:"Opens the Tomograph observation workspace. Reported observations are not proof of native placement or service authority.",related:["CpuPlusW","ProjectorDock"] },
-    // ShelfW, ShelfExplorerLayout, FileService and shelf_file_mutation.py own browsing/editing.
-    // MediaDeckW's setOutShelf* and receiveShelfUsb paths own receiving/admission.
-    ShelfDock: {
-        title:"SHELF",path:"BOTTOM DOCK > SHELF > FILES / MEDIA",
+    // CredenzaW, CredenzaExplorerLayout, FileService and credenza_file_mutation.py own browsing/editing.
+    // MediaDeckW's setOutCredenza* and receiveCredenzaUsb paths own receiving/admission.
+    CredenzaDock: {
+        title:"CREDENZA",path:"BOTTOM DOCK > CREDENZA > FILES / MEDIA",
         purpose:"Manage your local files and set out media for other instruments.",
         detail:"FILES browses real folders: select or double-click a folder, open a file in its default app, filter, sort and measure folders on demand. NEW FOLDER and RENAME work inside Home for permitted items without replacing an existing name. MEDIA browses supported local media. SET OUT FILE represents a selected file without changing it; SET OUT CASSETTE represents a folder. SET OUT CD and SET OUT DVD offer verified MP3 and MP4 sources to Hi-Fi; SEND USB transfers an eligible MP4 to the connected Optical inbox. The receiving device decides what it can read; carrier artwork is not format support. Trash handles discarded files separately. Universal removable-media management is not provided by these routes.",
         related:["Mediaplayer","Trash"]
@@ -138,6 +138,8 @@ var guides = {
 };
 
 function guideFor(key) {
+    // Legacy bookmarks retain their original help key.
+    if (key === "ShelfDock") key = "CredenzaDock";
     if (!Object.prototype.hasOwnProperty.call(guides,key)) return null;
     const g=guides[key];
     return { key:key, title:g.title, path:g.path, purpose:g.purpose,

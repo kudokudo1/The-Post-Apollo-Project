@@ -7,7 +7,7 @@ var rows=[
     {"id":"soul","label":"Soul","path":"prism/soul-kudo-compact.svg","group":"artwork","source":"assets/prism/soul-kudo-compact.svg"},
     {"id":"tomograph","label":"Tomograph","path":"tomograph/tomograph.svg","group":"artwork","source":"assets/tomograph/tomograph.svg"},
     {"id":"tesseract","label":"Tesseract","path":"resize/cube-v14a.svg","group":"artwork","source":"assets/resize/cube-v14a.svg"},
-    {"id":"shelf","label":"Shelf","path":"shelf/shelf-s47.svg","group":"artwork","source":"assets/shelf/shelf-s47.svg"},
+    {"id":"shelf","label":"Credenza","path":"shelf/shelf-s47.svg","group":"artwork","source":"assets/shelf/shelf-s47.svg"},
     {"id":"microscope","label":"Local search","path":"icons/local-search-microscope.svg","group":"artwork","source":"assets/icons/local-search-microscope.svg"},
     {"id":"telescope","label":"Remote search","path":"icons/remote-search-telescope.svg","group":"artwork","source":"assets/icons/remote-search-telescope.svg"},
     {"id":"save","label":"Save card","path":"icons/save-card.svg","group":"artwork","source":"assets/icons/save-card.svg"},

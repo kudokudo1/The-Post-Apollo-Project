@@ -31,14 +31,14 @@ for(const p of encoded.profiles){
 }
 assert.notEqual(receipts[0].identity,receipts[1].identity);assert.equal(Object.keys(ctx.px7EncodedRecordedDiscs).length,7);
 const transport=read('widgets/MediaDeckRecorderTransport.qml');assert.match(transport,/encodedDiscMode \? recordPort.startEncodedCapture\(encodedRecordClaim\)/);assert.match(transport,/proof.format!==exact.format/);
-const shelf=read('widgets/ShelfW.qml');const shelfMethods=shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
+const shelf=read('widgets/CredenzaW.qml');const shelfMethods=shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
 const output={};for(const filled of receipts){
-    const s=vm.createContext({screen:output,topPort:{},topMediaPacket:null,pendingCd:null,pendingTape:null,pendingCassetteIssue:null,pendingFileOutlet:null,topMediaPreview:null,TopSlot:{canReceive:()=>true,ejectPosition:()=>({x:10,y:10})},shelfMediaDeck:{returnShelfMedia:(packet)=>packet.media===filled},topMediaFeedback:''});
+    const s=vm.createContext({screen:output,topPort:{},topMediaPacket:null,pendingCd:null,pendingTape:null,pendingCassetteIssue:null,pendingFileOutlet:null,topMediaPreview:null,TopSlot:{canReceive:()=>true,ejectPosition:()=>({x:10,y:10})},shelfMediaDeck:{returnCredenzaMedia:(packet)=>packet.media===filled},topMediaFeedback:''});
     vm.runInContext(shelfMethods,s);const source={disc:filled,parkedOutput:output,retireExact:()=>false};
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),false);
     source.retireExact=x=>{if(source.disc!==x)return false;source.disc=null;return true};
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),true);
     assert.equal(s.topMediaPacket.media,filled);assert.equal(source.disc,null);assert.match(s.topMediaFeedback,/FLAC DISC|MP3 DISC|DATA CD-R|MINI CD-R|AIFF DISC|ALAC DISC|WMA2 DISC/);
-    assert.equal(s.ejectShelfMedia({...s.topMediaPacket}),false);assert.equal(s.ejectShelfMedia(s.topMediaPacket),true);
+    assert.equal(s.ejectCredenzaMedia({...s.topMediaPacket}),false);assert.equal(s.ejectCredenzaMedia(s.topMediaPacket),true);
 }
 console.log('PX7_ENCODED_PHYSICAL_PASS exact independent blank fill, stop, refusal, lower eject and Shelf custody');

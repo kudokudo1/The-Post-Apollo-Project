@@ -87,7 +87,7 @@ Item {
                         function onCanAdjustChanged() { if (!panel.canAdjust) fader.cancelStepPreview(); }
                     }
                 }
-                ShelfEngravedText {
+                CredenzaEngravedText {
                     objectName: "mediaDeckTrayPictureLabel"+strip.index
                     x: fader.width; width: panel.labelGutter; height: parent.height
                     text: panel.labels[strip.index]

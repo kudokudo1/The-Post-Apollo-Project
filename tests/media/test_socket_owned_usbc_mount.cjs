@@ -32,7 +32,7 @@ for (const scale of [.66,1,1.35]) for (const [turn,outward] of [
     assert.equal(pose.point.y,expected.y+72);
     assert.deepEqual([pose.outward.x,pose.outward.y],outward);
 }
-for (const host of ['widgets/CameraW.qml','widgets/AppControlW.qml','widgets/ShelfW.qml',
+for (const host of ['widgets/CameraW.qml','widgets/AppControlW.qml','widgets/CredenzaW.qml',
     'widgets/TasksW.qml','widgets/TimeW.qml','widgets/weather/WeatherStationW.qml',
     'widgets/MediaDeckWidgetPatchBay.qml','modules/Trash.qml']) {
     const qml=read(host);

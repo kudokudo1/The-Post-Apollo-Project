@@ -19,7 +19,7 @@ assert.equal(scope.bayCassetteAdmission.target.which,"A");
 assert.equal(scope.bayCassetteAdmission.object,object);
 assert.equal(scope.bayCassettePreview.which,"A");
 assert.ok(scope.px7LooseTape.mountedProjection);
-assert.deepEqual(Array.from(commands[0]),["/usr/bin/python3","-B","scripts/media/shelf_media_source.py","tape-exact","/fixture","1:2"]);
+assert.deepEqual(Array.from(commands[0]),["/usr/bin/python3","-B","scripts/media/credenza_media_source.py","tape-exact","/fixture","1:2"]);
 assert.equal(scope.beginHiFiCassetteSeat(object),false,"a second pending release must not supersede proof");
 scope.bayCassetteAdmission=null;
 scope.px7LooseTape.pose.x=200;

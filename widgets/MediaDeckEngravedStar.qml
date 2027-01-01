@@ -2,7 +2,7 @@ import QtQuick
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 
 // Same sharply recessed upper wall, reflected lower lip and translucent
-// colored floor as ShelfEngravedText. The existing authored four-point
+// colored floor as CredenzaEngravedText. The existing authored four-point
 // path is kept exactly; this brand mark has no emission or input semantics.
 Canvas {
     id: cut

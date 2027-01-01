@@ -72,8 +72,8 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 - `components/MediaFormatArtwork.js` – existing artwork conventions, separate from decoder admission.
 - `scripts/media/hifi_minidisc_source.py` – typed local AAC/ATRAC source verification and playback lease.
 - `scripts/media/owned_library_catalog.py` and `scripts/media/media_controller.py` – indexed library route and narrower typed optical admission.
-- `scripts/media/shelf_media_source.py` – exact Shelf selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA source verification.
-- `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
+- `scripts/media/credenza_media_source.py` – exact Shelf selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA source verification.
+- `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/CredenzaExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
 
 AIFF, ALAC and WMA2 now have independent provisional 120 mm PX-7 stock using one neutral silhouette and explicit type labels. Final artwork is still undecided. An isolated mounted fixture selected and issued each blank, fed it through the real lower port, clicked Record/Stop against the real encoder with private synthetic silent PCM, ejected the exact filled receipt, and checked its private replay lease. No actual live input or speaker output was used. Existing CD-R/Mini CD-R WAV, FLAC, MP3 and DataPlay AAC identities remain separate. No automatic fallback to generic WAV.
 

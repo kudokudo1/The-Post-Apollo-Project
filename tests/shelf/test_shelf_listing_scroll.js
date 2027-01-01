@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const shelf=fs.readFileSync("widgets/ShelfExplorerLayout.qml","utf8");
+const shelf=fs.readFileSync("widgets/CredenzaExplorerLayout.qml","utf8");
 const rail=fs.readFileSync("components/NeonScrollBar.qml","utf8");
 const button=fs.readFileSync("components/ActionButton.qml","utf8");
 function fn(source,name) {

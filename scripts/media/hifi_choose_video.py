@@ -9,7 +9,7 @@ import stat
 import sys
 
 from local_embedded_cover import cover_from_fd
-from shelf_media_source import clean, open_absolute
+from credenza_media_source import clean, open_absolute
 from hifi_choose_directory import CANCEL, INVALID, UNAVAILABLE, prefer_native_wayland, show_over_deck
 
 
@@ -28,7 +28,7 @@ def exact(path, reject_executable=False, *, decorate=False, expected_shelf=None,
             parent_fd = open_absolute(stack, folder, directory=True)
             directory = os.fstat(parent_fd)
             if (directory.st_dev, directory.st_ino) != (dev, ino):
-                raise ValueError("selected Shelf directory changed")
+                raise ValueError("selected Credenza directory changed")
             fd = os.open(target.name, flags, dir_fd=parent_fd)
         stack.callback(os.close, fd)
         info = os.fstat(fd)
@@ -41,7 +41,7 @@ def exact(path, reject_executable=False, *, decorate=False, expected_shelf=None,
             observed = (info.st_size, info.st_mtime_ns // 1_000_000_000) if shelf_parent is None else (
                 info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
             if expected_shelf != observed:
-                raise ValueError("Shelf row changed")
+                raise ValueError("Credenza row changed")
         cover = cover_from_fd(fd, ["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"]) if decorate else ""
         if shelf_parent is None:
             final = target.lstat()
@@ -49,7 +49,7 @@ def exact(path, reject_executable=False, *, decorate=False, expected_shelf=None,
             current_parent = open_absolute(stack, folder, directory=True)
             current = os.fstat(current_parent)
             if (current.st_dev, current.st_ino) != (dev, ino):
-                raise ValueError("selected Shelf directory changed during import")
+                raise ValueError("selected Credenza directory changed during import")
             final = os.stat(target.name, dir_fd=current_parent, follow_symlinks=False)
         if (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) != (
                 final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns):

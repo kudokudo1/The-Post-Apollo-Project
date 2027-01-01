@@ -4,7 +4,7 @@ const api=vm.runInNewContext(read("components/MediaDeckCartridgeGestures.js")+
     "\n({exposedDepth,exposedBand})");
 const core=read("components/MediaDeckCartridgeMouth.qml");
 const optical=read("widgets/MediaDeckOpticalSourceCartridge.qml");
-const window=read("widgets/ShelfW.qml");
+const window=read("widgets/CredenzaW.qml");
 for (const height of [67,100,150,195,247,400]) {
     const depth=api.exposedDepth(height,80);
     assert.equal(depth,Math.floor(Math.min(height*.2,64)));
@@ -26,7 +26,7 @@ for (const height of [67,100,150,195,247,400]) {
 assert.match(window,/implicitHeight: shelfGeometry.height \+ topGripReserve/);
 assert.match(window,/anchors.topMargin: 10 \+ root.topGripReserve/);
 assert.match(window,/seatExposureLimit: Math.max\(0,root.viewportHeight-root.margins.bottom-root.shelfGeometry.height\)/);
-assert.match(window,/ShelfGripBand \{ band: 7 \}/);
+assert.match(window,/CredenzaGripBand \{ band: 7 \}/);
 assert.match(optical,/outwardUp && packet[\s\S]*Cartridge.exposedDepth/);
 assert.match(optical,/height: 4\+bay.seatedExposure/);
 assert.match(core,/containmentMask: mouth.actionHitMask/);

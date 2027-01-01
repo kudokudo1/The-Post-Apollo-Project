@@ -18,7 +18,7 @@ ShellRoot {
  TestEvent{id:pointer}
  Spatial.WidgetGeometryStore{id:store}
  MusicCreationStationW{id:music;screen:Quickshell.screens[0];geometryStore:store}
- ShelfW{id:shelf;screen:Quickshell.screens[0];geometryStore:store}
+ CredenzaW{id:shelf;screen:Quickshell.screens[0];geometryStore:store}
  ApolloMixerW{id:mixer;screen:Quickshell.screens[0];geometryStore:store}
  function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children||[]){const a=find(c,n);if(a)return a;}return null;}
  function findPerimeter(i){if(!i)return null;if(i.objectName==="apolloMixerResizePerimeter"&&i.index===2)return i;for(const c of i.children||[]){const a=findPerimeter(c);if(a)return a;}return null;}

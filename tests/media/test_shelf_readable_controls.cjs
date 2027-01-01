@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
-const q=fs.readFileSync(path.join(__dirname,"../../widgets/ShelfExplorerLayout.qml"),"utf8");
+const q=fs.readFileSync(path.join(__dirname,"../../widgets/CredenzaExplorerLayout.qml"),"utf8");
 const expr=q.match(/readonly property real typeScale: (.*)/)[1];
 const samples=[[390,295],[540,355],[770,525],[990,665],[1540,870]];
 const values=samples.map(([width,height])=>vm.runInNewContext(expr,{width,height}));

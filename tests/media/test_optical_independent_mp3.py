@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/media"))
 from dedicated_hifi_owner import OwnedLocalController
 from headless_mpd import MediaBackendError
 from optical_take_lease import OpticalTakeLease
-from shelf_media_source import fingerprint
+from credenza_media_source import fingerprint
 
 
 class Queue:

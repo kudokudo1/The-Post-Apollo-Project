@@ -457,7 +457,7 @@ Scope {
         // %y type, %f basename, %p full path, %s bytes,
         // %M permissions, %T@ mtime, %D device, %i inode.
         if (shelfMediaBrowse) {
-            const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_browse.py"),scanActiveDir];
+            const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/credenza_media_browse.py"),scanActiveDir];
             if (shelfCassetteRoot) command.push(shelfCassetteRoot);
             scanProcess.exec(command);
         } else {

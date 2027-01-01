@@ -1,7 +1,7 @@
 import QtQuick
 import "../components"
 
-// Shelf's original two-lip engraving, with a small lit ink face in the cut.
+// Credenza's original two-lip engraving, with a small lit ink face in the cut.
 // Hardware keys clip to their label slot; continuous plastic lettering
 // lets the stock outer halo fade into the surrounding material.
 Item {

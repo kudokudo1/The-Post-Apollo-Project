@@ -33,7 +33,7 @@ ShellRoot {
         anchors{top:true;left:true}
         implicitWidth:1100;implicitHeight:820
         color:"#100818"
-        ShelfExplorerLayout {
+        CredenzaExplorerLayout {
             id:explorer
             width:test.sizeCase===0?520:1000
             height:test.sizeCase===0?460:720

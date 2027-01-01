@@ -4,7 +4,7 @@ import os, select, socket, subprocess, sys, time, wave
 from headless_mpd import MpdBackend, MediaBackendError
 from dedicated_hifi_owner import OwnedLocalController
 from optical_take_lease import OpticalTakeLease
-from shelf_media_source import fingerprint, inspect_audio
+from credenza_media_source import fingerprint, inspect_audio
 
 root=Path(sys.argv[1]); catalog=root/'catalog'; catalog.mkdir(); shelf=root/'selected'; shelf.mkdir()
 run=root/'run'; run.mkdir(mode=0o700)

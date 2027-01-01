@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const source=fs.readFileSync("widgets/ShelfExplorerLayout.qml","utf8");
+const source=fs.readFileSync("widgets/CredenzaExplorerLayout.qml","utf8");
 const predicate=source.match(/property bool mediaFolderCassette:\s*([\s\S]+?)\n\s*LocalFileMediaArtwork/)[1];
 const folder={kind:"d",isDir:true,isParent:false};
 function matches(filesView,modelData) {

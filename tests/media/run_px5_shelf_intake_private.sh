@@ -19,7 +19,7 @@ trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
 mkdir "$run/fixture-folder"
-export PA_SHELF_TAPE_PROOF=$(python3 -B "$run/scripts/media/shelf_media_source.py" tape "$run/fixture-folder")
+export PA_SHELF_TAPE_PROOF=$(python3 -B "$run/scripts/media/credenza_media_source.py" tape "$run/fixture-folder")
 timeout 35s qs --no-color -p "$run/shell.qml" >"$run/result.log" 2>&1 || { tail -70 "$run/result.log"; exit 1; }
 rg "PX5_EXACT_SHELF_TAPE_B_NATIVE_PASS" "$run/result.log" || { tail -70 "$run/result.log"; exit 1; }
 ' native "$run"

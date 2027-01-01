@@ -86,6 +86,7 @@ function routeFor(entry) {
 
     if (id === "git-local-journal" && event.startsWith("git-journal-"))
         return { widget: "git", view: "operations" };
+    if (id === "github" && event === "github-notification-feed") return null;
     if (id === "github" && event !== "") {
         const slug = text(ctx.repository);
         const number = Number(ctx.pullRequestNumber || 0);

@@ -821,6 +821,7 @@ PanelWindow {
     // alarm timer, notify-send service or audio player.
     ClockAlarmNotificationProducer {}
     StartupNotificationProducer {}
+    GitHubFeedNotificationProducer { id: githubNotificationFeed }
 
     // Official NWS alerts only when an operator-pinned geographic point exists.
     NwsOfficialAlertNotificationProducer {
@@ -2097,6 +2098,7 @@ PanelWindow {
                 weatherReportOwner: weatherDailyReportSource
                 solarReportOwner: solarDailyReportSource
                 systemReportOwner: systemDailyReportSource
+                githubFeedOwner: githubNotificationFeed
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 keyboardActive: relationshipFocus.active

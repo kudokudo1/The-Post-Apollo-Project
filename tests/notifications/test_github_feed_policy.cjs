@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync("services/notifications/GitHubFeedPolicy.js","utf8").replace(/^\.pragma library/m,""),ctx);
+const item={thread:"123",updated:"2027-01-01T12:00:00Z",repository:"fixture/repo",title:"Actual fixture <literal>",kind:"PullRequest",number:8,reason:"comment"};
+const result={status:"READY",account:"42",modified:"Thu, 25 Oct 2012 15:16:27 GMT",seconds:120,items:[item]};
+const prior=ctx.accept(null,result,1000);
+assert.equal(prior.events.length,1);assert.equal(prior.receipt.nextAt,121000);
+assert.equal(ctx.destination(prior.events[0]),"https://github.com/fixture/repo/pull/8");
+assert.equal(ctx.destination({...prior.events[0],id:"forged"}),"");
+assert.equal(ctx.destination({...prior.events[0],context:{...prior.events[0].context,repository:"../../evil"}}),"");
+const cold=JSON.parse(JSON.stringify(prior.receipt));
+assert.equal(ctx.accept(cold,result,121000).events.length,0);
+assert.equal(ctx.accept(cold,{...result,items:[{...item,updated:"2026-12-31T12:00:00Z"}]},121000).events.length,0);
+assert.equal(ctx.accept(cold,{...result,items:[{...item,updated:"2027-01-01T12:00:01Z"}]},121000).events.length,1);
+assert.equal(ctx.accept(cold,{...result,account:"99"},121000),null);
+assert.equal(ctx.accept(cold,{status:"NOT MODIFIED",account:"42",seconds:180,items:[]},121000).events.length,0);
+assert.equal(ctx.accept(cold,{status:"RATE LIMITED",seconds:900},121000).receipt.nextAt,1021000);
+console.log("GITHUB_FEED_POLICY_PASS");

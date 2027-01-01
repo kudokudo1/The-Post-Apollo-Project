@@ -24,6 +24,21 @@ def number(source, name):
     return int(match.group(1))
 
 
+def default_margin(source, name):
+    """The explicit fallback is the original edge geometry; custom
+    menu placement is independent from its externally hosted dock."""
+    expression = re.search(r"(?m)^\s*" + re.escape(name) + r"\s*:\s*(.+)$", source)
+    if expression is None:
+        raise AssertionError(f"Missing QML margin {name}")
+    expression = expression.group(1).strip()
+    if expression.isdigit():
+        return int(expression)
+    match = re.fullmatch(r"placement\.custom\?[^\n]+:(\d+)", expression)
+    if match is None:
+        raise AssertionError(f"Missing explicit default QML margin {name}: {expression}")
+    return int(match.group(1))
+
+
 def section(source, before, after):
     return source.split(before, 1)[1].split(after, 1)[0]
 
@@ -69,8 +84,8 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertEqual(number(trash_button, "height"), 50)
         self.assertIn("y: trashArea.height - 60", trash_button)
         self.assertIn("height: trashLauncher.frameHeight", TRASH)
-        left_gap = number(trash_margins, "left") + number(trash_button, "x")
-        right_gap = (number(power_margins, "right")
+        left_gap = default_margin(trash_margins, "left") + number(trash_button, "x")
+        right_gap = (default_margin(power_margins, "right")
                      + number(POWER, "implicitWidth")
                      - number(power_button, "x")
                      - number(power_button, "width"))
@@ -78,13 +93,26 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertEqual(left_gap, 25)
 
         # Bottom position follows the larger panel height; never shift dock.
-        trash_bottom = number(trash_margins, "bottom") + 60 - 50
-        power_bottom = (number(power_margins, "bottom")
+        trash_bottom = default_margin(trash_margins, "bottom") + 60 - 50
+        power_bottom = (default_margin(power_margins, "bottom")
                         + number(POWER, "implicitHeight")
                         - number(power_button, "y")
                         - number(power_button, "height"))
         self.assertEqual(trash_bottom, power_bottom)
         self.assertEqual(trash_bottom, 20)
+        # In the real shared panel, the two launchers retain their edges
+        # independently of the movable menu's saved placement.
+        self.assertIn("parent: trashLauncher.dockHost ?? trashLauncher.contentItem", TRASH)
+        self.assertIn("anchors.leftMargin: trashLauncher.dockHost ? 10 : 0", TRASH)
+        self.assertIn("parent: powerWindow.dockHost ?? powerWindow.contentItem", POWER)
+        self.assertIn("anchors.rightMargin: powerWindow.dockHost ? 10 : 0", POWER)
+        host=section(SHELL,"id: bottomCenterTrayWindow","// Match the existing bottom utility")
+        self.assertEqual(number(host,"bottom"), 10)
+        self.assertEqual(10 + number(trash_button,"x"), left_gap)
+        self.assertEqual(10 + number(POWER,"implicitWidth") - number(power_button,"x") - number(power_button,"width"), right_gap)
+        self.assertEqual(number(host,"bottom") + 60 - number(trash_button,"height"), trash_bottom)
+        self.assertIn("id:placement", TRASH)
+        self.assertIn("id:placement", POWER)
 
     def test_top_row_glow_strengths_and_independent_color_planes(self):
         self.assertIn("DockButton {", TRASH)

@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "components/SurfaceFrame.qml"
+      - "components/CutoutBackdrop.qml"
       - "components/SurfaceContourGeometry.js"
       - "components/qmldir"
       - "tests/components/test_surface_frame_contracts.py"
@@ -14,6 +15,7 @@ on:
   pull_request:
     paths:
       - "components/SurfaceFrame.qml"
+      - "components/CutoutBackdrop.qml"
       - "components/SurfaceContourGeometry.js"
       - "components/qmldir"
       - "tests/components/test_surface_frame_contracts.py"

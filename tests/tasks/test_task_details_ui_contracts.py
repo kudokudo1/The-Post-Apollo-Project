@@ -28,7 +28,16 @@ assert "TaskTodayPane {" in TASKS
 assert "todoStore: ApolloHubTodoStore" in HUB
 assert "todoSnapshot: ApolloHubTodoStore.snapshot" in HUB
 assert "signal taskSelected(string taskId)" in MINI
-assert "TapHandler {" in MINI
+# The row's title target is now the canonical pointer + keyboard selection
+# surface, distinct from the completion checkbox's mutation route.
+row=MINI.split("id: titleTarget",1)[1].split("id: pencilAction",1)[0]
+assert "MouseArea {" in row and "acceptedButtons: Qt.LeftButton" in row
+assert "enabled: !todoEntry.awaitingDelete" in row
+assert "onClicked: titleTarget.selectTask()" in row
+assert "Accessible.onPressAction: selectTask()" in row
+assert "Keys.onReturnPressed:" in row and "Keys.onSpacePressed:" in row
+assert "todoMini.toggleDone(" not in row
+assert "onLeftClicked: todoMini.toggleDone(todoEntry.modelData)" in MINI
 assert "todoMini.taskSelected(String(todoEntry.modelData.id))" in MINI
 assert 'import "../../services/hub/ApolloHubTodoPolicy.js" as TodoPolicy' in DETAILS
 assert "TodoPolicy.validDueDate(" in DETAILS

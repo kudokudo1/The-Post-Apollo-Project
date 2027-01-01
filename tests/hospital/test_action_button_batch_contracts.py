@@ -43,9 +43,9 @@ for token in (
 views = {
     "HospitalAssignmentsView.qml": (7, 1, "OrderButton"),
     "HospitalChartSuggestionsView.qml": (4, 1, "SuggestionButton"),
-    "HospitalChartsView.qml": (9, 4, "ChartButton"),
-    "HospitalGitHubAttentionView.qml": (4, 1, "AttnButton"),
-    "HospitalGitHubMergeQueueView.qml": (3, 0, "QueueButton"),
+    "HospitalChartsView.qml": (8, 4, "ChartButton"),
+    "HospitalGitHubAttentionView.qml": (3, 1, "AttnButton"),
+    "HospitalGitHubMergeQueueView.qml": (2, 0, "QueueButton"),
     "HospitalRoomReportsView.qml": (4, 0, "ReportButton"),
     "HospitalRoundsView.qml": (2, 2, "RoundsButton"),
     "HospitalSpecialistsView.qml": (1, 3, "StaffButton"),
@@ -59,6 +59,23 @@ for name, (ordinary_count, selector_count, selector_type) in views.items():
     assert len(actual_actions) == ordinary_count, (name, len(actual_actions))
     assert len(actual_selectors) == selector_count, (name, len(actual_selectors))
     assert f"component {selector_type}: Rectangle {{" in src, name
+
+# The former ordinary BACK rows now mount the canonical non-destructive
+# dagger. Count the three migrated actions separately rather than losing
+# them from the inventory, and retain their exact guarded owner callbacks.
+canonical_backs = {
+    "HospitalChartsView.qml": ("BACK", "root.closeSuggestionPanel()", "!chartService.suggestionWriting"),
+    "HospitalGitHubAttentionView.qml": ("BACK TO SURGERY", "root.closeRequested()", "!root.attentionProvider.busy"),
+    "HospitalGitHubMergeQueueView.qml": ("BACK TO ATTENTION", "root.closeRequested()", None),
+}
+for name, (accessible, callback, guard) in canonical_backs.items():
+    text = (ROOT / "widgets" / name).read_text(encoding="utf-8")
+    matches = re.findall(r"(?m)^([ \t]*)BackDaggerButton \{\n([\s\S]*?)^\1\}", text)
+    assert len(matches) == 1, name
+    own = matches[0][1]
+    assert f'Accessible.name: "{accessible}"' in own and "onBackRequested: " + callback in own, name
+    if guard:
+        assert "available: " + guard in own, name
 
 # Explicit semantic boundary: destructive applies only to rejecting a Chart
 # suggestion. Close/cancel buttons, source filters, and navigation are not
@@ -136,4 +153,4 @@ for name in views:
             "height: 28",
         ), (name, own_heights)
 
-print("Hospital ordinary ActionButton batch: PASS // 34 actions across 8 views")
+print("Hospital ordinary ActionButton batch: PASS // 31 ordinary actions + 3 canonical Back actions across 8 views")

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import "../components"
 import "MediaDeckPx7OrbGeometry.js" as Orb
+import "../components/MediaFormatArtwork.js" as MediaFormats
 
 // Paint only: the recorder and cassette still own their exact media.
 Item {
@@ -11,6 +12,9 @@ Item {
     required property var orientation
     readonly property real centerCapRadius: fixedCap.projectedOuterRadius
     property var disc: null
+    property var exchangeDisc: null
+    property real exchangeProgress: 1
+    property int exchangeDirection: 1
     property var backingDiscs: []
     property var cartridge: null
     property var cassette: null
@@ -251,6 +255,10 @@ Item {
                 pose: Orb.shelfCamera(globe.orientation,1,globe.apertureRadius,modelData.top)
                 Image {
                     anchors.centerIn: parent
+                    readonly property bool exchanging: parent.modelData.front && !!globe.exchangeDisc
+                    anchors.horizontalCenterOffset: exchanging ? globe.exchangeDirection*width*.16*(1-globe.exchangeProgress) : 0
+                    scale: exchanging ? .76+.24*globe.exchangeProgress : 1
+                    opacity: exchanging ? globe.exchangeProgress : 1
                     width: parent.modelData.diameter*.967
                     height: width
                     source:parent.modelData.item.artwork ?? ""
@@ -259,6 +267,37 @@ Item {
                     sourceSize: Qt.size(420,420)
                     mipmap: true
                     fillMode:Image.PreserveAspectFit
+                    Text {
+                        visible: parent.parent.modelData.item.number>0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y:parent.height*.75
+                        text:MediaFormats.takePrintLabel(parent.parent.modelData.item.number)
+                        color:"#303d3d";font.family:"serif";font.italic:true
+                        font.pixelSize:Math.max(7,parent.width*.089)
+                    }
+                }
+            }
+        }
+        ArtPlane {
+            visible: !!globe.exchangeDisc && globe.exchangeProgress<1 && opacity>0
+            pose: globe.front
+            Image {
+                objectName:"mediaDeckPx7GlobeOutgoingArtwork"
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset:-globe.exchangeDirection*width*.16*globe.exchangeProgress
+                width:Math.min(globe.exchangeDisc?.diameter ?? 0,globe.apertureRadius*1.76)*.967
+                height:width
+                scale:1-.24*globe.exchangeProgress
+                opacity:1-globe.exchangeProgress
+                source:globe.exchangeDisc?.artwork ?? ""
+                sourceSize:Qt.size(420,420);mipmap:true
+                Text {
+                    visible:(globe.exchangeDisc?.number ?? 0)>0
+                    anchors.horizontalCenter:parent.horizontalCenter
+                    y:parent.height*.75
+                    text:MediaFormats.takePrintLabel(globe.exchangeDisc?.number ?? 0)
+                    color:"#303d3d";font.family:"serif";font.italic:true
+                    font.pixelSize:Math.max(7,parent.width*.089)
                 }
             }
         }

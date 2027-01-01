@@ -10667,17 +10667,17 @@ PanelWindow {
         }
         onReleased: finishRaisedRoll()
         onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;ejectCartridgeEntry="";latchCanceled=true;}
-        Accessible.name: "Back to the PX-7 reel"
-        Accessible.description: "Click closes and remembers this face. Middle-click or hold opens the media hatch; from MIC or Speaker, it explicitly returns to the previous media face. Menu key or Shift+F10 switches media."
+        Accessible.name: "PX-7 disc hatch"
+        Accessible.description: "Left or middle click opens or closes the media hatch only. From MIC or Speaker, return to the media face. Escape closes the menu; Menu key or Shift+F10 switches media."
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                 if (!event.isAutoRepeat) lidOwner.rollCarrier();
                 event.accepted=true;
             }
         }
-        Accessible.onPressAction: lidOwner.closeMenu()
-        Keys.onReturnPressed: lidOwner.closeMenu()
-        Keys.onSpacePressed: lidOwner.closeMenu()
+        Accessible.onPressAction: lidOwner.toggleLidFromCap()
+        Keys.onReturnPressed: lidOwner.toggleLidFromCap()
+        Keys.onSpacePressed: lidOwner.toggleLidFromCap()
         onClicked: mouse => {
             if (mouse.button===Qt.MiddleButton) {
                 if (!latchHandled && !latchCanceled && lidOwner.glassSettled) lidOwner.toggleLidFromCap();
@@ -10693,7 +10693,8 @@ PanelWindow {
                 ejectReceipt=null;
                 ejectBrowseReceipt=null;
                 ejectCartridgeEntry="";
-            } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
+            } else if (mouse.button===Qt.LeftButton && !latchHandled && !latchCanceled && lidOwner.glassSettled)
+                lidOwner.toggleLidFromCap();
         }
     }
 
@@ -13010,7 +13011,7 @@ PanelWindow {
                 }).concat(availableStock,cartridgeStock.filter(entry => px7MiniDisc.glassStockAvailable(entry)))
                 property string focusedEntry: ""
                 readonly property int frontIndex: {
-                    const intended = entries.indexOf(focusedEntry || String(takePort?.take || ""));
+                    const intended = entries.indexOf(focusedEntry);
                     return intended >= 0 ? intended : 0;
                 }
                 readonly property string frontEntry: entries[frontIndex] || ""
@@ -13054,6 +13055,27 @@ PanelWindow {
                 }
                 readonly property bool canBrowse: !!takePort && !takePort.recording
                     && !takePort.captureBusy && !takePort.trashBusy && !takePort.scrubbing
+                // Paint-only exchange; the exact selection transaction remains
+                // the sole custody change. No extra disc is created.
+                property var exchangeFrom: null
+                property real exchangeProgress: 1
+                property int exchangeDirection: 1
+                property string observedNewest: ""
+                function animateDiscExchange(from,delta) {
+                    if (!from?.artwork) return;
+                    discExchange.stop();
+                    exchangeFrom=from;
+                    exchangeDirection=delta;
+                    exchangeProgress=0;
+                    discExchange.start();
+                }
+                NumberAnimation {
+                    id: discExchange
+                    target: takeMenu; property: "exchangeProgress"; from:0; to:1
+                    duration:220; easing.type:Easing.InOutQuad
+                    onFinished: takeMenu.exchangeFrom=null
+                }
+                onExchangeProgressChanged: takeAnnulus.requestPaint()
                 property string departingEntry: ""
                 property int direction: 1
                 property real slide: 1
@@ -13092,7 +13114,7 @@ PanelWindow {
                 readonly property string physicalFloor: backingStock[0] || ""
                 readonly property real discCenterY: height/2
                 readonly property bool canCycleSeated: deck.px7SeatedDiscs.length > 1
-                    && glassSettled && !closeStackPending && !tapeReelBusy() && slide >= 1
+                    && glassSettled && !closeStackPending && !discExchange.running && !tapeReelBusy() && slide >= 1
                     && !deck.px7TapeRackView && !deck.px7TopHover && !deck.px7TopLanding
                     && !deck.px7TopLiftSurface?.heldMount && !deck.px7VoicePendingFill
                     && !deck.px7MiniDiscPendingFill && !deck.px7DataPlayPendingFill && deck.px7TopIdle()
@@ -13108,15 +13130,17 @@ PanelWindow {
                     // transport command or changes the unseated browse cursor.
                     takePort.browserSelection="";
                     ejectedTakeDisc.notice="";
+                    animateDiscExchange(from,delta);
                     deck.px7SeatedDiscs=ordered;
                     return true;
                 }
                 function browseTarget(delta) {
-                    return canBrowse && !deck.px7TopSeat ? entries[frontIndex - delta] || "" : "";
+                    return canBrowse && !discExchange.running && !deck.px7TopSeat ? entries[frontIndex - delta] || "" : "";
                 }
                 function browse(delta, from, to) {
                     if (!to || from !== frontEntry || to !== browseTarget(delta)) return;
                     moveDisc.stop();
+                    if (orbShowing) animateDiscExchange(visibleTopReceipt,delta);
                     departingEntry = frontEntry;
                     direction = delta;
                     slide = 0;
@@ -13155,7 +13179,16 @@ PanelWindow {
                 }
                 onSlideChanged: takeAnnulus.requestPaint()
                 onFrontEntryChanged: takeAnnulus.requestPaint()
-                onNewestFirstChanged: takeAnnulus.requestPaint()
+                onNewestFirstChanged: {
+                    const newest=newestFirst[0] || "";
+                    // Select a newly recorded take visually without touching
+                    // replay, and do not reset explicit browsing upon deletion.
+                    if (newest && newest!==observedNewest
+                            && (!observedNewest || newestFirst.includes(observedNewest)))
+                        focusedEntry="";
+                    observedNewest=newest;
+                    takeAnnulus.requestPaint();
+                }
                 onAvailableStockChanged: takeAnnulus.requestPaint()
                 onStockDiscLayersChanged: takeAnnulus.requestPaint()
                 onPhysicalFloorChanged: takeAnnulus.requestPaint()
@@ -13452,6 +13485,12 @@ PanelWindow {
                             if (isImageLoaded(exchange.artwork)) {
                                 ctx.save();
                                 ctx.translate(center+offset.x,center+offset.y);
+                                if (exchange === deck.px7TopSeat && takeMenu.exchangeFrom) {
+                                    const t=takeMenu.exchangeProgress;
+                                    ctx.translate(takeMenu.exchangeDirection*d*.16*(1-t),0);
+                                    const scale=.76+.24*t;ctx.scale(scale,scale);
+                                    ctx.globalAlpha=t;
+                                }
                                 if (exchange === deck.px7TopSeat) {
                                     const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis"].includes(exchange.kind) || Px7EncodedDisc.isFilled(exchange))
                                         && exchange.ref === takeMenu.takePort?.playbackTake;
@@ -13463,6 +13502,18 @@ PanelWindow {
                                     ctx.font="italic " + Math.max(7,Math.round(d*.089)) + "px serif";
                                     ctx.textAlign="center";
                                     ctx.fillText(MediaFormats.takePrintLabel(exchange.number),0,d*(25/81));
+                                }
+                                ctx.restore();
+                            }
+                            const old=takeMenu.exchangeFrom;
+                            if (old && isImageLoaded(old.artwork)) {
+                                const t=takeMenu.exchangeProgress,d=old.diameter;
+                                ctx.save();ctx.translate(center-takeMenu.exchangeDirection*d*.16*t,center);
+                                const scale=1-.24*t;ctx.scale(scale,scale);ctx.globalAlpha=1-t;
+                                ctx.drawImage(old.artwork,-d/2,-d/2,d,d);
+                                if(old.number>0){
+                                    ctx.fillStyle="#303d3d";ctx.font="italic "+Math.max(7,Math.round(d*.089))+"px serif";
+                                    ctx.textAlign="center";ctx.fillText(MediaFormats.takePrintLabel(old.number),0,d*25/81);
                                 }
                                 ctx.restore();
                             }
@@ -13790,6 +13841,9 @@ PanelWindow {
                             orientation: takeMenu.orbDisplayedRotation
                             capPressPhase: reelHubFeedback.hubTravelPhase
                             settledFace: takeMenu.orbInMotion ? "" : takeMenu.orbRestFace
+                            exchangeDisc: takeMenu.exchangeFrom
+                            exchangeProgress: takeMenu.exchangeProgress
+                            exchangeDirection: takeMenu.exchangeDirection
                             discAngle: (takeMenu.seatedHandAngle + takeMenu.lensAngle)*180/Math.PI
                             cassetteTargetReady: deck.px7TapeRackView && !takeMenu.orbInMotion && !takeMenu.orbSettingsMode
                             cassetteTargetHover: !!deck.px7PlaylistHover

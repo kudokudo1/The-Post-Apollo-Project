@@ -530,6 +530,8 @@ PanelWindow {
                     objectName:"popupMessageSignalFallback"
                     anchors.centerIn:notificationIcon
                     width:implicitWidth;height:implicitHeight
+                    fitBoxWidth:Math.max(0,notificationIcon.width-2*3)
+                    fitBoxHeight:Math.max(0,notificationIcon.height-2*3)
                     stateName:"medium"
                     coreGlyph:"✦"
                     coreOutlineStar:true

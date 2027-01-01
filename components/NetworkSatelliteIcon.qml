@@ -13,6 +13,14 @@ Item {
     property real coreGlyphSize:glyphSize
     property bool coreOutlineStar:false
     property real markSpacing:0
+    // Optional bounded artwork slot (e.g. notification contacts). Fit the
+    // entire authored illustration, including waves, rather than cropping
+    // the edges or shrinking the star independently.
+    property real fitBoxWidth: -1
+    property real fitBoxHeight: -1
+    scale: Math.max(0,Math.min(1,
+        fitBoxWidth<0||implicitWidth<=0?1:Math.max(0,fitBoxWidth-1)/implicitWidth,
+        fitBoxHeight<0||implicitHeight<=0?1:Math.max(0,fitBoxHeight-1)/implicitHeight))
     // Dock consumers opt into their shared open-state ink without changing
     // the status palette of Media, Notification or authoring specimens.
     property bool overrideInk:false

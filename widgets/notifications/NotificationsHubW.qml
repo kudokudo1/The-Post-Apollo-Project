@@ -3661,6 +3661,8 @@ PanelWindow {
                                     objectName:"hubMessageSignalFallback"
                                     anchors.centerIn:parent
                                     width:implicitWidth;height:implicitHeight
+                                    fitBoxWidth:Math.max(0,parent.width-2*root.appIconInnerMargin)
+                                    fitBoxHeight:Math.max(0,parent.height-2*root.appIconInnerMargin)
                                     stateName:"medium"
                                     coreGlyph:"✦"
                                     coreOutlineStar:true

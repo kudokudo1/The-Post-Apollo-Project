@@ -159,6 +159,11 @@ PanelWindow {
                 || StorageReclaim.busy
         source: Quickshell.shellPath("widgets/TimeResyncAuthW.qml")
     }
+    Binding {
+        target: timeResyncAuthLoader.active ? timeResyncAuthLoader.item : null
+        property: "ownerOutput"
+        value: shellRoot.bottomDockMayMap ? shellRoot.bottomDockOutput : null
+    }
 
     // Nurse 3c // opt-in only. A missed QML Timer deadline reveals that the
     // main event loop could not process this timer promptly; it is NOT a
@@ -614,6 +619,7 @@ PanelWindow {
 
     readonly property var preferredShellOutput: shellDisplayPreferences.effectiveOutput
     screen: preferredShellOutput
+    visible: preferredShellOutput !== null
 
     // A secondary output seen during enumeration is not a decision. Wait
     // for the top bar to actually map on the same resolved primary output.
@@ -676,9 +682,10 @@ PanelWindow {
     }
 
     onBottomDockOutputChanged: {
-        if (bottomDockOutput === null)
-            bottomDockMayMap = false;
-        else if (!bottomDockMayMap)
+        // Re-arm after every actual output change, not only a null gap. This
+        // gives all dependent window screen assignments a turn to settle.
+        bottomDockMayMap = false;
+        if (bottomDockOutput !== null)
             Qt.callLater(armBottomDockMapping);
     }
 
@@ -1328,7 +1335,8 @@ PanelWindow {
                 notificationsReference: notificationsHubWindow
                 focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
 
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap
                 keyboardActive: relationshipFocus.active
                                 ? relationshipFocus.owner === "hospital"
                                 : shellRoot.controlKeyboardOwner === "hospital"
@@ -1474,9 +1482,9 @@ PanelWindow {
                 readonly property int chassisHeight: Math.min(790,
                     Math.max(1, bottomEdge - topGutter))
 
-                visible: gitHost.menuOpen
+                visible: shellRoot.bottomDockMayMap && gitHost.menuOpen
                     && (!builtWindow || !builtWindow.firstOpenControlsFrame)
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.bottomDockOutput
                 anchors { top: true; left: true }
                 margins { top: 0; left: leftEdge - gutter }
                 exclusiveZone: 0
@@ -1555,7 +1563,8 @@ PanelWindow {
                         }
                         focusKeyTraceEnabled: shellRoot.focusKeyTraceEnabled
 
-                        screen: Quickshell.screens.find(s => s.name === "DP-5")
+                        screen: shellRoot.bottomDockOutput
+                        visible: shellRoot.bottomDockMayMap
                         notificationsReference: notificationsHubWindow
                         keyboardActive: relationshipFocus.active
                                         ? relationshipFocus.owner === "git"
@@ -2033,7 +2042,8 @@ PanelWindow {
                     displayName: "WEATHER STATION"
                 }
 
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap
 
                 weatherService: weatherService
                 spaceService: spaceService
@@ -2078,6 +2088,8 @@ PanelWindow {
 
             MessagingW {
                 id: messagingWindow
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap
                 Component.onCompleted: startupCoordinator.record("social")
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -2134,7 +2146,8 @@ PanelWindow {
                 // dock Clock rather than duplicating the format preference.
                 dockClock: clockDock
                 usbCPatchTopReservation: systemMonitorLead.topReservationFor(timewWindow)
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap
                 keyboardActive: !relationshipFocus.active
                 relationshipFocusModeActive: relationshipFocus.active
             }
@@ -2160,7 +2173,11 @@ PanelWindow {
 
             // Incoming notification popup
 
-            Notifications { weatherUse24Hour:clockDock.is24Hour }
+            Notifications {
+                weatherUse24Hour:clockDock.is24Hour
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap && NotificationsService.activeNotifications.count > 0
+            }
 
             // Notification history / control hub
 
@@ -2181,7 +2198,8 @@ PanelWindow {
                 systemReportOwner: systemDailyReportSource
                 githubFeedOwner: githubNotificationFeed
 
-                screen: Quickshell.screens.find(s => s.name === "DP-5")
+                screen: shellRoot.bottomDockOutput
+                visible: shellRoot.bottomDockMayMap
                 keyboardActive: relationshipFocus.active
                                 ? relationshipFocus.owner === "notifications"
                                 : shellRoot.controlKeyboardOwner === "notifications"
@@ -2607,8 +2625,8 @@ PanelWindow {
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================
-    // Center on the entire DP-5 output (the screenshot also includes a
-    // DIFFERENT right-hand output). Never center relative to the top bar's
+    // Center on the entire resolved shell output, never a neighboring
+    // monitor. Never center relative to the top bar's
     // side margins or to the count of currently registered tray icons.
     // Use TOP, not OVERLAY: Sway draws the top layer above ordinary windows
     // but below true fullscreen windows; Post-Apollo full-window overlays

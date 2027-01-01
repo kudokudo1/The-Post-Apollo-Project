@@ -37,7 +37,7 @@ check('property int panelHeight: Math.max(1, height - frameInset * 2)' in host
       and 'height: root.panelHeight' in host,
       "Width changes must not replace compositor-controlled height")
 check('visible: true' in host
-      and 'width: root.menuOpen ? root.width : 0' in host
+      and 'width: root.menuOpen ? Math.max(0,root.width-root.clippedLeftGutter) : 0' in host
       and 'height: root.menuOpen ? root.height : 0' in host,
       "Permanent map and click-through closed input mask must remain")
 cube_path = ROOT / "components/ResizeCubeButton.qml"

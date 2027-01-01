@@ -1,0 +1,36 @@
+name: Shell preferred output native two-screen placement
+on:
+  pull_request:
+    paths:
+      - 'shell.qml'
+      - 'components/ShellDisplaySettings.qml'
+      - 'components/ShellDisplayPolicy.js'
+      - 'widgets/cpuplus/CpuPlusSettingsScreensPane.qml'
+      - 'widgets/TimeResyncAuthW.qml'
+      - 'tests/components/test_shell_preferred_output.py'
+      - 'tests/components/run_shell_preferred_output_native.sh'
+      - 'tests/fixtures/ShellPreferredOutputNative.qml'
+      - '.github/workflows/shell-preferred-output-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -B tests/components/test_bottom_center_system_tray.py
+          python3 -B tests/components/test_shell_preferred_output.py "$PWD/ci-shell-preferred-output.qml"
+      - name: Install disposable native dependency image
+        run: docker build --pull -t post-apollo-output:fixture tests/startup_full
+      - name: Actual two-head Sway, five dock opens, Git cold chassis, two clean launches
+        run: |
+          docker run --rm --init --network none --ipc private --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 6g --cpus 2 --pids-limit 768 --shm-size 1g \
+            --tmpfs /tmp:rw,nosuid,nodev,size=1073741824,mode=1777 \
+            --env PA_SWAY_BINARY=/usr/local/bin/pa-benchmark-sway \
+            --mount "type=bind,src=$PWD,dst=/scene,readonly" \
+            post-apollo-output:fixture bash /scene/tests/components/run_shell_preferred_output_native.sh /scene

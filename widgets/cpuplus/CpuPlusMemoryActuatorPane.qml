@@ -818,7 +818,7 @@ Item {
             id: body
             x: 5
             y: root.capDetailsActive || root.page === "DIAG" ? 2 : 8
-            width: Math.max(0, scroll.width - 17)
+            width: Math.max(0, scroll.width - x - 5 - memoryScrollRail.reservedExtent)
             spacing: root.page === "DIAG" ? 2 : 10
             Loader {
                 width: parent.width
@@ -1657,7 +1657,13 @@ Item {
             onCloseRequested: root.scanDiagnosticsOpen=false
         }
     }
-    NeonScrollBar { flickable: scroll; visible: root.visible && scroll.visible && scrollable && scroll.interactive && !root.scanDiagnosticsOpen }
+    NeonScrollBar {
+        id: memoryScrollRail
+        objectName: "cpuplusMemoryScrollRail"
+        flickable: scroll
+        geometryMode: "viewport"
+        visible: root.visible && scroll.visible && scrollable && scroll.interactive && !root.scanDiagnosticsOpen
+    }
     Rectangle {
         objectName: "cpuplusMemoryDiagnosticsInfoPopup"
         visible: root.diagnosticInfoOpen && root.visible && root.diagnosticSubject!=="ALL"

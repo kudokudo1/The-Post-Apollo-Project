@@ -23,6 +23,12 @@ for trial in ("NORMAL","BLOCK","DND"):
         # SoundLibraryService imports tomograph owner reports (a63eeb77e).
         for module in ("time", "sounds", "tomograph"):
             shutil.copytree(ROOT/"services"/module,scene/"services"/module)
+        # The actual NotificationsService now resolves exact Zoom identities;
+        # preserve its genuine relative JS import, not a fixture replacement.
+        camera=scene/"services/camera"
+        camera.mkdir()
+        shutil.copy2(ROOT/"services/camera/ZoomIdentityPolicy.js",camera/"ZoomIdentityPolicy.js")
+        assert (camera/"ZoomIdentityPolicy.js").read_bytes()==(ROOT/"services/camera/ZoomIdentityPolicy.js").read_bytes()
         shutil.copytree(ROOT/"services/memory",scene/"memory")
         widgets=scene/"widgets/cpuplus"
         widgets.mkdir(parents=True)

@@ -476,7 +476,11 @@ assert.match(stopwatchDialSource,/externalUnitReadout: true/);
     const resource=read("widgets/cpuplus/CpuPlusResourceDiagnosticsPane.qml");
     assert.match(resource,/CpuPlusDiagnosticsPane\s*\{/);
     assert.doesNotMatch(resource,/\b(?:Timer|Process)\s*\{|requestWorkshopCapture\(/);
-    assert.match(read("widgets/CpuPlusW.qml"),/id: cpuResourceDiagnosticsLoader[\s\S]*?CpuPlusResourceDiagnosticsPane\s*\{\s*subject: cpuResourceDiagnosticsLoader\.resourceSubject[\s\S]*?visible: !resourceBay\.identityOpen/);
+    // Identity and CAP remain mutually exclusive with the common actual DIAG.
+    const mount=read("widgets/CpuPlusW.qml").split("id: cpuResourceDiagnosticsLoader")[1].split("CpuPlusResourceDiagnosticsPane {")[1].split("Loader {")[0];
+    assert.match(mount,/subject: cpuResourceDiagnosticsLoader\.resourceSubject/);
+    assert.match(mount,/showModeRail: !resourceBay\.storageMode/);
+    assert.match(mount,/visible: !resourceBay\.identityOpen && \(!resourceBay\.storageMode \|\| !resourceBay\.storageCapacityOpen\)/);
 }
 
 // D6b host CPU evidence and calibration, distinct from process CPU.

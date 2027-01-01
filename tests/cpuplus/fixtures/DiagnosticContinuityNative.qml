@@ -475,11 +475,34 @@ ShellRoot {
                             && String(slider.activityGlowColor)===String(slider.valueFillColor);
                     }),
                     "full-length sliders above storage/thread instrument row")) return;
-                if (!root.check(viewport.contentHeight<=viewport.height+1,"all four instruments fit default viewport // "+viewport.contentHeight+" / "+viewport.height
-                    +" // pane "+pane.item.width+"x"+pane.item.height
-                    +" // window "+nativeWindow.width+"x"+nativeWindow.height
-                    +" // header "+root.findItem(pane.item,"cpuplusWorkHeader").height
-                    +" // footer "+root.findItem(pane.item,"cpuplusMemoryFooter").height)) return;
+                // The current pinned capacity/diagnostic rails can reduce
+                // the actual viewport below four full-width horizontal faders.
+                // Preserve ALL's full-width controls and use the canonical
+                // rail only for real overflow. The smaller initial bank still
+                // has the strict no-scroll fit assertion above.
+                const header=root.findItem(pane.item,"cpuplusWorkHeader");
+                const footer=root.findItem(pane.item,"cpuplusMemoryFooter");
+                const rail=root.findItem(pane.item,"cpuplusMemoryScrollRail");
+                const before=JSON.stringify([header.y,header.height,footer.y,footer.height]);
+                const overflow=viewport.contentHeight>viewport.height+1;
+                if (!root.check(rail && rail.visible===overflow &&
+                    workshop.mapToItem(pane.item,workshop.width,0).x<=rail.x-4 &&
+                    rail.y>=header.y+header.height && rail.y+rail.height<=footer.y,
+                    "actual diagnostic rail reserves its gutter and respects pinned header/footer")) return;
+                if(overflow){
+                    rail.scrollTo(rail.trackLength,rail.activeHandleExtent()/2);
+                    const end=execute.mapToItem(viewport,0,0).y;
+                    if(!root.check(Math.abs(viewport.contentY-rail.contentEnd)<1 && end>=0 &&
+                        end+execute.height<=viewport.height+1 &&
+                        JSON.stringify([header.y,header.height,footer.y,footer.height])===before &&
+                        !CpuPlusDiagnostics.busy,
+                        "real overflow reaches exact execution controls while capacity/navigation remain pinned"))return;
+                    rail.scrollTo(0,rail.activeHandleExtent()/2);
+                    if(!root.check(Math.abs(viewport.contentY-rail.contentStart)<1 &&
+                        JSON.stringify([header.y,header.height,footer.y,footer.height])===before,
+                        "real rail returns to first full-width control"))return;
+                }else if(!root.check(execute.mapToItem(viewport,0,execute.height).y<=viewport.height+1,
+                    "all four full-width instruments and execution fit when measured viewport permits"))return;
                 workshop.edit("selected",["census","storage"]);
                 workshop.edit("censusIntervalMs",1000);
                 duration.valueRequested(1);

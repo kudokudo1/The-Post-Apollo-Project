@@ -64,6 +64,7 @@ on:
       - "tests/cpuplus/test_process_census.py"
       - "tests/cpuplus/test_diagnostic_continuity_native.py"
       - "tests/cpuplus/fixtures/DiagnosticContinuityNative.qml"
+      - "tests/cpuplus/test_diagnostic_fit_qt.py"
       - "shell.qml"
       - ".github/workflows/cpuplus-diagnostic-controls.yml"
   workflow_dispatch:
@@ -93,6 +94,22 @@ jobs:
       - run: python3 -B tests/cpuplus/test_network_io_observer.py
       - run: python3 -B tests/cpuplus/test_diagnostic_archive.py
       - run: python3 -B tests/components/test_syntagma_quickshell_thread_sampler.py
+  native-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+          python -B tests/cpuplus/test_diagnostic_fit_qt.py
   native-continuity:
     runs-on: ubuntu-latest
     timeout-minutes: 12

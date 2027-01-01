@@ -107,4 +107,12 @@ assert button.property('selected')
 # Switch the same exact view-only owner filter and keep artwork intact.
 favorites.setProperty('filterMode','ALL');QTest.qWait(90);assert not button.property('selected') and raster(filter_art)==raw
 favorites.setWidth(195);QTest.qWait(80);center(filter_art,button);pigment(raster(filter_art))
+targets=find('actualSystemTargets')
+all_target=find('cpuplusSystemTarget-ALL',targets);cpu_target=find('cpuplusSystemTarget-CPU',targets)
+all_art=find('apolloConsoleArtwork',all_target);center(all_art,all_target);pigment(raster(all_art))
+assert all_target.property('selected') and all_target.property('contentGlowSource')==all_art
+assert not any(i.objectName()=='apolloConsoleArtwork' for i in walk(cpu_target))
+click(cpu_target);assert targets.property('selectedKey')=='CPU' and not all_target.property('selected')
+click(all_target);assert targets.property('selectedKey')=='ALL' and all_target.property('selected')
+assert not all_art.property('consoleOwnerOpen')
 print('APOLLO_CONSOLE_HOLLOW_NATIVE_PASS 16/20/24/32/48 + actual dock and Favorites pointers/state')

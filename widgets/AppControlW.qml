@@ -12572,6 +12572,7 @@ AppControlPanel {
 
         ModeButton {
             id: systemModeButton
+            objectName: "appControlSystemModeButton"
 
             anchors.left: parent.left
             anchors.right: parent.right
@@ -12585,6 +12586,7 @@ AppControlPanel {
             keyboardActive: appControlWindow.keyboardActive && appControlWindow.modeRailFocused
             keyboardSelected: isRailCursor
             customPrimaryGlowSource: systemModeSymbol
+            primaryGlowHost: systemModeSymbol.parent
             labelGlowEnabled: false
             bordered: false
             readonly property bool isSelected: selected
@@ -12620,29 +12622,14 @@ AppControlPanel {
                 spacing: 2
 
                 Item {
-                    width: systemModeSymbol.implicitWidth
-                    height: systemModeSymbol.implicitHeight
+                    width: Math.max(0, Math.min(systemModeButton.width - 8, 28))
+                    height: width
                     anchors.horizontalCenter: parent.horizontalCenter
-
-                    GohuText {
+                    ApolloConsoleArtwork {
                         id: systemModeSymbol
-                        anchors.centerIn: parent
-
-                        text: "🖳"
-                        font.pixelSize: 17
-
-                        color:
-                            systemModeButton.isPressed
-                            ? Colors.black
-                            : systemModeButton.isSelected
-                            ? Colors.magenta
-                            : systemModeButton.isHovered
-                              || systemModeButton.isRailCursor
-                            ? Colors.orange
-                            : Colors.cyan
+                        anchors.fill: parent
+                        consoleOwnerOpen: systemModeButton.isSelected && appControlWindow.menuOpen
                     }
-
-                    
                 }
 
                 GohuText {
@@ -15055,6 +15042,7 @@ AppControlPanel {
                             Rectangle {
                                 id: favoriteFilterButton
                                 required property int modelData
+                                objectName: modelData === appControlWindow.systemModeIndex ? "appControlFavoritesSystemFilter" : ""
                                 width: (parent.width - parent.spacing * 6) / 7
                                 height: parent.height
 
@@ -15079,6 +15067,7 @@ AppControlPanel {
                                     id: favoriteFilterIcon
                                     anchors.centerIn: parent
                                     visible: favoriteFilterButton.modelData !== appControlWindow.thermalModeIndex
+                                             && favoriteFilterButton.modelData !== appControlWindow.systemModeIndex
                                     text:
                                         favoriteFilterButton.modelData
                                         === appControlWindow.favoritesFilterAll
@@ -15146,9 +15135,17 @@ AppControlPanel {
                                     }
                                 }
 
+                                Loader {
+                                    id: favoriteFilterSystemArtwork
+                                    anchors.centerIn: parent
+                                    width: Math.max(0, Math.min(parent.width - 4, parent.height - 4, 26))
+                                    height: width
+                                    active: favoriteFilterButton.modelData === appControlWindow.systemModeIndex
+                                    sourceComponent: ApolloConsoleArtwork {}
+                                }
                                 SafeDropShadow {
-                                    anchors.fill: favoriteFilterIcon
-                                    safeSource: favoriteFilterIcon
+                                    anchors.fill: favoriteFilterSystemArtwork.active ? favoriteFilterSystemArtwork : favoriteFilterIcon
+                                    safeSource: favoriteFilterSystemArtwork.active ? favoriteFilterSystemArtwork : favoriteFilterIcon
                                     requestedVisible: favoriteFilterButton.modelData !== appControlWindow.thermalModeIndex
                                     radius: 15
                                     samples: 15

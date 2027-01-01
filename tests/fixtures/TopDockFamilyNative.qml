@@ -32,6 +32,7 @@ ShellRoot {
  function face(i){return Qt.rect(top.margins.left+row.x+i.x,top.margins.top+row.y+i.y,i.width,i.height);}
  function actual(w){return Qt.point(w.screen.width-w.width-w.margins.right,w.margins.top+(w===cpu?w.instrumentTopReservation:0));}
  function expected(w,f){const a=w.placementOwner.usableArea,foot=w.placementOwner.footprint;return Math.max(a.x,Math.min(a.x+a.width-foot.width,Math.round(f.x+f.width/2-foot.width/2)));}
+ function find(i,n){if(!i)return null;if(i.objectName===n&&i.visible)return i;for(const c of i.children||[]){const q=find(c,n);if(q)return q;}return null;}
  function button(i){if(typeof i.open==="boolean"&&i.foregroundColor!==undefined)return i;for(const c of i.children||[]){const q=button(c);if(q)return q;}return null;}
  function check(ok,label){if(!ok){console.error("TOP_DOCK_FAMILY_FAIL",h.index,h.stage,label);Qt.callLater(()=>Qt.exit(1));}return ok;}
  function click(i){return i&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
@@ -43,6 +44,13 @@ ShellRoot {
     if(h.stage===1){if(w.width<=0||!p.capturedLauncher||Math.abs(w.width-w.implicitWidth)>1)return;const a=h.actual(w),x=h.expected(w,p.capturedLauncher.face);
        if(!h.check(p.dockDefault?.ok&&a.x===x&&p.left===x&&a.y===p.defaultOrigin.y&&!p.custom&&String(b.foregroundColor)===String(Colors.magenta)&&String(b.contentGlowColor)===String(Colors.magenta),"actual launcher center, top line, open state "+JSON.stringify(a)+" expected "+x+" actualWidth "+w.width+" implicit "+w.implicitWidth+" owner "+p.left+" dock "+JSON.stringify(p.dockDefault)))return;
        console.info("TOP_DOCK_OWNER_RECEIPT",h.index,a.x,a.y,p.capturedLauncher.face.x,p.capturedLauncher.face.width,w.width,w.height);
+       if(w===cpu){
+          const system=h.find(w.contentItem,"cpuPlusSystemModeButton"),art=h.find(system,"apolloConsoleArtwork");
+          if(!art||!art.artworkReady)return;
+          const prior=w.selectedModeIndex;
+          if(!h.check(h.click(system)&&w.selectedModeIndex===3&&art.consoleOwnerOpen&&String(art.source).endsWith("/assets/icons/apollo-console-open.svg"),"real CPU SYSTEM mode selects canonical open artwork"))return;
+          w.selectMode(prior);
+       }
        h.frozenX=p.left;h.capture(row,"top-family-dock-"+h.index,2);return;}
     if(h.stage===2){row.x+=30;if(!h.check(w.placementOwner.left===h.frozenX,"live row reflow leaves open default stationary"))return;
        if(!h.check(p.reset(),"explicit reset captures current real dock"))return;h.stage++;return;}

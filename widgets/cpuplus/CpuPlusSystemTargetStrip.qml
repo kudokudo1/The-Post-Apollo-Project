@@ -2,7 +2,7 @@ import QtQuick
 import "../../components"
 
 // SYSTEM-only filter strip. Use the canonical action chassis directly:
-// no label-dependent Row geometry, bespoke hover palette or new icons.
+// no label-dependent Row geometry or bespoke hover palette. System ALL uses the shared Console mark.
 Flow {
     id: root
     property var choices: []
@@ -22,7 +22,17 @@ Flow {
             selected: root.selectedKey === String(modelData.key)
             contentGlowSelectedOpacity: 0.95
             normalFace: true
-            label: String(modelData.symbol || "")
+            label: modelData.key === "ALL" ? "" : String(modelData.symbol || "")
+            contentGlowSource: systemArtwork.item || labelItem
+            trackCustomGlowLocally: modelData.key === "ALL"
+            Loader {
+                id: systemArtwork
+                active: modelData.key === "ALL"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(parent.width - 4, parent.height - 4, 30))
+                height: width
+                sourceComponent: ApolloConsoleArtwork {}
+            }
             labelPixelSize: 24
             contentPadding: 0
             labelElide: Text.ElideNone

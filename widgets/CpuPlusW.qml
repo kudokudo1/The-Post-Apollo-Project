@@ -448,7 +448,7 @@ PanelWindow {
         { name: "OVERVIEW", symbol: "(˵✧ᴗ✧˵)", kind: "text" },
         { name: "PROCESS", displayName: "KILL", symbol: "(-_•)︻デ═一", kind: "text" },
         { name: "THERMAL", symbol: "", kind: "thermal" },
-        { name: "SYSTEM", symbol: "🖳", kind: "text" },
+        { name: "SYSTEM", symbol: "", kind: "system" },
         { name: "FAVORITES", symbol: "★", kind: "text" },
         { name: "ID MANAGEMENT", symbol: "󰀄", kind: "text" },
         { name: "SETTINGS", symbol: "⚙", kind: "text" }
@@ -1476,6 +1476,7 @@ PanelWindow {
                     required property var modelData
 
                     selected: index === cpuPlusWindow.selectedModeIndex
+                    objectName: modelData.kind === "system" ? "cpuPlusSystemModeButton" : ""
                     bordered: true
                     customArtwork: true
                     settingsArtwork: modelData.name === "SETTINGS"
@@ -1496,7 +1497,9 @@ PanelWindow {
                         sampledTextActive
                         && cpuPlusWindow.modeGlowExperiment !== 3
                     customPrimaryGlowSource:
-                        sampledPrimaryActive ? textModeIcon : null
+                        sampledPrimaryActive
+                        ? (modelData.kind === "system" ? systemModeArtwork : textModeIcon)
+                        : null
                     customLabelGlowSource:
                         sampledCaptionActive ? modeCaption : null
                     // Keep each sampled shadow in its own source's local
@@ -1599,6 +1602,16 @@ PanelWindow {
                                 active: modelData.name === "SETTINGS"
                                 sourceComponent: SettingsControlArtwork { activeInk: false; hoverInk: false }
                             }
+                            Loader {
+                                id: systemModeArtwork
+                                anchors.centerIn: parent
+                                width: Math.max(0, Math.min(parent.width - 4, parent.height))
+                                height: width
+                                active: modelData.kind === "system"
+                                sourceComponent: ApolloConsoleArtwork {
+                                    consoleOwnerOpen: modeButton.isSelected && cpuPlusWindow.menuOpen
+                                }
+                            }
                             GohuText {
                                 id: textModeIcon
 
@@ -1606,7 +1619,7 @@ PanelWindow {
                                 width: parent.width - 8
                                 horizontalAlignment: Text.AlignHCenter
 
-                                visible: modelData.kind !== "thermal" && modelData.name !== "SETTINGS"
+                                visible: modelData.kind !== "thermal" && modelData.kind !== "system" && modelData.name !== "SETTINGS"
                                 opacity: 1.0
 
                                 text:

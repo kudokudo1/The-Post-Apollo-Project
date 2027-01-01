@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==277 and len(set(row["id"] for row in rows))==len(rows)
+    assert len(rows)==278 and len(set(row["id"] for row in rows))==len(rows)
     artwork=[r for r in rows if r["group"]=="artwork" and "path" in r]
     assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
     for row in artwork:
@@ -109,6 +109,11 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     select_catalog("artwork","cpu-dock")
     assert find(icon_catalog,"creationStationIconSpecimen").property("previewReady")
     assert next(r for r in rows if r["id"]=="cpu-dock")["path"]=="icons/apollo-console.svg"
+    select_catalog("artwork","cpu-dock-open")
+    assert find(icon_catalog,"creationStationIconSpecimen").property("previewReady")
+    assert next(r for r in rows if r["id"]=="cpu-dock-open")["path"]=="icons/apollo-console-open.svg"
+    select_catalog("artwork","app-system")
+    assert find(icon_catalog,"creationStationIconSpecimen").property("previewReady")
     select_catalog("artwork","cpu-settings")
     settings_art=find(icon_catalog,"creationStationIconSpecimen")
     assert settings_art.property("previewReady")

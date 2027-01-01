@@ -282,6 +282,11 @@ Rectangle {
                 rows: modeButton.horizontalContent || (modeButton.visualArtwork && !modeButton.labelText.length) ? 1 : 2
                 spacing: modeButton.visualArtwork && !modeButton.labelText.length ? 0 : modeButton.contentSpacing
                 horizontalItemAlignment: modeButton.visualArtwork ? Grid.AlignHCenter : Grid.AlignLeft
+                // A horizontal Magick row is one paired label/artwork unit.
+                // Grid defaults to top alignment, putting a tall wand below
+                // the text's center. Only this visual row gets alignment.
+                verticalItemAlignment: modeButton.magickArtwork && modeButton.horizontalContent
+                    ? Grid.AlignVCenter : Grid.AlignTop
     
                 GohuText {
                     id: defaultIcon

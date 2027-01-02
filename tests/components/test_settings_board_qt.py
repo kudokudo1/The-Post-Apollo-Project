@@ -304,7 +304,7 @@ for button,old in [(ts,tc),(tc,ts),(other,tc)]:
     pos=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
     QTest.mouseMove(window,pos);QTest.qWait(80)
     assert button.property("primaryHovered") and not button.property("selected")
-    state(button,"#f2be4e","#dcf3fa" if button==other else "#ed981a",None if button==other else "#ed981a","hover")
+    state(button,"#f2be4e","#ed981a",None if button==other else "#ed981a","hover")
     index=window.property("selectedTimeMode")
     QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,pos);QTest.qWait(70)
     assert button.property("pressed") and window.property("selectedTimeMode")==index
@@ -341,7 +341,7 @@ assert 'persistentArtworkRim: false' in owner
 assert 'ordinaryArtworkInteraction: true' in owner
 assert 'keyboardActive: timew.standardKeysAvailable && timew.modeRailKeyboardPrimary' in owner
 assert 'onPointChanged: if (hovered) timew.observeModeRailPointer(point.scenePosition)' in owner
-assert 'hoverPrimaryColor: importantArtwork ? Colors.orange : Colors.white' in owner
+assert 'hoverPrimaryColor: Colors.orange' in owner
 assert 'perimeterGlowColor: selected ? Colors.magenta' in owner
 cpu=(path.parents[1]/"widgets/CpuPlusW.qml").read_text()
 assert 'settingsArtwork: modelData.name === "SETTINGS"' in cpu

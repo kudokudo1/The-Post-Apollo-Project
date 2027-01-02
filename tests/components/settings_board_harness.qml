@@ -70,11 +70,11 @@ Window {
                 objectName:"timeMainMode_"+modelData
                 width:70;height:55;textOnly:true;bordered:false
                 idlePrimaryColor:C.Colors.white
-                hoverPrimaryColor:importantArtwork?C.Colors.orange:C.Colors.white
+                hoverPrimaryColor:C.Colors.orange
                 selectedPrimaryColor:C.Colors.magenta
                 persistentArtworkRim:false
                 ordinaryArtworkInteraction:true
-                perimeterGlowColor:selected?C.Colors.magenta:importantArtwork?C.Colors.orange:C.Colors.white
+                perimeterGlowColor:selected?C.Colors.magenta:hovered||importantArtwork?C.Colors.orange:C.Colors.white
                 selected:root.selectedTimeMode===index
                 keyboardActive:root.timeRailKeyboardPrimary
                 keyboardSelected:keyboardActive&&selected

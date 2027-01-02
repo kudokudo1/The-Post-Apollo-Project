@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -10,6 +11,10 @@ Scope {
     property int maxEntries: 100
 
     property bool busy: false
+    property bool retiringRead: false
+    readonly property bool refreshAvailable: !busy && !retiringRead && !refreshProcess.running
+    readonly property alias refreshLifecycle: readLife
+    RepeatOperationLifecycle { id: readLife }
     property bool queueAvailable: false
     property string resolvedBranch: ""
     property string queueId: ""
@@ -152,9 +157,15 @@ Scope {
     }
 
     function parseResponse(text) {
-        const parsed = JSON.parse(String(text || "{}"));
-        const repository = parsed.repository || {};
-        const queue = repository.mergeQueue || null;
+        const parsed = JSON.parse(String(text));
+        const repository = parsed.repository;
+        if ((parsed.errors && parsed.errors.length > 0) || !repository || typeof repository !== "object"
+                || !Object.prototype.hasOwnProperty.call(repository, "mergeQueue")
+                || String(parsed.requestedBranch) !== branchName)
+            throw new Error("MERGE QUEUE RESPONSE SCOPE MISSING");
+        const queue = repository.mergeQueue;
+        if (queue !== null && (!queue || typeof queue !== "object"))
+            throw new Error("MERGE QUEUE OBJECT MISSING");
         const requested =
             String(parsed.requestedBranch || "").trim();
         const defaultBranch =
@@ -162,6 +173,13 @@ Scope {
                 ((repository.defaultBranchRef || {}).name) || ""
             );
 
+        if (!defaultBranch)
+            throw new Error("MERGE QUEUE DEFAULT BRANCH MISSING");
+        if (queue && (!queue.id || !queue.entries
+                || !Array.isArray(queue.entries.nodes)
+                || !Number.isSafeInteger(queue.entries.totalCount)
+                || queue.entries.totalCount < queue.entries.nodes.length))
+            throw new Error("MERGE QUEUE ENTRIES MISSING");
         resolvedBranch =
             requested
             || defaultBranch;
@@ -208,10 +226,11 @@ Scope {
                 : branch
             ).trim();
 
-        if (busy)
+        if (!refreshAvailable)
             return false;
 
         if (!repo) {
+            readLife.reset();
             clearQueue();
             resolvedBranch = "";
             lastError =
@@ -223,6 +242,7 @@ Scope {
 
         repositorySlug = repo;
         branchName = requestedBranch;
+        readLife.begin({repository: repositorySlug, target: requestedBranch});
         busy = true;
         lastError = "";
         status =
@@ -261,8 +281,8 @@ Scope {
                 "  query='query($owner:String!,$name:String!,$limit:Int!){ repository(owner:$owner,name:$name){ defaultBranchRef{name} mergeQueue{ id url nextEntryEstimatedTimeToMerge configuration{checkResponseTimeout maximumEntriesToBuild maximumEntriesToMerge mergeMethod mergingStrategy minimumEntriesToMerge minimumEntriesToMergeWaitTime} entries(first:$limit){totalCount nodes{id position state enqueuedAt estimatedTimeToMerge jump solo enqueuer{login} baseCommit{oid} headCommit{oid} pullRequest{number title url isDraft headRefName baseRefName headRefOid mergeStateStatus mergeable reviewDecision}}} } } }'",
                 '  payload="$(gh api graphql -F owner="$owner" -F name="$name" -F limit="$limit" -f query="$query")" || exit $?',
                 'fi',
-                'printf "%s" "$payload" | jq -c --arg requestedBranch "$branch" \'{requestedBranch:$requestedBranch,repository:(.data.repository // {})}\''
-            ].join("\\n"),
+                'printf "%s" "$payload" | jq -c --arg requestedBranch "$branch" \'{requestedBranch:$requestedBranch,repository:(.data.repository // {}),errors:(.errors // [])}\''
+            ].join("\n"),
             "pa-github-merge-queue",
             repo,
             requestedBranch,
@@ -282,19 +302,28 @@ Scope {
     }
 
     function maybeFinishRefresh() {
-        if (!busy
-                || !refreshExitSeen
-                || !refreshStdoutSeen
-                || !refreshStderrSeen)
+        if (!refreshExitSeen || !refreshStdoutSeen || !refreshStderrSeen)
+            return;
+        if (retiringRead) {
+            retiringRead = false;
+            return;
+        }
+        if (!busy)
             return;
 
         busy = false;
         refreshWatchdog.stop();
+        const exact = readLife.ticket;
+        if (!exact) return;
+        if (exact.scope.repository !== repositorySlug || exact.scope.target !== branchName) {
+            readLife.invalidate(exact);
+            return;
+        }
 
         const output = String(refreshStdoutText || "").trim();
         const error = String(refreshStderrText || "").trim();
 
-        if (refreshExitCode !== 0) {
+        if (refreshExitCode !== 0 || error.length > 0) {
             clearQueue();
             resolvedBranch = "";
             lastError =
@@ -302,12 +331,13 @@ Scope {
                 || output
                 || ("MERGE QUEUE EXIT " + refreshExitCode);
             status = "MERGE QUEUE // ERROR";
+            readLife.complete(exact, "failure");
             refreshed();
             return;
         }
 
         try {
-            parseResponse(output || "{}");
+            parseResponse(output);
             lastError = "";
 
             if (!queueAvailable) {
@@ -335,6 +365,7 @@ Scope {
             status = "MERGE QUEUE // ERROR";
         }
 
+        readLife.complete(exact, lastError ? "failure" : "success");
         refreshed();
     }
 
@@ -358,7 +389,7 @@ Scope {
         }
 
         onExited: function(exitCode, exitStatus) {
-            root.refreshExitCode = Number(exitCode);
+            root.refreshExitCode = Number(exitStatus) === 0 ? Number(exitCode) : -1;
             root.refreshExitSeen = true;
             root.maybeFinishRefresh();
         }
@@ -370,6 +401,9 @@ Scope {
         repeat: false
 
         onTriggered: {
+            root.retiringRead = refreshProcess.running || root.refreshExitSeen
+                || root.refreshStdoutSeen || root.refreshStderrSeen;
+            readLife.complete(readLife.ticket, "failure");
             root.busy = false;
             clearQueue();
             root.lastError = "MERGE QUEUE REFRESH TIMEOUT";

@@ -54,6 +54,10 @@ ShellRoot {
         QtObject {
             id: threads
             property bool busy: false
+            readonly property bool refreshAvailable: !busy
+            property string repositorySlug: ""
+            property int pullRequestNumber: 0
+            property var refreshLifecycle: ({phase:"idle",progress:-1})
             property var threads: []
             property string lastError: ""
             property string status: "READY"
@@ -70,6 +74,8 @@ ShellRoot {
         QtObject {
             id: queue
             property bool busy: false
+            readonly property bool refreshAvailable: !busy
+            property var refreshLifecycle: RepeatOperationLifecycle {}
             property bool queueAvailable: false
             property string repositorySlug: "fixture/repository"
             property string branchName: "main"
@@ -85,6 +91,7 @@ ShellRoot {
                 if (busy) return false;
                 repositorySlug=repository;
                 branchName=branch;
+                refreshLifecycle.begin({repository:repository,branch:branch});
                 busy=true; status="READING"; lastError="";
                 return true;
             }
@@ -93,6 +100,7 @@ ShellRoot {
                 entries=rows;
                 busy=false;
                 status=available ? "QUEUE READ" : "MERGE QUEUE // NOT CONFIGURED";
+                if(refreshLifecycle.busy)refreshLifecycle.complete(refreshLifecycle.ticket,"success");
                 refreshed();
             }
         }
@@ -178,15 +186,16 @@ ShellRoot {
                     if(!lab.require(lab.refreshButton && lab.previewButton && lab.executeButton &&
                         lab.dequeuePreview && lab.dequeueButton && !lab.previewButton.enabledAction,
                         "all five controls mounted; unavailable queue protected")) return;
-                    if(!lab.require(lab.refreshButton.repeatArtwork && lab.named(lab.refreshButton,"resetOuroborosArtwork") &&
+                    if(!lab.require(lab.refreshButton.repeatArtwork && lab.named(lab.refreshButton,"repeatLoadingOuroborosArtwork") &&
                         !lab.previewButton.repeatArtwork && pointer.mouseClick(lab.refreshButton,lab.refreshButton.width/2,lab.refreshButton.height/2,Qt.LeftButton,Qt.NoModifier,0),
                         "actual C10 queue-refresh pointer; mutation preview unchanged")) return;
                 } else if(lab.stage===2) {
-                    if(!lab.require(lab.refreshButton.loading && !lab.refreshButton.showRepeatArtwork && !lab.previewButton.loading && queue.busy,
-                        "refresh owns only its own bar")) return;
+                    if(!lab.require(lab.refreshButton.loading && lab.refreshButton.showRepeatArtwork && !lab.previewButton.loading && queue.busy
+                        && lab.named(lab.refreshButton,"repeatLoadingOuroborosArtwork").phase==="running",
+                        "refresh owns only its actual hollow running artwork")) return;
                     queue.finish(true,[]);
                 } else if(lab.stage===3) {
-                    if(!lab.require(view.completedQueueSuccess && lab.viewport.footerItem.text.indexOf("QUEUE EMPTY")>=0
+                    if(!lab.require(view.completedQueueSuccess && lab.named(lab.refreshButton,"repeatLoadingOuroborosArtwork").phase==="success" && lab.viewport.footerItem.text.indexOf("QUEUE EMPTY")>=0
                         && lab.previewButton.enabledAction && !lab.executeButton.enabledAction,
                         "configured empty queue; verified refresh; preview required")) return;
                     lab.previewButton.triggered();
@@ -228,7 +237,7 @@ ShellRoot {
                         "verified dequeue result completes correct control")) return;
                     const back=lab.named(view,"gitHubPullRequestBack"),glyph=lab.named(back,"backDaggerGlyph");
                     if(!lab.require(glyph?.rotation===90&&pointer.mouseClick(back,back.width/2,back.height/2,Qt.LeftButton,Qt.NoModifier,0)&&lab.backCalls===1,"actual Back returns to pulls, no queue mutation"))return;
-                    console.log("QUEUE_NATIVE_PASS bounded viewport; empty states; five action identities; verified completion; two-click dequeue");
+                    console.info("QUEUE_NATIVE_PASS bounded viewport; empty states; five action identities; verified completion; two-click dequeue");
                     Qt.quit(); return;
                 }
                 lab.stage++;

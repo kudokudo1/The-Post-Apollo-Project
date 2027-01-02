@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -11,6 +12,10 @@ Scope {
     property int maxCommentsPerThread: 100
 
     property bool busy: false
+    property bool retiringRead: false
+    readonly property bool refreshAvailable: !busy && !retiringRead && !commandProcess.running
+    readonly property alias refreshLifecycle: readLife
+    RepeatOperationLifecycle { id: readLife }
     property var threads: []
     property var pullRequest: ({})
     property int totalThreadCount: 0
@@ -241,14 +246,19 @@ Scope {
     }
 
     function parseResponse(text) {
-        const parsed = JSON.parse(String(text || "{}"));
+        const parsed = JSON.parse(String(text));
         const repository = ((parsed.data || {}).repository) || {};
         const pr = repository.pullRequest;
 
-        if (!pr)
+        if (!pr || (parsed.errors && parsed.errors.length > 0)
+                || Number(pr.number) !== pullRequestNumber || !pr.id)
             throw new Error("PULL REQUEST NOT FOUND");
 
-        const connection = pr.reviewThreads || {};
+        const connection = pr.reviewThreads;
+        if (!connection || !Array.isArray(connection.nodes)
+                || !Number.isSafeInteger(connection.totalCount)
+                || connection.totalCount < connection.nodes.length)
+            throw new Error("REVIEW THREAD CONNECTION MISSING");
         const source =
             connection.nodes && Array.isArray(connection.nodes)
             ? connection.nodes
@@ -283,7 +293,7 @@ Scope {
     }
 
     function refresh(repository, number) {
-        if (busy)
+        if (!refreshAvailable)
             return false;
 
         const cleanRepo = normalizeRepository(
@@ -297,6 +307,7 @@ Scope {
         lastError = "";
 
         if (!cleanRepo || !pr) {
+            readLife.reset();
             lastError = "PR THREADS // REPOSITORY OR PULL REQUEST MISSING";
             status = lastError;
             return false;
@@ -304,6 +315,7 @@ Scope {
 
         repositorySlug = cleanRepo;
         pullRequestNumber = pr;
+        readLife.begin({repository: repositorySlug, target: pr});
         busy = true;
         status = "PR THREADS // READING";
         stdoutSeen = false;
@@ -355,13 +367,25 @@ Scope {
     }
 
     function maybeFinish() {
-        if (!busy || !stdoutSeen || !stderrSeen || !exitSeen)
+        if (!stdoutSeen || !stderrSeen || !exitSeen)
+            return;
+        if (retiringRead) {
+            retiringRead = false;
+            return;
+        }
+        if (!busy)
             return;
 
         busy = false;
         watchdog.stop();
+        const exact = readLife.ticket;
+        if (!exact) return;
+        if (exact.scope.repository !== repositorySlug || exact.scope.target !== pullRequestNumber) {
+            readLife.invalidate(exact);
+            return;
+        }
 
-        if (exitCode !== 0) {
+        if (exitCode !== 0 || String(stderrText).trim().length > 0) {
             lastError =
                 String(
                     stderrText
@@ -369,6 +393,7 @@ Scope {
                     || ("PR THREAD QUERY EXIT " + exitCode)
                 ).trim();
             status = "PR THREADS // ERROR";
+            readLife.complete(exact, "failure");
             refreshed();
             return;
         }
@@ -388,6 +413,7 @@ Scope {
             status = "PR THREADS // ERROR";
         }
 
+        readLife.complete(exact, lastError ? "failure" : "success");
         refreshed();
     }
 
@@ -411,7 +437,7 @@ Scope {
         }
 
         onExited: function(code, exitStatus) {
-            root.exitCode = Number(code);
+            root.exitCode = Number(exitStatus) === 0 ? Number(code) : -1;
             root.exitSeen = true;
             root.maybeFinish();
         }
@@ -423,6 +449,9 @@ Scope {
         repeat: false
 
         onTriggered: {
+            root.retiringRead = commandProcess.running || root.exitSeen
+                || root.stdoutSeen || root.stderrSeen;
+            readLife.complete(readLife.ticket, "failure");
             root.busy = false;
             root.lastError = "PR THREAD QUERY TIMEOUT";
             root.status = "PR THREADS // ERROR";

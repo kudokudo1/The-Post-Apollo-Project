@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 
 // Reusable reload/refresh glyph control. Its owner decides what "reload"
 // actually does: this component never changes time, restarts a service, or
@@ -14,6 +15,12 @@ ActionButton {
 
     property color semanticColor: Colors.yellow
     property color hoverSurfaceColor: Colors.orange
+    // Only an owner with explicit operation evidence may opt into the
+    // loading snake. Other ReloadButton consumers retain the original glyph.
+    property bool loadingArtworkEnabled: false
+    property string loadingPhase: "idle"
+    property real loadingProgress: -1
+    showLabel: !loadingArtworkEnabled && label.length>0
 
     // Preserve the existing TimeW header footprint and reload glyph.
     implicitWidth: 35
@@ -103,6 +110,23 @@ ActionButton {
     wideGlowSelectedOpacity: 0.32
     wideGlowKeyboardSelectedOpacity: 0.32
 
+    Loader {
+        anchors.centerIn: parent
+        width: Math.max(0,Math.min(parent.width-4,parent.height-4,24))
+        height: width
+        active: reloadButton.loadingArtworkEnabled
+        sourceComponent: LoadingOuroboros {
+            objectName: "managedReloadLoadingArtwork"
+            phase: reloadButton.loadingPhase
+            progress: reloadButton.loadingProgress
+            ink: reloadButton.foregroundColor
+            failureInk: reloadButton.hovered || reloadButton.pressed || reloadButton.effectiveSelected
+                ? reloadButton.foregroundColor : Colors.red
+        }
+    }
+    Controls.ToolTip.visible:loadingArtworkEnabled&&hovered&&visible&&available
+    Controls.ToolTip.text:reloadButton.Accessible.name
+    Controls.ToolTip.delay:500
     signal reloadRequested()
     onLeftClicked: reloadButton.reloadRequested()
 }

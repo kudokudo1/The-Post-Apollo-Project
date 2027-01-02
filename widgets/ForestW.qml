@@ -11,6 +11,7 @@ import "forest/ui2/LocalConversationPresentation.js" as LocalPresentation
 import "../services/forest"
 import "../services/forest/ForestResidencyPolicy.js" as ResidencyPolicy
 import "../services/forest/ForestInventoryPolicy.js" as InventoryPolicy
+import "../services/forest/ForestModelLoadingPolicy.js" as LoadingPolicy
 import "../services/forest/ForestModelFormPolicy.js" as ModelFormPolicy
 import "../services/forest/ForestPreferencePolicy.js" as Preferences
 import "forest/ui2/CherryPreferenceAccess.js" as CherryPreferences
@@ -336,6 +337,8 @@ PanelWindow {
     // Explicit evidence sources for the extracted model workspace.
     readonly property var modelInventorySource: localInventory
     readonly property var modelResidencySource: modelResidency
+    readonly property string modelScanPhase: LoadingPolicy.phase(localInventory,modelResidency)
+    readonly property real modelScanProgress: LoadingPolicy.progress(localInventory,modelResidency)
     readonly property var modelPreferenceSource: preferenceStore
     // Published B0/P0 display evidence only, not adapter handles or authority.
     readonly property var cherryModelEvidence: fixtureOnly ? null : Object.freeze({
@@ -704,6 +707,9 @@ PanelWindow {
             ? "Forest model inventory scan in progress"
             : "Rescan local Ollama model inventory (read-only)"
         reloadSupported: true
+        reloadLoadingArtwork: true
+        reloadLoadingPhase: root.modelScanPhase
+        reloadLoadingProgress: root.modelScanProgress
         reloadAvailable: root.menuOpen && !root.fixtureOnly && !localInventory.scanning && !modelResidency.scanning
         currentSize: String(root.chassisLevel)
         sizeOptions: [

@@ -245,7 +245,11 @@ PanelWindow {
         }
         x: Math.ceil(window.pose.x+local.x)
         y: Math.ceil(window.pose.y+local.y)
-        width: window.cassetteCutouts && !window.freeAngle ? Math.floor(local.width) : 0
+        // A hidden/staged loose copy must not subtract its old cutout
+        // rectangles from the independent mounted cassette grip.
+        width: window.cassetteCutouts && !window.freeAngle && !window.departureClipped
+            && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
+            ? Math.floor(local.width) : 0
         height: Math.floor(local.height)
         intersection: Intersection.Subtract
     }
@@ -256,8 +260,8 @@ PanelWindow {
         Region {
             x: Math.floor(window.effectiveMountedGrip.x)
             y: Math.floor(window.effectiveMountedGrip.y)
-            width: Math.ceil(window.effectiveMountedGrip.width)
-            height: Math.ceil(window.effectiveMountedGrip.height)
+            width: window.effectiveMountedGrip.width>0 ? Math.ceil(window.effectiveMountedGrip.x+window.effectiveMountedGrip.width)-x : 0
+            height: window.effectiveMountedGrip.height>0 ? Math.ceil(window.effectiveMountedGrip.y+window.effectiveMountedGrip.height)-y : 0
             intersection: Intersection.Combine
         }
         TapeBand { bandY: 0; bandHeight: 4; inset: 5 }
@@ -373,7 +377,11 @@ PanelWindow {
             id: grip
             anchors.fill: parent
             containmentMask:QtObject {function contains(p:point):bool {return !window.freeAngle||!!window.token&&RigidRotation.contains(window.token.width,window.token.height,window.token.scale,window.looseAngle,window.cassetteCutouts,p);}}
-            enabled: !window.desktopSaveHeld && !window.sourceReturnPending && !window.departureClipped && !window.transferring && !window.receiving
+            // Opacity zero does not disable QML hit testing. While the
+            // mounted projection owns the visible face, retain only an
+            // already-active loose drag, never accept another hidden press.
+            enabled: !window.desktopSaveHeld && !window.sourceReturnPending && !window.departureClipped
+                && !window.transferring && !window.receiving && (!window.mountedProjection || pressed)
             acceptedButtons: Qt.LeftButton | (window.sourceReturnEnabled ? Qt.RightButton : Qt.NoButton)
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor

@@ -4195,14 +4195,16 @@ PanelWindow {
             height: recorderLiveModeKey.height
             intersection: Intersection.Combine
         }
-        // Thin bands bound the projected cap, not the glass circumference.
-        // Outside the cap the original underlying layer receives input.
-        Px7UpperCapHitBand { from: .015; to: .15 }
-        Px7UpperCapHitBand { from: .15; to: .30 }
-        Px7UpperCapHitBand { from: .30; to: .50 }
-        Px7UpperCapHitBand { from: .50; to: .70 }
-        Px7UpperCapHitBand { from: .70; to: .85 }
-        Px7UpperCapHitBand { from: .85; to: .985 }
+        // The real projected cap is an ellipse: use the native ellipse
+        // region, not six inscribed bands that skip its visible rim.
+        Region {
+            readonly property rect cap: deck.px7TopMenu?.counterLidCapRect ?? Qt.rect(0,0,0,0)
+            x: Math.floor(cap.x); y: Math.floor(cap.y)
+            width: cap.width>0 ? Math.ceil(cap.x+cap.width)-x : 0
+            height: cap.height>0 ? Math.ceil(cap.y+cap.height)-y : 0
+            shape: RegionShape.Ellipse
+            intersection: Intersection.Combine
+        }
         MediaDeckChamferInputRegion {
             face: Qt.rect(rightSidePanel.x + (rightSidePanel.item?.chassisOffset ?? 0),
                 rightSidePanel.y, deck.rightSidePanelWidth, rightSidePanel.height)
@@ -4258,19 +4260,6 @@ PanelWindow {
             intersection: Intersection.Combine
         }
     }
-    component Px7UpperCapHitBand: Region {
-        required property real from
-        required property real to
-        readonly property rect cap: deck.px7TopMenu?.counterLidCapRect ?? Qt.rect(0,0,0,0)
-        readonly property real inner: Math.max(Math.abs(from-.5),Math.abs(to-.5))
-        readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
-        x: Math.ceil(cap.x+cap.width*(.5-half))
-        y: Math.ceil(cap.y+cap.height*from)
-        width: cap.width > 0 ? Math.floor(2*half*cap.width) : 0
-        height: cap.height > 0 ? Math.floor(cap.y+cap.height*to)-y+1 : 0
-        intersection: Intersection.Combine
-    }
-
     component MixerUpperKeyMask: Region {
         required property Item key
         x: Math.floor(key.x)
@@ -6137,12 +6126,12 @@ PanelWindow {
         if (px7Detached) {
             const host = px7NativeHost.item;
             return host?.hasExactOriginOn(screen)
-                ? host.pointOnOutput(item.mapToItem(host.accessoryHost,x,y),screen) : null;
+                ? host.pointOnOutput(CordGeometry.mountedPoint(item,host.accessoryHost,x,y),screen) : null;
         }
         const tracked = rightSidePanel.x+rightSidePanel.y+margins.left+dragScreenTop;
         if (!Number.isFinite(tracked)) return null;
-        const p = item.mapToItem(contentItem,x,y);
-        return Qt.point(p.x+margins.left,p.y+dragScreenTop);
+        const p = CordGeometry.mountedPoint(item,contentItem,x,y);
+        return p ? Qt.point(p.x+margins.left,p.y+dragScreenTop) : null;
     }
     function px7ExposedStockGrip() {
         const menu=px7TopMenu, media=menu?.frontMedia;
@@ -8129,8 +8118,8 @@ PanelWindow {
     // A captured tape owns one physical identity. Loose media stays over
     // the face; only an accepted mouth approach uses the underbody projection.
     function px7TapeScreenPoint(local) {
-        const p = px7Cassette.mapToItem(contentItem,local.x,local.y);
-        return Qt.point(p.x + margins.left,p.y + dragScreenTop);
+        const p = CordGeometry.mountedPoint(px7Cassette,contentItem,local.x,local.y);
+        return p ? Qt.point(p.x + margins.left,p.y + dragScreenTop) : Qt.point(NaN,NaN);
     }
     function px7TapeLocal(global) {
         const p = px7TapeScreenPoint(Qt.point(0,0));
@@ -8573,11 +8562,11 @@ PanelWindow {
     readonly property var px7FolderFingerprints: new WeakMap()
     readonly property var px7CassetteAtMouth: !px7Cassette.transferred && !px7Cassette.awaitingFeed
         && px7Cassette.stage >= 1 ? px7Cassette.physicalTape : null
-    readonly property var px7MouthActionReceipt: px7MagazineStage?.object ?? px7MagazineSelection
+    readonly property var px7MouthActionReceipt: px7MagazineStage?.object ?? px7CassetteAtMouth ?? px7MagazineSelection
     readonly property bool px7MouthCanFeed: !px7MagazineAdmission && !px7MagazineProof.running
         && (px7MagazineStage ? !!px7MagazineStage.directory
-            : px7Cassette.stage===1 && !!px7CassetteAtMouth && px7MagazineSelection===px7CassetteAtMouth)
-    readonly property bool px7MouthCanEject: !!px7MagazineStage || px7MagazineCanEject
+            : px7Cassette.stage===1 && !!px7CassetteAtMouth)
+    readonly property bool px7MouthCanEject: !!px7MagazineStage || canEjectPx7MagazineCassette(px7MouthActionReceipt)
     readonly property var px7MagazineTapes: (px7CassetteAtMouth ? [px7CassetteAtMouth] : []).concat(px7Magazine)
     property string px7MagazineSelectedId: ""
     property bool px7TapeRackView: false
@@ -8815,16 +8804,17 @@ PanelWindow {
         return true;
     }
     function finishPx7MouthAction(object, button) {
-        if (!object || object!==px7MouthActionReceipt || !recorderFullTapeRoom) return false;
+        if (!object || object!==px7MouthActionReceipt) return false;
         if (button===Qt.MiddleButton || (px7MagazineStage && button===Qt.LeftButton)) {
-            if (!px7MouthCanFeed) return false;
+            if (!recorderFullTapeRoom || !px7MouthCanFeed) return false;
             if (px7MagazineStage) return verifyPx7MagazineStage(px7MagazineStage,true);
             if (px7CassetteAtMouth && px7Cassette.stage===1) {
                 px7Cassette.place(px7Cassette.seatDepth,2);
                 return true;
             }
         } else if (button===Qt.RightButton) {
-            return px7MagazineStage ? returnPx7MagazineStage() : ejectPx7MagazineCassette();
+            return px7MagazineStage ? (recorderFullTapeRoom && returnPx7MagazineStage())
+                : ejectPx7MagazineCassette(object);
         }
         return false;
     }
@@ -9093,28 +9083,32 @@ PanelWindow {
         property var pressedEjectTicket: null
         mountedGestureOnly: !!deck.px7MagazineStage || deck.px7EjectOnlyMouth
         mountedGrip: {
-            if (!deck.recorderFullTapeRoom) {
-                if (!deck.px7EjectOnlyMouth || !deck.screen) return Qt.rect(0,0,0,0);
-                const p=deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
-                const x=Math.max(0,p.x), y=Math.max(0,p.y);
-                return Qt.rect(x,y,Math.max(0,Math.min(deck.screen.width,p.x+px7Cassette.grip.width)-x),
-                    Math.max(0,Math.min(deck.screen.height,p.y+px7Cassette.grip.height)-y));
-            }
-            if (deck.px7MagazineStage?.fromLoose) {
-                const r=px7Cassette.stagedLoosePose;
-                const top=Math.max(px7Cassette.mouthCover,r.y);
-                const p=deck.px7TapeScreenPoint(Qt.point(r.x,top));
-                return Qt.rect(p.x,p.y,r.width,Math.max(0,r.y+r.height-top));
-            }
-            if (px7Cassette.transferred) return Qt.rect(0,0,0,0);
-            const p = deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
-            return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
+            if (!deck.screen || (!deck.recorderFullTapeRoom && !deck.px7EjectOnlyMouth))
+                return Qt.rect(0,0,0,0);
+            if (px7Cassette.transferred && !deck.px7MagazineStage?.fromLoose)
+                return Qt.rect(0,0,0,0);
+            const staged=deck.px7MagazineStage?.fromLoose;
+            const r=staged ? px7Cassette.stagedLoosePose : px7Cassette.grip;
+            // Capture the actual exposed face, with a two-pixel overlap
+            // at the physical rail seam; never the concealed cassette or
+            // a large invisible region below the chassis.
+            const top=staged ? Math.max(px7Cassette.mouthCover,r.y)
+                : deck.px7CassetteAtMouth ? Math.max(0,r.y-2) : r.y;
+            const p=deck.px7TapeScreenPoint(Qt.point(r.x,top));
+            const bottom=deck.px7TapeScreenPoint(Qt.point(r.x+r.width,r.y+r.height));
+            if (![p.x,p.y,bottom.x,bottom.y].every(Number.isFinite))
+                return Qt.rect(0,0,0,0);
+            const x=Math.max(0,p.x), y=Math.max(0,p.y);
+            return Qt.rect(x,y,Math.max(0,Math.min(deck.screen.width,bottom.x)-x),
+                Math.max(0,Math.min(deck.screen.height,bottom.y)-y));
         }
         onMountedPressed: (pointer,button) => {
-            pressedEjectTicket=deck.px7EjectOnlyMouth && button===Qt.RightButton ? deck.px7PhysicalEjectTicket() : null;
             pressedStageReceipt=deck.px7MagazineStage?.object ?? null;
+            pressedEjectTicket=!pressedStageReceipt && deck.px7CassetteAtMouth && button===Qt.RightButton
+                ? deck.px7PhysicalEjectTicket() : null;
             pressedMouthReceipt=button===Qt.MiddleButton ? deck.px7MouthActionReceipt : null;
-            if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
+            if (!pressedStageReceipt && !pressedEjectTicket && button===Qt.LeftButton)
+                px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
         onMountedReleased: (pointer,button) => {
@@ -9131,7 +9125,9 @@ PanelWindow {
             }
             if (button===Qt.MiddleButton)
                 deck.finishPx7MouthAction(mouth,button);
-            else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
+            else if (button===Qt.LeftButton) px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
+            // A blocked or stale right-click cannot mutate insertion or
+            // pop a different receipt after the press.
         }
         onMountedCanceled: {
             if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.cancelGrab();
@@ -9162,6 +9158,8 @@ PanelWindow {
             place(0,0);
         }
         onTakeAway: (pointer,tapeOrigin,cassette) => {
+            if (deck.px7CassetteAtMouth === cassette && !deck.canEjectPx7MagazineCassette(cassette))
+                return;
             if (px7LooseTape.takeOut(cassette,
                     deck.px7TapeScreenPoint(tapeOrigin),deck.px7TapeScreenPoint(pointer))) {
                 transferred = true;
@@ -14512,8 +14510,14 @@ PanelWindow {
                             +takeMenu.counterLidOrigin.x+takeMenu.counterLidOrigin.y;
                         if (!Number.isFinite(pose)) return Qt.rect(0,0,0,0);
                         const r=menuHub.width/2;
-                        const l=menuHub.mapToItem(mirrorLatch.parent,0,r), q=menuHub.mapToItem(mirrorLatch.parent,r*2,r);
-                        const t=menuHub.mapToItem(mirrorLatch.parent,r,0), b=menuHub.mapToItem(mirrorLatch.parent,r,r*2);
+                        const mapped=deck.contentItem;
+                        const old=mirrorLatch.parent;
+                        // Explicitly follow both chains, including rail slides.
+                        const origin=CordGeometry.mountedPoint(menuHub,mapped,0,0);
+                        const target=CordGeometry.mountedPoint(old,mapped,0,0);
+                        if ((!origin || !target) && !deck.px7Detached) return Qt.rect(0,0,0,0);
+                        const l=menuHub.mapToItem(old,0,r), q=menuHub.mapToItem(old,r*2,r);
+                        const t=menuHub.mapToItem(old,r,0), b=menuHub.mapToItem(old,r,r*2);
                         return Qt.rect(Math.min(l.x,q.x),Math.min(t.y,b.y),Math.abs(q.x-l.x),Math.abs(t.y-b.y));
                     }
                     x: projection.x; y: projection.y

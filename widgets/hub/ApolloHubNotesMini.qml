@@ -957,13 +957,16 @@ Item {
 
             NotesGlowAction {
                 id: listReloadButton
+                objectName:"notesListReload"
                 width: notesMini.fullNotebookMode ? 68 : 48
                 height: listHeader.controlHeight
                 trackLabelGlowLocally: true
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
                 repeatArtwork: true
+                repeatLifecycle: notesMini.notesStore?.reloadLifecycle ?? null
                 label: "RELOAD"; accentColor: Colors.green
                 available: notesMini.notesStore !== null
+                           && notesMini.notesStore.reloadAvailable !== false
                            && notesMini.storeState !== "saving"
                            && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()
@@ -1969,7 +1972,18 @@ Item {
                 height: visible ? 26 : 0
                 spacing: 4
                 NotesGlowAction { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
-                NotesGlowAction { width: 68; height: parent.height; repeatArtwork: true; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
+                NotesGlowAction {
+                    objectName:"notesRelationsRefresh"
+                    width:68; height:parent.height; label: "REFRESH"; accentColor: Colors.green
+                    repeatArtwork:true
+                    readonly property bool exactScope: notesMini.pagedNotebook
+                        && notesMini.notesStore.relationPage?.ident===notesMini.openedId
+                        && notesMini.notesStore.relationPage?.mode===(notesMini.allLinkTargets?"all":"related")
+                        && notesMini.notesStore.relationPage?.query===linkSearchInput.text
+                    repeatLifecycle:exactScope?(notesMini.notesStore.relationLifecycle??null):null
+                    available:notesMini.pagedNotebook&&notesMini.writable&&notesMini.notesStore.relationReloadAvailable!==false
+                    onLeftClicked:notesMini.refreshRelations(0)
+                }
                 NotesGlowAction { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
             }
             ListView {
@@ -2082,13 +2096,16 @@ Item {
             }
             NotesGlowAction {
                 id: reloadButton
+                objectName:"notesEditorReload"
                 width: 48
                 height: parent.height
                 trackLabelGlowLocally: true
                 labelPixelSize: 9
                 repeatArtwork: true
+                repeatLifecycle: notesMini.notesStore?.reloadLifecycle ?? null
                 label: "RELOAD"; accentColor: Colors.yellow
                 available: notesMini.notesStore !== null
+                           && notesMini.notesStore.reloadAvailable !== false
                            && notesMini.storeState !== "saving"
                            && notesMini.pendingAction === "" && !notesMini.fileBusy
                 onLeftClicked: notesMini.reloadNotes()

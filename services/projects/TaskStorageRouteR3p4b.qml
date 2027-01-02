@@ -34,6 +34,7 @@ QtObject {
         function deleteProject(id,confirmed){return false}
         function removeTask(id,confirmed){return false}
         function importNoteTasks(batch){return {ok:false,reason:"TASKS_PROVIDER_UNAVAILABLE"}}
+        readonly property bool reloadAvailable:false
         function reloadFromDisk(){return false}
         function folderStoreFor(projectId){return route.blockedFolder}
     }

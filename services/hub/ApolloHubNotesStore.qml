@@ -15,6 +15,14 @@ Scope {
         Quickshell.dataDir + "/apollo-hub-notes-v1.json"
     // Observer bindings can resolve this singleton without reading notebook bytes.
     property string storageState: "unchecked"
+    // Receipts describe only the existing admitted load operation. Saves,
+    // recovery views and attachment requests cannot complete this artwork.
+    readonly property bool reloadAvailable: storageState!=="saving" && !authority.busy
+    property var reloadLifecycle: ({phase:"idle",progress:-1,request:0})
+    function finishReloadRead(phase) {
+        if (reloadLifecycle.phase==="running")
+            reloadLifecycle={phase:phase,progress:-1,request:reloadLifecycle.request};
+    }
     property bool consumerRefreshPending: false
     function requestConsumerRefresh() {
         if (storageState === "loading")
@@ -450,10 +458,11 @@ Scope {
         if (storageState === "saving" || authority.busy)
             return false;
         loadedAttachmentPolicy="";
+        reloadLifecycle={phase:"running",progress:-1,request:reloadLifecycle.request+1};
         storageState="loading";
         errorCode="";
         if (!authority.request("load",null,null)) {
-            storageState="error";errorCode="FILE_LOAD_FAILED";return false;
+            storageState="error";errorCode="FILE_LOAD_FAILED";finishReloadRead("failure");return false;
         }
         return true;
     }
@@ -764,6 +773,7 @@ Scope {
                     notes.sourceHash="";
                     notes.storageState="error";
                     notes.errorCode=error||"FILE_LOAD_FAILED";
+                    notes.finishReloadRead("failure");
                     return;
                 }
                 notes.loadedAttachmentPolicy=data.attachmentPolicy;
@@ -773,6 +783,7 @@ Scope {
                     notes.storageState="empty";
                     notes.errorCode="";
                 } else notes.acceptLoaded(data.source);
+                notes.finishReloadRead(notes.storageState==="ready" || notes.storageState==="empty"?"success":"failure");
                 return;
             }
             if (operation!=="save" || notes.storageState!=="saving" || !notes.pendingDocument) return;

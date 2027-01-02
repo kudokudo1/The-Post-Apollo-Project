@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 import "SocialIdentityPolicy.js" as IdentityPolicy
 import qs.services.social
 
@@ -40,9 +41,12 @@ Scope {
         errorCode = "";
     }
 
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function reloadFromDisk() {
-        if (storageState === "saving")
+        if (storageState === "saving" || storageState === "loading" || readLifecycle.busy)
             return false;
+        if (!readLifecycle.begin("local-identities")) return false;
         storageState = "loading";
         errorCode = "";
         identityFile.reload();
@@ -50,9 +54,10 @@ Scope {
     }
 
     function stage(result) {
-        if ((storageState !== "ready" && storageState !== "empty")
+        if (readLifecycle.busy || (storageState !== "ready" && storageState !== "empty")
                 || !result || result.ok !== true)
             return false;
+        readLifecycle.reset();
         pendingDocument = result.document;
         storageState = "saving";
         errorCode = "";
@@ -204,7 +209,11 @@ Scope {
         blockWrites: false
         printErrors: false
 
-        onLoaded: identities.acceptLoaded(identityFile.text())
+        onLoaded: {
+            identities.acceptLoaded(identityFile.text());
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,identities.storageState==="ready"?"success":"failure");
+        }
 
         onLoadFailed: function(error) {
             if (identities.storageState === "saving")
@@ -217,6 +226,8 @@ Scope {
                 identities.storageState = "error";
                 identities.errorCode = "FILE_LOAD_FAILED";
             }
+            if (readLifecycle.busy) readLifecycle.complete(readLifecycle.ticket,
+                identities.storageState==="empty"?"success":"failure");
         }
 
         onSaved: {

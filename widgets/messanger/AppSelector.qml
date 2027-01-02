@@ -1392,6 +1392,7 @@ Rectangle {
                     width: parent.width
                     height: 33
                     repeatArtwork: true; label: "RELOAD DETAILS"
+                    repeatLifecycle: SocialAccountDetailsStore.readbackLifecycle ?? null
                     accentColor: Colors.yellow
                     labelPixelSize: 9
                     contentPadding: 3

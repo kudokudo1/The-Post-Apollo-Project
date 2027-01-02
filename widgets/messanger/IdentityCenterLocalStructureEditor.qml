@@ -116,8 +116,9 @@ Column {
         height: 28
         visible: !editor.useSharedRefreshControl
         label: "RELOAD STRUCTURE"
+        repeatLifecycle: structureStore?.readbackLifecycle ?? null
         labelPixelSize: 9
-        interactive: structureStore !== null && structureStore.state !== "saving"
+        interactive: structureStore !== null && structureStore.state !== "saving" && !(structureStore?.readbackLifecycle?.busy ?? false)
         onTriggered: structureStore.refresh()
     }
     Text {

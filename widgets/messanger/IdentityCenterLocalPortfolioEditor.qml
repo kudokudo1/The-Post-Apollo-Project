@@ -102,9 +102,10 @@ Column {
         height: 28
         visible: !editor.useSharedRefreshControl
         label: "RELOAD PORTFOLIOS"
+        repeatLifecycle: portfolioStore?.readbackLifecycle ?? null
         labelPixelSize: 9
         interactive: portfolioStore !== null
-                     && portfolioStore.state !== "saving"
+                     && portfolioStore.state !== "saving" && !(portfolioStore?.readbackLifecycle?.busy ?? false)
         onTriggered: portfolioStore.refresh()
     }
     Row {

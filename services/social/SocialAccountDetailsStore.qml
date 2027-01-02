@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Setup notes only. Provider authentication is handled separately.
 Scope {
@@ -30,19 +31,23 @@ Scope {
     }
     // After a conflict or invalid field, the operator can explicitly reload.
     // Read failure never initializes an empty file over corrupt/unsafe storage.
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function refresh() {
-        if (state === "saving" || reader.running || writer.running)
+        if (state === "saving" || state === "loading" || reader.running || writer.running || readLifecycle.busy)
             return false;
         state = "loading";
         errorCode = "";
         readText = "";
+        if (!readLifecycle.begin("local-read")) return false;
         reader.running = true;
         return true;
     }
 
     function update(fields) {
-        if (state !== "ready" || pending !== null || writer.running)
+        if (state !== "ready" || pending !== null || writer.running || readLifecycle.busy)
             return false;
+        readLifecycle.reset();
         pending = Object.assign({}, fields, {expectedRevision:saved.revision});
         state = "saving";
         writeText = "";
@@ -89,7 +94,10 @@ Scope {
         onExited: function(exitCode) {
             var result = null;
             try { result = JSON.parse(accountDetails.readText); } catch(e) {}
-            if (exitCode === 0 && result && result.ok === true) {
+            if (exitCode === 0 && result && result.ok === true
+                    && result.document?.schema===accountDetails.saved.schema
+                    && Number.isSafeInteger(result.document.revision) && result.document.revision>=0
+                    && typeof result.document.identities==="object" && result.document.identities!==null && !Array.isArray(result.document.identities)) {
                 accountDetails.saved = result.document;
                 accountDetails.state = "ready";
             } else {
@@ -97,6 +105,8 @@ Scope {
                 accountDetails.errorCode = result && result.error
                     ? result.error : "READ_UNAVAILABLE";
             }
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,accountDetails.state==="ready"?"success":"failure");
         }
     }
     Process {

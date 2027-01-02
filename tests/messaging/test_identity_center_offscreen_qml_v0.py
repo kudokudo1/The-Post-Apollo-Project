@@ -680,16 +680,50 @@ class RealQtOrganizationsSettingsPaneSmoke(unittest.TestCase):
             ("localLinksStore", "links"),
         )
 
+        # Stable QObjects expose exact generation/phase receipts and notify
+        # changes. Replacing a mock store on every state transition would
+        # now correctly cancel the old aggregate rather than settle it.
+        injected = {}
+        fixture_components = []
         def inject(name, list_key, status, error="", allow=True):
-            fixture = {"state": status, "errorCode": error,
-                       "saved": {"revision": 3, list_key: []}, "calls": 0}
-            source = ("(function(){var entry = " + json.dumps(fixture) +
-                      "; entry.refresh = function(){this.calls += 1; return " +
-                      ("true" if allow else "false") +
-                      ";}; return entry;})()")
-            value = self.engine.evaluate(source)
-            self.assertFalse(value.isError(), name)
-            self.assertTrue(self.sections.setProperty(name, value), name)
+            if name not in injected:
+                component = QQmlComponent(self.engine)
+                component.setData(b"""
+import QtQuick
+QtObject {
+    property string state:"ready"
+    property string errorCode:""
+    property var saved: ({})
+    property int calls:0
+    property bool allow:true
+    property QtObject readbackLifecycle: QtObject {
+        property int generation:0
+        property string phase:"idle"
+        property real progress:-1
+    }
+    function refresh() {
+        if (!allow || state==="saving" || state==="loading") return false;
+        calls++; readbackLifecycle.generation++;
+        readbackLifecycle.phase="running"; state="loading";
+        return true;
+    }
+}
+""", QUrl("fixture-local-readback.qml"))
+                self.assertTrue(component.isReady(), "\n".join(str(e) for e in component.errors()))
+                fixture_components.append(component)
+                obj = component.create()
+                self.assertIsNotNone(obj)
+                obj.setParent(self.sections)
+                obj.setProperty("saved", {"revision": 3, list_key: []})
+                injected[name] = obj
+                self.assertTrue(self.sections.setProperty(name, obj), name)
+            obj = injected[name]
+            obj.setProperty("allow", allow)
+            obj.setProperty("errorCode", error)
+            obj.setProperty("state", status)
+            life = obj.property("readbackLifecycle")
+            if status in ("ready", "error") and life.property("phase") == "running":
+                life.setProperty("phase", "success" if status == "ready" else "failure")
             APP.processEvents()
         for name, key in sources:
             inject(name, key, "ready")
@@ -714,8 +748,7 @@ class RealQtOrganizationsSettingsPaneSmoke(unittest.TestCase):
         self.assertIn("7 local stores", refresher.property("lastRefreshResult"))
 
         def count_calls(name):
-            value = self.sections.property(name)
-            return value.property("calls").toInt()
+            return injected[name].property("calls")
         self.assertEqual([count_calls(name) for name, _ in sources], [1] * 7)
 
         # Even invoking the QML method a second time directly must not

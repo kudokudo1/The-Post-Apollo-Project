@@ -67,11 +67,20 @@ Scope {
         return ConnectionPolicy.find(rows, id);
     }
 
+    SocialLocalReadbackBatch {
+        id:socialReads
+        currentOwners:[SocialIdentityStore,SocialAccountDetailsStore]
+    }
+    readonly property alias socialReadbackLifecycle:socialReads
     function refreshSocial() {
+        if (!socialReads.begin(socialReads.currentOwners)) return false;
         // Explicit operator action, read-only disk reload of existing owners.
         // Does not switch a browser profile, authenticate or write to disk.
         const identities = SocialIdentityStore.reloadFromDisk();
+        socialReads.record(SocialIdentityStore,identities);
         const names = SocialAccountDetailsStore.refresh();
+        socialReads.record(SocialAccountDetailsStore,names);
+        socialReads.seal();
         return identities || names;
     }
 }

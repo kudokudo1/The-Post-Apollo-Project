@@ -10,10 +10,12 @@ ShellRoot {
     property int ticks: 0
     property int linger: 0
     property real collapsedHeight: 0
+    property var categoryReview: null
+    property string namedLabel: ""
     TestEvent { id: pointer }
     // Two real, disposable xdg windows map only during the selected-save phase.
-    FloatingWindow { visible: h.stage>=20; title: "Synthetic selection A"; implicitWidth: 180; implicitHeight: 90 }
-    FloatingWindow { visible: h.stage>=20; title: "Synthetic selection B"; implicitWidth: 180; implicitHeight: 90 }
+    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182; title: "Synthetic selection A"; implicitWidth: 180; implicitHeight: 90 }
+    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182; title: "Synthetic selection B"; implicitWidth: 180; implicitHeight: 90 }
     TimeW {
         id: panel
         menuOpen: false
@@ -31,6 +33,12 @@ ShellRoot {
         return null;
     }
     function mode(key) { return find(panel.contentItem, i=>i.objectName==="timeMainMode_"+key); }
+    function category(kind) { return find(panel.contentItem,i=>i.objectName==="machinePrimaryCategory_"+kind); }
+    function categorySelected(kind) {
+        const b=category(kind);
+        return !!b && b.selected && Qt.colorEqual(b.fillColor,"#F2BE4E")
+            && Qt.colorEqual(b.foregroundColor,"#C74EC7") && Qt.colorEqual(b.activeBorderColor,"#C74EC7");
+    }
     function button(label) { return find(panel.contentItem, i=>i.label===label && i.available===true && i.width>0 && i.height>0); }
     function click(item) {
         return !!item && pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);
@@ -69,7 +77,7 @@ ShellRoot {
         interval: 200; repeat: true; running: true
         onTriggered: {
             if (++h.ticks>160) { h.check(false,"deadline"); return; }
-            if ((h.stage < 13 || h.stage >= 60) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
+            if ((h.stage < 13 || (h.stage >= 60 && h.stage < 180)) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
             switch (h.stage) {
             case 0:
                 panel.toggle(); h.stage++; return;
@@ -108,9 +116,9 @@ ShellRoot {
             case 61: {
                 const popup=h.find(panel.contentItem,i=>i.objectName==="managedSoulInformation");
                 if(!popup)return;
-                if(!h.check(!!h.find(popup,i=>typeof i.text==="string" && i.text.includes("Preview reads the current layout")
+                if(!h.check(!!h.find(popup,i=>typeof i.text==="string" && i.text.includes("Monitors, Workspaces and Windows read the current layout")
                          && i.text.includes("Managed Brave tab restoration requires a separate managed session capture")
-                         && i.text.includes("Ordinary Save/Mark and manual tab counts do not record tabs")),"actual Soul help content"))return;
+                         && i.text.includes("Ordinary Save and manual tab counts do not record tabs")),"actual Soul help content"))return;
                 const close=h.find(popup,i=>i.objectName==="soulPopupClose");
                 if(!h.check(h.click(close),"actual Soul Close"))return;
                 const mode=h.mode("machine");
@@ -152,32 +160,45 @@ ShellRoot {
                             && !!h.find(time,i=>i.text==="TIMERS // 0 ACTIVE"),
                             "actual timer/stopwatch summary entirely above checkpoint input"))return;
                 console.info("TIMEW_ADVANCED_TIME_SUMMARY_NATIVE_PASS");
-                const preview=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
+                const row=h.find(time,i=>i.objectName==="machinePrimaryCategoryRow");
+                const activity=h.find(time,i=>i.objectName==="machineActivityRow");
+                const divider=h.find(time,i=>i.objectName==="machineCheckpointDivider");
                 const save=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
-                if(!h.check(!!preview && !!save && preview.parent===save.parent
-                            && preview.x+preview.width<save.x && preview.height===save.height
-                            && !preview.selected
-                            && save.compactIconOnly && save.actionCaption==="Save Desktop",
-                            "actual Preview immediately left of canonical Save icon"))return;
-                h.reveal(preview);
-                if(!h.check(h.click(preview),"actual ordinary Preview pointer"))return;
+                if(!h.check(!!row && !!activity && !!divider && row.parent===time
+                            && activity.y+activity.height<=row.y && row.y+row.height<=divider.y
+                            && divider.y+divider.height<=time.height
+                            && !!save && save.compactIconOnly && save.actionCaption==="Save Desktop"
+                            && !h.button("PREVIEW") && !h.button("MARK NOW")
+                            && !h.find(panel.contentItem,i=>i.placeholderText==="NAME MOMENT // OPTIONAL")
+                            && !panel.machinePrimaryPreviewOpen
+                            && ["outputs","workspaces","windows"].every(k=>h.category(k)?.available&&!h.category(k).selected),
+                            "three persistent categories beneath stopwatch and above divider/name; one Save only"))return;
+                const mon=h.category("outputs");h.reveal(mon);
+                if(!h.check(h.click(mon),"actual Monitors read-only pointer"))return;
                 h.stage=65;return;
             }
             case 65:
                 if(panel.machineSaveBridgeBusy)return;
                 if(!h.check(!!panel.machineCustomReview && panel.machineCustomReview.read_only
                             && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryPreviewCounts")
-                            && !panel.machineSaveBridgeBusy,
-                            "Preview reads genuine current layout, no Save, result visible outside Advanced"))return;
-                const preview=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
-                if(!h.check(preview.selected && Qt.colorEqual(preview.fillColor,preview.selectedFillColor)
-                            && Qt.colorEqual(preview.selectedFillColor,"#F2BE4E"),
-                            "real open Preview selected yellow fill"))return;
-                console.info("TIMEW_PRIMARY_PREVIEW_NATIVE_PASS");
-                if(!h.check(panel.machineCustomValidation.status==="ready" && Object.keys(panel.machineCustomExcluded).length===0
-                            && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow"),
-                            "default preview includes every item without edits"))return;
-                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
+                            && h.categorySelected("outputs") && panel.machineCustomInspectKind==="outputs"
+                            && panel.machineCustomValidation.status==="ready" && Object.keys(panel.machineCustomExcluded).length===0,
+                            "Monitors opens honest complete read-only inspection; yellow selected face"))return;
+                h.categoryReview=panel.machineCustomReview;
+                if(!h.check(h.click(h.category("workspaces")) && !panel.machineSaveBridgeBusy,"Workspaces changes existing read-only view, not a new request"))return;
+                h.stage=80;return;
+            case 80:
+                if(!h.check(h.categorySelected("workspaces") && panel.machineCustomReview===h.categoryReview
+                            && panel.machineCustomInspectKind==="workspaces" && !h.category("outputs").selected,
+                            "Workspaces selected yellow and shared capture identity retained"))return;
+                if(!h.check(h.click(h.category("windows"))&&!panel.machineSaveBridgeBusy,"Windows reuses exact capture"))return;
+                h.stage=81;return;
+            case 81:
+                if(!h.check(h.categorySelected("windows") && panel.machineCustomReview===h.categoryReview
+                            && panel.machineCustomInspectKind==="windows" && !h.category("workspaces").selected,
+                            "Windows selected yellow and no duplicate inspect"))return;
+                console.info("TIMEW_PRIMARY_CATEGORY_NATIVE_PASS");
+                const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");h.reveal(ex);
                 if(!h.check(ex.redActionFace && !ex.destructive && Qt.colorEqual(ex.accentColor,"#D16041")
                             && !ex.selected && h.click(ex),"explicit red, non-destructive Exclude enable"))return;
                 h.stage=66;return;
@@ -204,14 +225,15 @@ ShellRoot {
             case 68:
                 if(!h.check(!panel.machineCustomOpen && Object.keys(panel.machineCustomExcluded).length===0,
                             "disabling exclusions restores entire capture"))return;
-                const prev=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
-                h.reveal(prev);if(!h.check(h.click(prev),"actual Preview close pointer"))return;
+                const mon=h.category("outputs");h.reveal(mon);
+                if(!h.check(h.categorySelected("outputs") && h.click(mon),"click selected category to close read-only detail"))return;
                 h.stage=74;return;
             case 74: {
-                const prev=h.find(panel.contentItem,i=>i.objectName==="machinePreviewButton");
-                if(!h.check(!prev.selected && !panel.machinePrimaryPreviewOpen
-                            && !h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow"),
-                            "Preview close restores unselected state"))return;
+                if(!h.check(!panel.machinePrimaryPreviewOpen
+                            && !!h.find(panel.contentItem,i=>i.objectName==="machinePrimaryCategoryRow")
+                            && ["outputs","workspaces","windows"].every(k=>h.category(k)?.available&&!h.category(k).selected)
+                            && !h.find(panel.contentItem,i=>i.objectName==="machinePrimaryPreviewCounts"),
+                            "category details close while all three primary controls persist"))return;
                 panel.toggle(); h.stage=3; return;
             }
             case 3:
@@ -335,21 +357,43 @@ ShellRoot {
             case 17:
                 if (++h.linger<5) return;
                 if (!h.check(!panel.machineAutoRestoreBusy,"no reopen replay")) return;
-                panel.machineStoredViewOpen=false; h.stage=18; return;
+                panel.machineStoredViewOpen=false; h.linger=0; h.stage=18; return;
             case 18: {
+                if(++h.linger<5)return;
+                const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
+                if(!n)return;h.reveal(n);
+                if(!h.check(h.click(n),"actual single optional name field pointer"))return;
+                h.stage=181;return;
+            }
+            case 181: {
+                const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
+                if(!n.activeFocus)return;
+                if(!h.check(pointer.keyClick(Qt.Key_N,Qt.NoModifier,0),"actual named Save keyboard entry"))return;
+                h.stage=182;return;
+            }
+            case 182: {
+                const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
                 const s=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
                 if(!s || !s.available)return;
-                h.reveal(s);
+                if(!h.check(n.text==="n" && panel.machineCheckpointDraft===n.text,"single real named Save draft, not another Mark"))return;
+                h.namedLabel=n.text;h.reveal(s);
                 if(!h.check(h.click(s),"actual Save icon pointer"))return;
                 h.stage=19;return;
             }
-            case 19:
+            case 19: {
                 if(panel.machineSaveBridgeBusy)return;
                 if(!h.check(panel.machineSaveBridgeStatus.startsWith("SAVED + VERIFIED")
-                            && panel.machineSavedCheckpoints.length===2,
-                            "Save icon creates exactly one new verified real checkpoint"))return;
+                            && panel.machineSavedCheckpoints.length===2
+                            && panel.machineSavedCheckpoints[0].label===h.namedLabel
+                            && panel.machineSavedCheckpoints[0].counts.windows===2
+                            && ["outputs","workspaces","windows"].every(k=>h.category(k)?.available&&!h.category(k).selected),
+                            "one named full verified checkpoint includes both actual windows; categories persist after Save"))return;
                 console.info("TIMEW_PRIMARY_SAVE_NATIVE_PASS");
+                const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");h.reveal(n);
+                if(!h.check(h.click(n),"actual name field re-entry"))return;
+                n.selectAll();if(!h.check(pointer.keyClick(Qt.Key_Backspace,Qt.NoModifier,0),"clear optional checkpoint name"))return;
                 h.linger=0; h.stage=20;return;
+            }
             case 20: {
                 if(++h.linger<5)return;
                 const ex=h.find(panel.contentItem,i=>i.objectName==="machineExcludeButton");
@@ -379,7 +423,9 @@ ShellRoot {
                 if(panel.machineSaveBridgeBusy)return;
                 if(!h.check(panel.machineSaveBridgeStatus.startsWith("SAVED + VERIFIED")
                             && panel.machineSavedCheckpoints.length===3
-                            && panel.machineSavedCheckpoints[0].counts.windows===1,
+                            && panel.machineSavedCheckpoints[0].counts.windows===1
+                            && panel.machineSavedCheckpoints[0].label==="DESKTOP CHECKPOINT"
+                            && panel.machineCheckpointDraft==="",
                             "verified saved subset includes exactly one window"))return;
                 console.info("TIMEW_SELECTED_SAVE_NATIVE_PASS");
                 console.info("TIMEW_PASSIVE_OPEN_NATIVE_PASS"); Qt.quit(); return;

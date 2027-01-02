@@ -175,4 +175,24 @@ grep -q TIMEW_PASSIVE_OPEN_PHASE_PASS "$work/native.log"
 grep -q TIMEW_PASSIVE_OPEN_NATIVE_PASS "$work/native.log"
 [[ $(grep -c 'TIMEW_RESTORE_REQUEST // explicit restore control' "$work/native.log") == 1 ]]
 [[ $(grep -c 'TIMEW_RESTORE_FINISHED // exit' "$work/native.log") == 1 ]]
+# Both labels and exact v2 window counts must survive a fresh process read.
+/usr/bin/python3 -B -I - "$PWD" "$work/saved.json" <<'PYSINGLE'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1])/"services/time"))
+import MachineCheckpointStore as store
+from MachineGeometryStoreV2 import load_geometry
+from MachineCheckpointAnnotations import get_annotation
+seed=json.load(open(sys.argv[2]))["checkpoint"]["id"]
+rows=store.listing()["checkpoints"]
+assert len(rows)==3 and rows[2]["id"]==seed,rows
+assert rows[0]["label"]=="DESKTOP CHECKPOINT" and rows[0]["counts"]["windows"]==1,rows
+assert rows[1]["label"]=="n" and rows[1]["counts"]["windows"]==2,rows
+for row in rows[:2]:
+    cid=row["id"]
+    assert store.load(cid)["document"]["label"]==row["label"]
+    assert len(load_geometry(cid)["geometry"]["windows"])==row["counts"]["windows"]
+    assert get_annotation(cid)["display_name"]==row["label"]
+print("TIMEW_SINGLE_NAMED_FULL_AND_DEFAULT_SELECTED_DB_PASS")
+PYSINGLE
 echo TIMEW_PASSIVE_EXTERNAL_LAUNCH_WITNESS_PASS

@@ -56,7 +56,7 @@ assert 'numberColor: Colors.orange' in qml
 assert 'BROWSER LIST ORDER // UNLINKED // NOT SAVED' in qml
 assert 'NO BRAVE COUNTS ENTERED // UNLINKED' in qml
 assert 'INVALID COUNTS // USE 2 // 5 // 6' in qml
-assert 'Ordinary Save/Mark and manual tab counts do not record tabs' in qml
+assert 'Ordinary Save and manual tab counts do not record tabs' in qml
 assert 'Managed Brave tab restoration requires a separate managed session capture' in qml
 assert qml.index('id: machineBraveTabInput') > qml.index('id: machineStoredViewport')
 assert qml.count('Process {') == 17  # V2 and M5 read-only, no Brave IPC bridge

@@ -12,6 +12,7 @@ on:
       - 'tests/fixtures/TimeWStoredNotesNative.qml'
       - 'tests/fixtures/TimeWRetentionNavigationNative.qml'
       - 'tests/timew/test_machine_retention_selection.cjs'
+      - 'tests/timew/test_machine_primary_category_policy.cjs'
       - 'tests/timew/run_machine_passive_open_native.sh'
       - '.github/workflows/timew-passive-open-native.yml'
 permissions:
@@ -24,6 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node tests/timew/test_machine_retention_selection.cjs
+      - run: node tests/timew/test_machine_primary_category_policy.cjs
   native:
     runs-on: ubuntu-latest
     container: fedora:44

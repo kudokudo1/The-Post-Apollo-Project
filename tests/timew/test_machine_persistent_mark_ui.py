@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MACHINE MARK NOW must use existing durable v2 SAVE, not session markers."""
+"""MACHINE uses one named durable v2 SAVE, not a duplicate mark or session marker."""
 import re
 from pathlib import Path
 
@@ -11,32 +11,20 @@ legacy = (ROOT / "services/time/MachineCheckpointStore.py").read_text()
 geometry = (ROOT / "services/time/MachineGeometryStoreV2.py").read_text()
 
 for item in (
-    'property string machinePersistentMarkDraft',
-    'property string machinePersistentMarkStatus',
-    'property string machineSaveBridgeOrigin',
-    'function machineRequestPersistentMark()',
-    'machineSaveBridgeOrigin = origin || action',
-    'machineBeginSaveBridge("save", {',
-    'label: label, review: null, selection: null',
-    'const label = "MARK // " +',
-    'clockReadoutText',
-    'machinePersistentMarkStatus = "MARK SAVED + VERIFIED // "',
-    'machinePersistentMarkDraft = "";',
-    'MARK MAY BE STORED // CHECK STORED BEFORE RETRY',
-    'MARK OUTCOME UNKNOWN // CHECK STORED BEFORE RETRY',
-    'MARK BLOCKED // ',
-    'id: machinePersistentMarkRow',
-    'id: machinePersistentMarkInput',
-    'id: machinePersistentMarkButton',
-    '"MARK NOW"',  # ActionButton label is conditional on saving state
-    'maximumLength: 40',
-    'onTextEdited: timew.machinePersistentMarkDraft = text',
-    'onAccepted: timew.machineRequestPersistentMark()',
-    'onLeftClicked: timew.machineRequestPersistentMark()',
-    'Save Desktop and Mark store the current monitor, workspace and window geometry locally.',
-    'visible: timew.machinePersistentMarkStatus !== "MARK // READY TO CAPTURE"',
+    'property string machineCheckpointDraft',
+    'function machineSaveLabel()',
+    'function machineRequestFullSave()',
+    'onTextEdited: timew.machineCheckpointDraft = text',
+    'id: machineSaveNameInput',
+    'placeholderText: "DESKTOP CHECKPOINT // OPTIONAL NAME"',
+    'maximumLength: 48',
+    'objectName: "machineSaveButton"',
+    'Save Desktop stores the current monitor, workspace and window geometry locally',
     'machineStoreStatus = "SAVED // GEOMETRY READBACK VERIFIED"',
     'data.verification.status === "readback_verified"',
+    'SAVE MAY BE STORED // OPEN STORED TO CHECK',
+    'SAVE OUTCOME UNKNOWN // CHECK STORED BEFORE RETRY',
+    'SAVE BLOCKED // ',
     'timew.machineRequestFullSave();',
     'timew.machineRequestCustomSave();',
     'objectName: "machineCheckpointNoteSave"',
@@ -45,16 +33,38 @@ for item in (
 ):
     assert item in qml, item
 
-mark_fn = qml.split('function machineRequestPersistentMark()', 1)[1].split(
-    'function machineRequestCustomInspect()', 1)[0]
-assert 'machineBeginSaveBridge("save"' in mark_fn
-assert 'addMachineMarker(' not in mark_fn
-assert 'machineMarkers =' not in mark_fn
-assert 'machineMarkerNextId' not in mark_fn
-assert 'machinePersistentMarkDraft.trim()' in mark_fn
-assert 'typed.length > 40' in mark_fn
+for obsolete in ('NAME MOMENT // OPTIONAL', '"MARK NOW"',
+                 'machinePersistentMark', 'machineRequestPersistentMark', 'machineSaveBridgeOrigin'):
+    assert obsolete not in qml, obsolete
+assert qml.count('objectName: "machineSaveNameInput"') == 1
+assert qml.count('objectName: "machineSaveButton"') == 1
+assert 'objectName: "machinePreviewButton"' not in qml
+assert 'label: "PREVIEW"' not in qml
+summary = qml.split('id: machineAdvancedTimeSummary', 1)[1].split('id: machineSaveNameInput', 1)[0]
+assert summary.index('id: machineActivityRow') < summary.index('id: machinePrimaryCategoryRow') < summary.index('objectName: "machineCheckpointDivider"')
+category_row = summary.split('id: machinePrimaryCategoryRow', 1)[1]
+for kind in ('outputs','workspaces','windows'):
+    assert f'kind: "{kind}"' in category_row
+for token in ('selectedFillColor: Colors.yellow','selectedForegroundColor: Colors.magenta',
+              'selectedBorderColor: Colors.magenta','timew.machineChoosePrimaryCategory(modelData.kind)'):
+    assert token in category_row
+assert 'available: !!timew.machineCustomReview' not in category_row
+assert 'visible: timew.machineCustomOpen || timew.machinePrimaryPreviewOpen' not in category_row
 
-# The normal marker must be a full geometry checkpoint and can be reopened
+label_fn = qml.split('function machineSaveLabel()', 1)[1].split('function machineRequestFullSave()', 1)[0]
+assert 'machineCheckpointDraft.trim()' in label_fn
+assert 'return name.length ? name : "DESKTOP CHECKPOINT";' in label_fn
+save_fn = qml.split('function machineRequestFullSave()', 1)[1].split('function machineRequestCustomInspect()', 1)[0]
+assert 'machineBeginSaveBridge("save"' in save_fn
+assert 'label: machineSaveLabel(), review: null, selection: null' in save_fn
+assert 'addMachineMarker(' not in save_fn
+assert 'machineMarkers =' not in save_fn
+assert 'machineMarkerNextId' not in save_fn
+save_control = qml.split('id: machineSaveButton', 1)[1].split('onSaveRequested: {', 1)[1]
+assert 'if (timew.machineCustomOpen && Object.keys(timew.machineCustomExcluded).length > 0)' in save_control
+assert 'else\n                                        timew.machineRequestFullSave();' in save_control
+
+# The named Save is a full geometry checkpoint and can be reopened
 # through exactly the same atomic reader; no standalone MARK database writer.
 assert 'return _verified_receipt(saved' in bridge
 assert 'result = attach_mark_guarded(request, save_request(request))' in bridge
@@ -68,7 +78,7 @@ assert 'function createMarker' in timeline  # old session-only state preserved
 assert qml.count('Process {') == 17
 assert "id: machineM5PreviewProcess" in qml
 assert "MachineV3LocalPreviewUiRead.py" in qml
-assert qml.count('onTextEdited:') == 19
+assert qml.count('onTextEdited:') == 18
 assert 'onTextEdited: timew.machineBraveTabDraft = text' in qml
 roots = re.findall(r'^    (?:readonly )?property\s+\w+\s+(\w+)\s*[:=]',
                    qml, flags=re.MULTILINE)
@@ -112,7 +122,7 @@ while i < len(qml):
         assert stack and stack.pop() == pairs[c], 'Unbalanced QML punctuation'
     i += 1
 assert not stack
-print('MACHINE MARK NOW // durable SAVE wiring, legacy isolation and QML guards PASS')
+print('MACHINE SINGLE NAMED SAVE // durable SAVE wiring, legacy isolation and QML guards PASS')
 
 # Capture is now the single canonical V2 Save; old UI is deliberately retired.
 assert 'label: "SAVE V1 METADATA"' not in qml

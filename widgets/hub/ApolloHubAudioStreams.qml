@@ -79,9 +79,11 @@ Item {
         height: 28
         spacing: 5
         ActionButton {
+            objectName:"hubAudioRefreshStreams"
             width: Math.max(1, (parent.width - parent.spacing) * 0.46)
             height: parent.height
             repeatArtwork: true; label: "REFRESH STREAMS"
+            repeatLifecycle: streamsView.streamGate?.refreshLifecycle ?? null
             labelPixelSize: 10
             available: streamsView.streamGate !== null
                        && !streamsView.streamGate.busy

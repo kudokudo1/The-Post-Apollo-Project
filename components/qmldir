@@ -231,6 +231,7 @@ CancelActionContent 1.0 CancelActionContent.qml
 ResetOuroborosArtwork 1.0 ResetOuroborosArtwork.qml
 LoadingOuroboros 1.0 LoadingOuroboros.qml
 LoadingActionButton 1.0 LoadingActionButton.qml
+RepeatOperationLifecycle 1.0 RepeatOperationLifecycle.qml
 ResetActionContent 1.0 ResetActionContent.qml
 ResetButton 1.0 ResetButton.qml
 

@@ -55,6 +55,7 @@ Rectangle {
     // Explicit opt-in only: rerun the actual existing operation. No label
     // matching, action inference, or owner progress invented here.
     property bool repeatArtwork: false
+    property var repeatLifecycle: null
     property bool showLabel: !repeatArtwork && label.length > 0
     Accessible.name: repeatArtwork ? label : ""
     property int labelPixelSize: 10
@@ -968,6 +969,9 @@ Rectangle {
                 active: actionButton.repeatArtwork
                 sourceComponent: ResetActionContent {
                     caption: actionButton.label
+                    repeatLifecycle: actionButton.repeatLifecycle
+                    failureInk: actionButton.hovered || actionButton.pressed || actionButton.effectiveSelected
+                        ? actionButton.foregroundColor : Colors.red
                     captionPixelSize: actionButton.labelPixelSize
                     ink: actionButton.foregroundColor
                     // The original ActionButton state recipe samples the

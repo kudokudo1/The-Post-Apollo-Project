@@ -120,6 +120,7 @@ Rectangle {
     // No label matching: unrelated controls and gear concepts are unchanged.
     property bool settingsArtwork: false
     property bool resetArtwork: false
+    property var repeatLifecycle: null
     Accessible.name: resetArtwork ? labelText : ""
     // Contextual gears may share a selected row without opening the menu.
     property bool settingsInkActive: selected
@@ -363,6 +364,9 @@ Rectangle {
             active: modeButton.resetArtwork && !modeButton.customArtwork
             sourceComponent: ResetActionContent {
                 caption: modeButton.labelText
+                repeatLifecycle: modeButton.repeatLifecycle
+                failureInk: modeButton.hovered || modeButton.pressed || modeButton.selected || modeButton.keyboardSelected
+                    ? modeButton.primaryColor : Colors.red
                 captionPixelSize: modeButton.labelFontSize
                 ink: modeButton.primaryColor
                 glowEnabled: modeButton.enabled && modeButton.interactive && modeButton.primaryGlowEnabled && !modeButton.pressed

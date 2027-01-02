@@ -10,6 +10,11 @@ Item {
     property int captionPixelSize: 10
     property bool compactIconOnly: false
     property bool glowEnabled: true
+    // Null retains the exact established static reset art. A genuine repeat
+    // owner may supply its current receipt projection (phase/progress).
+    property var repeatLifecycle: null
+    property color failureInk: Colors.red
+    property bool reducedMotion: false
     property bool showToolTip: false
     property string tooltipText: caption
     Controls.ToolTip.visible: showToolTip && visible
@@ -19,19 +24,33 @@ Item {
     readonly property bool captioned: !compactIconOnly && width > height*1.2
         && caption.length > 0 && width >= artworkSize + captionLabel.implicitWidth + 8
     readonly property real combinedWidth: artworkSize+(captioned?captionLabel.implicitWidth+3:0)
-    readonly property alias artworkItem: glyph
+    readonly property Item artworkItem: repeatLifecycle ? loadingGlyph.item : glyph
     ResetOuroborosArtwork {
         id:glyph
         objectName:"resetOuroborosArtwork"
+        visible: !root.repeatLifecycle
         x:(parent.width-root.combinedWidth)/2
         anchors.verticalCenter:parent.verticalCenter
         width:root.artworkSize
         height:width
         ink:root.ink
     }
+    Loader {
+        id:loadingGlyph
+        anchors.fill:glyph
+        active:!!root.repeatLifecycle
+        sourceComponent:LoadingOuroboros {
+            objectName:"repeatLoadingOuroborosArtwork"
+            phase:root.repeatLifecycle?.phase ?? "idle"
+            progress:root.repeatLifecycle?.progress ?? -1
+            ink:root.ink
+            failureInk:root.failureInk
+            reducedMotion:root.reducedMotion || !!root.repeatLifecycle?.reducedMotion
+        }
+    }
     ArtworkHashGlow {
         anchors.fill:glyph
-        safeSource:glyph
+        safeSource:root.artworkItem
         requestedVisible:root.visible&&root.glowEnabled
         stateOpacity:requestedVisible?1:0
         z:-1

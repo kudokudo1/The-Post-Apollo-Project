@@ -46,6 +46,7 @@ import rgba_tile_store as Rgba
 import rgba_sparse_affine as RgbaAffine
 import timelapse_journal as Timeline
 import color_profile_store as Icc
+import color_profile_catalog as Catalog
 
 
 class Refused(ValueError):
@@ -1395,9 +1396,14 @@ def run(req):
     op = req["operation"]
     if op.startswith("timelapse-"):return timeline_command(req)
     if op=="stage-working-profile":
-        exact(req,("operation","uri"))
-        try:key,path=Icc.admit_working(asset_folder(folder(True),True),req["uri"])
-        except (ValueError,ImportError):raise Refused("WORKING RGB ICC REQUIRED") from None
+        if "catalogProfile" in req:
+            exact(req,("operation","catalogProfile"))
+            try:raw=Catalog.resolve(req["catalogProfile"],"RGB");key,path=Icc.admit_working_bytes(asset_folder(folder(True),True),raw)
+            except (ValueError,ImportError):raise Refused("ICC CATALOG PROFILE CHANGED OR UNAVAILABLE") from None
+        else:
+            exact(req,("operation","uri"))
+            try:key,path=Icc.admit_working(asset_folder(folder(True),True),req["uri"])
+            except (ValueError,ImportError):raise Refused("WORKING RGB ICC REQUIRED") from None
         return {"ok":True,"profile":key,"source":path.as_uri()}
     if op=="stage-color-proof":
         exact(req,("operation","uri","intent","digest")+(("tone",) if "tone" in req else ()))
@@ -1449,21 +1455,26 @@ def run(req):
             return {"ok":True,"mark":mark,"assetSources":store.paths(mark)}
         return tile_owner(folder(True),apply,True,Rgba.RgbaStore)
     if op=="create-print-cmyk":
-        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ())+(("profileUri",) if "profileUri" in req else ()))
+        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ())+(("profileUri",) if "profileUri" in req else ())+(("catalogProfile",) if "catalogProfile" in req else ()))
         need(type(req.get("transparent",False)) is bool,"PRINT_CMYK_ALPHA_REQUIRED")
         need(type(req.get("tiled",False)) is bool,"PRINT_TILE_RECEIPT")
         (Tiles.geometry if req.get("tiled") else Print.geometry)(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
-        # The picker is invoked first, explicitly; no ambient profile guess.
-        if "profileUri" in req:
-            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"media"))
-            from credenza_picker_uri import local_path
-            try:path=local_path(req["profileUri"])
-            except ValueError:raise Refused("PRINT_CMYK_PROFILE_SELECTION_INVALID") from None
-            need(pathlib.Path(path).suffix.lower() in (".icc",".icm"),"PRINT_CMYK_PROFILE_SELECTION_INVALID")
-        else:path=choose_print_file() # standalone legacy invocation only
-        sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
-        from picture_palette_candidate import read_picture
-        raw_profile=read_picture(path)
+        # Explicit catalog receipt or existing exact Credenza file, never both.
+        if "catalogProfile" in req:
+            need("profileUri" not in req,"PRINT_CMYK_PROFILE_SELECTION_INVALID")
+            try:raw_profile=Catalog.resolve(req["catalogProfile"],"CMYK")
+            except ValueError:raise Refused("ICC CATALOG PROFILE CHANGED OR UNAVAILABLE") from None
+        else:
+            if "profileUri" in req:
+                sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"media"))
+                from credenza_picker_uri import local_path
+                try:path=local_path(req["profileUri"])
+                except ValueError:raise Refused("PRINT_CMYK_PROFILE_SELECTION_INVALID") from None
+                need(pathlib.Path(path).suffix.lower() in (".icc",".icm"),"PRINT_CMYK_PROFILE_SELECTION_INVALID")
+            else:path=choose_print_file() # standalone legacy invocation only
+            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
+            from picture_palette_candidate import read_picture
+            raw_profile=read_picture(path)
         if req.get("tiled"):return create_tiled_print(req["width"],req["height"],req["dpi"],raw_profile,req["ink"],req.get("transparent",False))
         if req.get("transparent"):
             raw,png,alpha=Print.create_transparent(req["width"],req["height"],req["dpi"],raw_profile)

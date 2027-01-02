@@ -8,6 +8,7 @@ import "CreationStationPickerIcons.js" as PickerIcons
 Controls.ComboBox {
     id: box
     property var starGroups: []
+    property var optionEnabled:null // Optional per-row admission; existing menus unchanged.
     // Explicit Soul top-menu opt-in; Network and other existing callers stay unchanged.
     property bool semanticMenuInk:false
     property bool colorModelInk:false
@@ -109,6 +110,8 @@ Controls.ComboBox {
         objectName:box.optionName(index,modelData)
         width:list.width;height:27
         text:box.optionCaption(modelData)
+        enabled:typeof box.optionEnabled!=="function"||box.optionEnabled(modelData,index)
+        opacity:enabled?1:.45
         highlighted:box.highlightedIndex===index
         hoverEnabled:true
         leftPadding:5;rightPadding:4;topPadding:0;bottomPadding:0

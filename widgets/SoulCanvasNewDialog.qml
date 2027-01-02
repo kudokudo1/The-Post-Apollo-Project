@@ -13,6 +13,30 @@ Item{
     readonly property bool profilePrint:!!archive&&colorExpression==="CMYK"
     property bool printPending:false
     property var workingDraft:null
+    property string workingCatalogId:""
+    property bool catalogRequested:false
+    property bool workingSelectionRequested:false
+    property var printCatalog:null
+    readonly property bool catalogSupported:typeof canvas?.workingProfile?.chooseNewCatalog==="function"||!!archive
+    readonly property var profileRows:catalogLoader.item?.profiles??[]
+    readonly property var rgbChoices:[{id:"srgb",caption:"sRGB (default)",available:true},{id:"custom",caption:"Choose local ICC…",available:true}].concat(profileRows.filter(p=>p.space==="RGB"))
+    readonly property var printChoices:[{id:"custom",caption:"Choose local CMYK ICC…",available:true}].concat(profileRows.filter(p=>p.space==="CMYK"))
+    readonly property int rgbChoiceIndex:Math.max(0,rgbChoices.findIndex(p=>p.id===(workingDraft?(workingCatalogId||"custom"):"srgb")))
+    readonly property int printChoiceIndex:Math.max(0,printChoices.findIndex(p=>p.id===(printCatalog?.id??"custom")))
+    Loader{id:catalogLoader;active:root.catalogSupported&&root.catalogRequested;sourceComponent:SoulNewProfileCatalog{}}
+    function chooseWorkingCatalog(choice){
+        if(!choice?.available){notice="ICC PROFILE NOT INSTALLED";return false;}
+        if(choice.id==="srgb"){workingDraft=null;workingCatalogId="";workingSelectionRequested=false;notice="";return true;}
+        const owner=canvas?.workingProfile;if(!owner||owner.busy||!owner.rendererAvailable)return false;
+        workingSelectionRequested=true;
+        if(choice.id==="custom")return owner.chooseNew(root,value=>{root.workingDraft=value;root.workingCatalogId="";});
+        return owner.chooseNewCatalog(root,choice,value=>{root.workingDraft=value;root.workingCatalogId=choice.id;});
+    }
+    function choosePrintCatalog(choice){
+        if(!choice?.available){notice="ICC PROFILE NOT INSTALLED";return false;}
+        printCatalog=choice.id==="custom"?null:choice;notice="";return true;
+    }
+
     property bool printTransparent:false
     property bool preferTiled:false
     readonly property bool printTiled:profilePrint&&(preferTiled||pixelWidth*pixelHeight>4194304)
@@ -147,8 +171,8 @@ Item{
             if(recordTimelapse||paperEnabled){notice="PRINT CMYK // UNINKED PAPER, TIMELAPSE NOT YET SUPPORTED";return false;}
             const point=canvas.logicalAt(canvas.width/2,canvas.height/2);
             printPreference=settingsRecord(null);
-            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point,printTransparent,printTiled)){notice=archive.notice||"PRINT LIMIT // 16M TILED PIXELS, 8192px SIDE";printPreference=null;return false;}
-            printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
+            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point,printTransparent,printTiled,printCatalog)){notice=archive.notice||"PRINT LIMIT // 16M TILED PIXELS, 8192px SIDE";printPreference=null;return false;}
+            printPending=true;notice=printCatalog?"VERIFYING SELECTED CMYK PROFILE":"CHOOSE LOCAL CMYK ICC PROFILE";return true;
         }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
         if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed,animatedIllustration?celCount:0,colorExpression==="RGB"?workingDraft:null)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
@@ -294,12 +318,31 @@ Item{
                 Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.colorExpression==="CMYK")root.animatedIllustration=false;if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
             Label{objectName:"soulNewWorkingRgbLabel";width:parent.width;visible:root.colorExpression==="RGB";height:visible?implicitHeight:0;text:"WORKING RGB // "+(root.workingDraft?.profile?.name??"sRGB (default)");color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Combo{
+                id:workingCatalogCombo;objectName:"soulNewWorkingRgbCatalog";implicitWidth:150;width:parent.width;height:visible?25:0
+                visible:root.colorExpression==="RGB"&&root.catalogSupported
+                model:root.rgbChoices;textRole:"caption";optionIdRole:"id";minimumPopupWidth:Math.max(width,240)
+                optionEnabled:(row)=>row.available
+                currentIndex:root.rgbChoiceIndex
+                enabled:!!root.canvas?.workingProfile?.rendererAvailable&&!root.canvas.workingProfile.busy
+                onActivated:index=>{root.chooseWorkingCatalog(root.rgbChoices[index]);currentIndex=Qt.binding(()=>root.rgbChoiceIndex);}
+            }
+            Combo{
+                id:printCatalogCombo;objectName:"soulNewPrintCmykCatalog";implicitWidth:150;width:parent.width;height:visible?25:0
+                visible:root.profilePrint&&root.catalogSupported;enabled:!root.printPending
+                model:root.printChoices;textRole:"caption";optionIdRole:"id";minimumPopupWidth:Math.max(width,240)
+                optionEnabled:(row)=>row.available;currentIndex:root.printChoiceIndex
+                onActivated:index=>{root.choosePrintCatalog(root.printChoices[index]);currentIndex=Qt.binding(()=>root.printChoiceIndex);}
+            }
+            Connections{target:workingCatalogCombo.popup;function onAboutToShow(){root.catalogRequested=true;}}
+            Connections{target:printCatalogCombo.popup;function onAboutToShow(){root.catalogRequested=true;}}
+            Label{width:parent.width;visible:root.catalogSupported&&(root.colorExpression==="RGB"||root.profilePrint);height:visible?implicitHeight:0;text:root.colorExpression==="RGB"&&root.workingSelectionRequested&&root.canvas?.workingProfile?.notice?root.canvas.workingProfile.notice:catalogLoader.item?.notice??"OPEN PROFILE MENU TO LOAD INSTALLED ICC";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             SoulSettingsModeButton{
                 objectName:"soulNewChooseWorkingRgb";width:parent.width;height:visible?25:0;visible:root.colorExpression==="RGB"&&!!root.canvas?.workingProfile
                 textOnly:true;labelText:"CHOOSE WORKING RGB ICC";enabled:root.canvas?.workingProfile?.rendererAvailable&&!root.canvas.workingProfile.busy
-                onTriggered:root.canvas.workingProfile.chooseNew(root,value=>root.workingDraft=value)
+                onTriggered:root.chooseWorkingCatalog(root.rgbChoices[1])
             }
-            SoulSettingsModeButton{objectName:"soulNewDefaultWorkingRgb";width:parent.width;height:visible?25:0;visible:root.colorExpression==="RGB"&&!!root.workingDraft;textOnly:true;labelText:"USE DEFAULT sRGB";onTriggered:root.workingDraft=null}
+            SoulSettingsModeButton{objectName:"soulNewDefaultWorkingRgb";width:parent.width;height:visible?25:0;visible:root.colorExpression==="RGB"&&!!root.workingDraft;textOnly:true;labelText:"USE DEFAULT sRGB";onTriggered:{root.workingDraft=null;root.workingCatalogId="";root.workingSelectionRequested=false;}}
             Label{objectName:"soulNewColorModelSummary";width:parent.width;text:root.profilePrint?(root.pixelWidth>8192||root.pixelHeight>8192||root.pixelWidth*root.pixelHeight>16000000?"PRINT LIMIT: 16M pixels, 8192px per side":"Actual CMYK separations • local ICC • "+(root.printTiled?"256px tiled Normal layers / 16M px":"Normal layers / 4M px")):root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulNewPrintAlpha";width:parent.width;height:26;visible:root.profilePrint;textOnly:true;bordered:true;selected:root.printTransparent;labelText:root.printTransparent?"CMYK + ALPHA":"OPAQUE CMYK";onTriggered:root.printTransparent=!root.printTransparent}
             ModeButton{objectName:"soulNewPrintTiled";width:parent.width;height:visible?26:0;visible:root.profilePrint&&root.pixelWidth*root.pixelHeight<=4194304;textOnly:true;bordered:true;selected:root.preferTiled;labelText:root.preferTiled?"TILED NORMAL LAYERS":"NORMAL LAYERS";onTriggered:root.preferTiled=!root.preferTiled}

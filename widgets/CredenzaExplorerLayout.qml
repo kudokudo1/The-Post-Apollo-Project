@@ -618,11 +618,13 @@ FocusScope {
         property bool cassetteGlyph: false
         property bool openKey: false
         property bool cancelKey: false
+        property bool retryKey: false
         property int engravingSize: 12
         property real engravingRotation: 0
         property real engravingCenterOffsetX: 0
         signal triggered()
         readonly property real keyScale: root.hardwareScale
+        HoverHandler{id:retryHover;enabled:key.retryKey&&key.available}
         TextMetrics {
             id: labelMeasure
             text: key.label
@@ -653,7 +655,7 @@ FocusScope {
             plasticHighlight: root.material.highlight
             artwork: [
                 GohuText {
-                    visible: !key.wide && !key.cancelKey
+                    visible: !key.wide && !key.cancelKey && !key.retryKey
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: key.engravingCenterOffsetX
                     anchors.verticalCenterOffset: -1
@@ -664,7 +666,7 @@ FocusScope {
                 },
                 GohuText {
                     objectName: key.objectName + "PlasticInk"
-                    visible: !key.wide && !key.cancelKey
+                    visible: !key.wide && !key.cancelKey && !key.retryKey
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: key.engravingCenterOffsetX
                     rotation: key.engravingRotation
@@ -672,6 +674,20 @@ FocusScope {
                     color: key.selected ? Colors.yellow : key.accentColor
                     opacity: key.available ? 0.94 : 0.68
                     font.pixelSize: 29
+                },
+                Loader {
+                    anchors.fill:parent
+                    active:key.retryKey
+                    opacity:key.available ? .94 : .68
+                    sourceComponent:ResetActionContent {
+                        objectName:key.objectName+"RetryArtwork"
+                        caption:key.accessibleLabel
+                        compactIconOnly:true
+                        ink:engravedButton.pressed?Colors.magenta:retryHover.hovered?Colors.orange:key.accentColor
+                        glowEnabled:key.available&&!engravedButton.pressed
+                        showToolTip:key.available&&retryHover.hovered&&!engravedButton.pressed
+                        tooltipText:key.accessibleLabel
+                    }
                 }
             ]
             onTriggered: key.triggered()
@@ -893,7 +909,9 @@ FocusScope {
                         accessibleLabel:"Clear the current folder filter"
                         onTriggered:root.fileFilter=""
                     }
-                    HardwareKey { label: "↻"; accentColor: Colors.cyan; accessibleLabel: "Refresh current location"
+                    HardwareKey { label: "RESCAN"; accentColor: Colors.cyan
+                        retryKey: true
+                        accessibleLabel: root.fileProvider.scanError ? "Retry reading current location" : "Refresh current location"
                         objectName: "shelfRefresh"
                         available: !root.scanning
                         onTriggered: root.fileProvider.refreshBrowse() }

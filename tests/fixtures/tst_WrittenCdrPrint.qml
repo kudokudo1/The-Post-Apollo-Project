@@ -2,6 +2,8 @@ import QtQuick
 import QtTest
 import "../../widgets"
 import "../../widgets/MediaDeckWrittenCdrPolicy.js" as Written
+import "../../components/Px7EncodedDisc.js" as Encoded
+import "../../widgets/MediaDeckPx7OrbGeometry.js" as Orb
 Item {
     width:500;height:380
     property string stock:Qt.resolvedUrl("../../assets/media/data-cdr-blank.svg")
@@ -18,9 +20,39 @@ Item {
     MediaDeckOpticalSourceCartridge {
         id:slot;x:250;y:300;width:230;outwardUp:true;seatExposureLimit:130
     }
+    MediaDeckPx7MediaGlobe {
+        id:globe;x:250;y:15;width:225;height:225;apertureRadius:100
+        orientation:Orb.identity()
+    }
     TestCase {
         name:"WrittenCdrPrint";when:windowShown
+        function test_px7ExactFilled() {
+            for (const kind of ["data-cdr","mini-cdr"]) {
+                const p=Encoded.profileForKind(kind), size=kind==="mini-cdr"?130:195;
+                const blank=Object.freeze({kind,identity:p.stockId,ref:"",number:0,diameter:size,
+                    artwork:Qt.resolvedUrl("../../assets/media/"+p.art)});
+                const claim=Encoded.blank(blank), path="/fictional/Synthetic"+p.extension;
+                const receipt=Encoded.fill(claim,claim,{kind:p.filled,codec:p.codec,format:p.format,
+                    uri:"file://"+path,path,identity:"1:2:8192:4:5",seconds:1},blank.artwork);
+                verify(!!receipt);verify(!Written.metadata(blank));
+                face.disc=receipt;face.width=size;face.height=size;
+                const print=findChild(face,"mediaDeckWrittenCdrPrint");
+                tryVerify(()=>!!print.item);
+                compare(print.item.fileName,"Synthetic"+p.extension);
+                compare(print.item.printMetadata,"WAV / 8.2 KB");
+                globe.disc=receipt;
+                tryVerify(()=>!!findChild(globe,"mediaDeckPx7GlobeWrittenPrint")?.item);
+                const art=findChild(globe,"mediaDeckPx7GlobeFrontArtwork");
+                verify(String(art.source).endsWith(Written.metadata(receipt).art));
+                compare(findChild(globe,"mediaDeckPx7GlobeWrittenPrint").item.fileSizeBytes,8192);
+                globe.disc=blank;wait(30);
+                verify(!findChild(globe,"mediaDeckPx7GlobeWrittenPrint")?.item);
+                verify(!Written.metadata(Object.assign({},receipt,{fileIdentity:"invalid"})));
+            }
+            face.disc=original;face.width=195;face.height=195;
+        }
         function test_writtenOnly() {
+            face.disc=original;face.width=195;face.height=195;
             const art=findChild(face,"testFace"), print=findChild(face,"mediaDeckWrittenCdrPrint");
             tryCompare(art,"status",Image.Ready);
             verify(String(art.source).endsWith("data-cdr-blank.svg"));verify(!print.item);

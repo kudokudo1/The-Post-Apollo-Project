@@ -1,6 +1,7 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "MediaDeckSourceReturnPolicy.js" as SourceReturn
+import "MediaDeckWrittenCdrPolicy.js" as Written
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "../components/MediaFormatReference.js" as FormatReference
 import "../components/Px9NumericEntry.js" as Px9Numeric
@@ -13442,9 +13443,14 @@ PanelWindow {
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
+                    function physicalArtwork(disc) {
+                        const print=Written.metadata(disc);
+                        return print ? Qt.resolvedUrl("../assets/media/"+print.art) : disc?.artwork;
+                    }
                     function loadPhysicalArt(disc) {
-                        if (disc?.artwork && !isImageLoaded(disc.artwork))
-                            loadImage(disc.artwork,Qt.size(480,480));
+                        const art=physicalArtwork(disc);
+                        if (art && !isImageLoaded(art))
+                            loadImage(art,Qt.size(480,480));
                     }
                     function visiblePhysicalBacking(front) {
                         // Walk top-to-bottom: any narrower layer is already
@@ -13467,12 +13473,13 @@ PanelWindow {
                         const frontCentered=!deck.px7TopLanding && !deck.px7TopHover;
                         for (let i=0;i<visible.length;i++) {
                             const rear=visible[i],d=rear.diameter,r=d/2;
-                            if (!isImageLoaded(rear.artwork)) continue;
+                            if (!isImageLoaded(physicalArtwork(rear))) continue;
                             const cover=i+1<visible.length ? visible[i+1].diameter/2
                                 : frontCentered ? (front?.diameter ?? 0)/2 : 0;
                             ctx.save();
                             ctx.translate(center,center);
-                            ctx.drawImage(rear.artwork,-r,-r,d,d);
+                            ctx.drawImage(physicalArtwork(rear),-r,-r,d,d);
+                            Written.paintCanvas(ctx,rear,d);
                             // Only the exposed circumference receives the
                             // rear depth wash, never the underlying bore.
                             Px7WellMaterial.paintDiscWash(ctx,r,cover,r*.19,.16,true);
@@ -13659,7 +13666,7 @@ PanelWindow {
                             const d=exchange.diameter;
                             const offset=takeMenu.spindleLandingOffset(transfer?.offset,takeMenu.discProjection,
                                 deck.px7TopLanding ? deck.px7TopDepth : 0);
-                            if (isImageLoaded(exchange.artwork)) {
+                            if (isImageLoaded(physicalArtwork(exchange))) {
                                 ctx.save();
                                 ctx.translate(center+offset.x,center+offset.y);
                                 if (exchange === deck.px7TopSeat && takeMenu.exchangeFrom) {
@@ -13673,7 +13680,8 @@ PanelWindow {
                                         && exchange.ref === takeMenu.takePort?.playbackTake;
                                     ctx.rotate(takeMenu.seatedHandAngle + (playingFace ? takeMenu.playbackAngle : 0));
                                 }
-                                ctx.drawImage(exchange.artwork,-d/2,-d/2,d,d);
+                                ctx.drawImage(physicalArtwork(exchange),-d/2,-d/2,d,d);
+                                Written.paintCanvas(ctx,exchange,d);
                                 if (exchange.number > 0) {
                                     ctx.fillStyle="#303d3d";
                                     ctx.font="italic " + Math.max(7,Math.round(d*.089)) + "px serif";
@@ -13683,11 +13691,12 @@ PanelWindow {
                                 ctx.restore();
                             }
                             const old=takeMenu.exchangeFrom;
-                            if (old && isImageLoaded(old.artwork)) {
+                            if (old && isImageLoaded(physicalArtwork(old))) {
                                 const t=takeMenu.exchangeProgress,d=old.diameter;
                                 ctx.save();ctx.translate(center-takeMenu.exchangeDirection*d*.16*t,center);
                                 const scale=1-.24*t;ctx.scale(scale,scale);ctx.globalAlpha=1-t;
-                                ctx.drawImage(old.artwork,-d/2,-d/2,d,d);
+                                ctx.drawImage(physicalArtwork(old),-d/2,-d/2,d,d);
+                                Written.paintCanvas(ctx,old,d);
                                 if(old.number>0){
                                     ctx.fillStyle="#303d3d";ctx.font="italic "+Math.max(7,Math.round(d*.089))+"px serif";
                                     ctx.textAlign="center";ctx.fillText(MediaFormats.takePrintLabel(old.number),0,d*25/81);

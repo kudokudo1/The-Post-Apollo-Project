@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="23.5 23.5 81 81" width="80" height="80">
+  <title>Post Apollo recorded 8 cm Mini CD-R</title>
+  <defs>
+    <linearGradient id="disc4-4" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#D8E4DF" />
+      <stop offset="0.25" stop-color="#849590" />
+      <stop offset="0.5" stop-color="#E7E6DF" />
+      <stop offset="0.75" stop-color="#A5B7B3" />
+      <stop offset="1" stop-color="#C6D0CA" />
+    </linearGradient>
+    <linearGradient id="glint4-4" x1="0" y1="9" x2="128" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".25" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="#08070b" stroke="#625e69" stroke-width=".7" d="M24 65a40 40 0 1 0 80 0a40 40 0 1 0 -80 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="url(#disc4-4)" stroke="#96969b" stroke-width=".8" d="M24 64a40 40 0 1 0 80 0a40 40 0 1 0 -80 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" id="substrate" />
+  <circle cx="64" cy="64" r="38.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width=".6" />
+  <g>
+    <path d="M41.3042 33.5244L101.6183 69.3359L101.5887 69.5758L101.2698 71.4134L100.8612 73.2332L100.3637 75.0308L99.7787 76.8018L99.1074 78.542L98.3516 80.2471L97.513 81.9131L96.5937 83.5359L95.5958 85.1117L94.5219 86.6366L93.3744 88.1069L92.1561 89.5192L90.8701 90.8701L90.1688 91.5377L27.294 54.2058L27.6363 52.9692L28.2213 51.1982L28.8926 49.458L29.6484 47.7529L30.487 46.0869L31.4063 44.4641L32.4042 42.8883L33.4781 41.3634L34.6256 39.8931L35.8439 38.4808L37.1299 37.1299L38.4808 35.8439L39.8931 34.6256Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill="url(#glint4-4)" fill-rule="evenodd" />
+    <circle cx="64" cy="64" r="37" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="35.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="33" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="30.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <path transform="translate(47 36) scale(1)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#303D3D" />
+    <text x="54" y="38" font-size="6.8" font-weight="bold" fill="#303D3D">PX-7</text>
+    <text x="64" y="46" font-size="4.8" text-anchor="middle" letter-spacing=".8" fill="#303D3D">PCM / WAVE</text>
+    <text x="36" y="62" font-size="5.6" font-weight="bold" font-style="italic" text-anchor="middle" fill="#303D3D">CD-R</text>
+    <text x="92" y="62" font-size="5.2" font-weight="bold" text-anchor="middle" fill="#303D3D">FILLED</text>
+    <text x="92" y="69" font-size="3.9" text-anchor="middle" fill="#303D3D">8 cm</text>
+    <path d="M48 91H80" stroke="#303D3D" stroke-width=".6" />
+    <text x="64" y="97" font-size="4.1" text-anchor="middle" fill="#303D3D">APOLLO RECORDINGS</text>
+  </g>
+  <path fill="#6D8781" stroke="#ACA5AE" stroke-width=".6" d="M46 64a18.0 18.0 0 1 0 36.0 0a18.0 18.0 0 1 0 -36.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="#B9C2C0" stroke="#DEDDE0" stroke-width=".55" d="M47.8 64a16.2 16.2 0 1 0 32.4 0a16.2 16.2 0 1 0 -32.4 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="10.8" fill="none" stroke="#797982" stroke-width=".5" />
+  <circle cx="64" cy="64" r="7.5" fill="none" stroke="#DAD8DF" stroke-width=".65" />
+</svg>

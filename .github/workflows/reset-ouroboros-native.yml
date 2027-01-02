@@ -40,4 +40,5 @@ jobs:
         run: |
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros.qml
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros_rollout.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros_turn.qml
           bash tests/components/run_reset_guarded_native.sh

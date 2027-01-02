@@ -72,6 +72,7 @@ SoulSettingsModeButton {
             ResetOuroborosArtwork {
                 id:resetGlyph
                 objectName:"resetOuroborosArtwork"
+                activationTarget:row
                 anchors.fill:parent
                 ink:row.primaryColor
             }

@@ -968,6 +968,8 @@ Rectangle {
                 anchors.fill: parent
                 active: actionButton.repeatArtwork
                 sourceComponent: ResetActionContent {
+                    activationTarget: actionButton
+                    activationMode: "action"
                     caption: actionButton.label
                     repeatLifecycle: actionButton.repeatLifecycle
                     failureInk: actionButton.hovered || actionButton.pressed || actionButton.effectiveSelected

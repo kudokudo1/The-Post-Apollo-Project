@@ -137,6 +137,8 @@ Item {
             active:button.repeatArtwork
             anchors.fill:parent
             sourceComponent:ResetActionContent {
+                activationTarget: button
+                activationMode: "triggered"
                 caption:button.label; captionPixelSize:10; ink:actionText.color
                 glowEnabled:false; showToolTip:mouse.containsMouse
                 repeatLifecycle:button.repeatLifecycle

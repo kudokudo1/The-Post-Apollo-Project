@@ -343,8 +343,10 @@ Item {
         ActionButton {
             width: parent.width
             height: 30
-            visible: SocialAccountDetailsStore.state === "error"
+            visible: SocialAccountDetailsStore.state === "error" || (SocialAccountDetailsStore.readbackLifecycle?.phase ?? "idle")!=="idle"
             repeatArtwork: true; label: "RELOAD ACCOUNT NAMES"
+            repeatLifecycle: SocialAccountDetailsStore.readbackLifecycle ?? null
+            interactive: SocialAccountDetailsStore.state==="error" && !(SocialAccountDetailsStore.readbackLifecycle?.busy ?? false)
             labelPixelSize: 9
             accentColor: Colors.yellow
             onClicked: SocialAccountDetailsStore.refresh()

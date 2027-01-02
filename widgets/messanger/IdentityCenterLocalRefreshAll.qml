@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/social" as LocalSocial
 
 // One admission point for all seven EXISTING local-store refresh commands.
 // Never interrupts writes, retries conflicts, saves data or refreshes a
@@ -20,6 +21,11 @@ Column {
     signal activityObserved(string kind, string detail)
     spacing: 5
 
+    LocalSocial.SocialLocalReadbackBatch {
+        id:readBatch
+        currentOwners:refreshPanel.sources().map(entry=>entry.store)
+        onPhaseChanged: if (phase!=="running") Qt.callLater(refreshPanel.checkCompletion)
+    }
     function sources() {
         return [
             {id:"directory", name:"Organizations / Branches", store:directoryStore},
@@ -81,6 +87,7 @@ Column {
             return false;
         }
         const sourcesNow = sources();
+        if (!readBatch.begin(sourcesNow.map(entry=>entry.store))) return false;
         refreshInProgress = true;
         acceptedRefreshCount = 0;
         const rejected = [];
@@ -91,6 +98,7 @@ Column {
             } catch (error) {
                 accepted = false;
             }
+            readBatch.record(source.store,accepted);
             if (accepted)
                 acceptedRefreshCount += 1;
             else
@@ -102,13 +110,20 @@ Column {
         } else {
             lastRefreshResult = "REFRESH STARTED // 7 local stores reloading.";
         }
+        readBatch.seal();
         if (acceptedRefreshCount === 0)
             refreshInProgress = false;
         return rejected.length === 0;
     }
     function checkCompletion() {
-        if (!refreshInProgress)
+        if (!refreshInProgress || readBatch.busy)
             return;
+        if (readBatch.phase==="cancelled") {
+            refreshInProgress=false;
+            lastRefreshResult="REFRESH CANCELLED // Local source changed; no stale result.";
+            refreshPanel.activityObserved("failure",lastRefreshResult);
+            return;
+        }
         // Re-read each current source directly: bindings for derived counts
         // may be a tick behind their underlying QML store-state notify.
         const current = sources().map(function(entry) {
@@ -126,14 +141,14 @@ Column {
         if (failures.length > 0) {
             lastRefreshResult = "REFRESH ENDED WITH ERRORS // " +
                 failures.join(" / ") + ". Review before retry.";
-        } else if (acceptedRefreshCount === 7) {
+        } else if (acceptedRefreshCount === 7 && readBatch.phase==="success") {
             lastRefreshResult = "REFRESH COMPLETE // All seven local stores reloaded.";
         } else {
             lastRefreshResult = "REFRESH PARTIAL // " + acceptedRefreshCount +
                 "/7 requests accepted. Check rejected stores before retry.";
         }
         refreshPanel.activityObserved(
-            failures.length === 0 && acceptedRefreshCount === 7
+            failures.length === 0 && acceptedRefreshCount === 7 && readBatch.phase==="success"
             ? "refresh" : "failure", lastRefreshResult);
     }
     onStateSignatureChanged: Qt.callLater(refreshPanel.checkCompletion)
@@ -158,6 +173,7 @@ Column {
         width: 150
         height: 28
         label: "REFRESH ALL"
+        repeatLifecycle: readBatch
         labelPixelSize: 9
         interactive: refreshPanel.canRefresh
         onTriggered: refreshPanel.requestRefresh()

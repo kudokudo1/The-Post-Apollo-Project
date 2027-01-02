@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Manual local branch ↔ location labels. No company switching or access grants.
 Scope {
@@ -16,18 +17,22 @@ Scope {
     property string readText: ""
     property string writeText: ""
 
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function refresh() {
-        if (state === "saving" || reader.running || writer.running)
+        if (state === "saving" || state === "loading" || reader.running || writer.running || readLifecycle.busy)
             return false;
         errorCode = "";
         state = "loading";
         readText = "";
+        if (!readLifecycle.begin("local-read")) return false;
         reader.running = true;
         return true;
     }
     function update(fields) {
-        if (state !== "ready" || pending !== null || writer.running)
+        if (state !== "ready" || pending !== null || writer.running || readLifecycle.busy)
             return false;
+        readLifecycle.reset();
         pending = Object.assign({}, fields, {expectedRevision: saved.revision});
         state = "saving";
         errorCode = "";
@@ -55,7 +60,10 @@ Scope {
         onExited: function(exitCode) {
             var response = null;
             try { response = JSON.parse(branches.readText); } catch (e) {}
-            if (exitCode === 0 && response && response.ok === true) {
+            if (exitCode === 0 && response && response.ok === true
+                    && response.document?.schema===branches.saved.schema
+                    && Number.isSafeInteger(response.document.revision) && response.document.revision>=0
+                    && Array.isArray(response.document.links)) {
                 branches.saved = response.document;
                 branches.state = "ready";
                 branches.errorCode = "";
@@ -64,6 +72,8 @@ Scope {
                 branches.errorCode = response && response.error
                     ? response.error : "READ_UNAVAILABLE";
             }
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,branches.state==="ready"?"success":"failure");
         }
     }
     Process {

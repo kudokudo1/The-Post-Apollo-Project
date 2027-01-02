@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Manual organization directory only. It is NOT the Identity Center membership
 // feed, contains no grants/tokens and cannot switch a verified organization.
@@ -15,19 +16,23 @@ Scope {
     property string readText: ""
     property string writeText: ""
 
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function refresh() {
-        if (state === "saving" || reader.running || writer.running)
+        if (state === "saving" || state === "loading" || reader.running || writer.running || readLifecycle.busy)
             return false;
         state = "loading";
         errorCode = "";
         readText = "";
+        if (!readLifecycle.begin("local-read")) return false;
         reader.running = true;
         return true;
     }
 
     function update(fields) {
-        if (state !== "ready" || pending !== null || writer.running)
+        if (state !== "ready" || pending !== null || writer.running || readLifecycle.busy)
             return false;
+        readLifecycle.reset();
         pending = Object.assign({}, fields, {expectedRevision:saved.revision});
         errorCode = "";
         state = "saving";
@@ -76,7 +81,10 @@ Scope {
         onExited: function(exitCode) {
             var result = null;
             try { result = JSON.parse(directory.readText); } catch(e) {}
-            if (exitCode === 0 && result && result.ok === true) {
+            if (exitCode === 0 && result && result.ok === true
+                    && result.document?.schema===directory.saved.schema
+                    && Number.isSafeInteger(result.document.revision) && result.document.revision>=0
+                    && Array.isArray(result.document.organizations)) {
                 directory.saved = result.document;
                 directory.errorCode = "";
                 directory.state = "ready";
@@ -85,6 +93,8 @@ Scope {
                 directory.errorCode = result && result.error
                     ? result.error : "READ_UNAVAILABLE";
             }
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,directory.state==="ready"?"success":"failure");
         }
     }
 

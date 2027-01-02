@@ -131,8 +131,9 @@ Column {
         width: 135
         height: 28
         repeatArtwork: true; label: "RELOAD LINKS"
+        repeatLifecycle: linkStore?.readbackLifecycle ?? null
         labelPixelSize: 9
-        interactive: linkStore !== null && linkStore.state !== "saving"
+        interactive: linkStore !== null && linkStore.state !== "saving" && !(linkStore?.readbackLifecycle?.busy ?? false)
         onTriggered: linkStore.refresh()
     }
 

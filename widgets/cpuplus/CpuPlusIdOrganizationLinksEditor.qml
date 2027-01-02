@@ -513,7 +513,7 @@ Item {
             }
             QuietText {
                 width: parent.width
-                visible: !editor.directoryReady || !editor.linksReady
+                visible: !editor.directoryReady || (SocialOrganizationDirectoryStore.readbackLifecycle?.phase ?? "idle")!=="idle" || !editor.linksReady
                          || (editor.accountMode && !editor.detailsReady)
                 text: "STORES // DIRECTORY: "
                       + SocialOrganizationDirectoryStore.state.toUpperCase()
@@ -528,19 +528,21 @@ Item {
                 height: 30
                 visible: !editor.directoryReady
                 repeatArtwork: true; label: "RELOAD ORGANIZATIONS"
+                repeatLifecycle: SocialOrganizationDirectoryStore.readbackLifecycle ?? null
                 labelPixelSize: 9
                 accentColor: Colors.yellow
-                interactive: SocialOrganizationDirectoryStore.state !== "saving"
+                interactive: !editor.directoryReady && SocialOrganizationDirectoryStore.state !== "saving" && !(SocialOrganizationDirectoryStore.readbackLifecycle?.busy ?? false)
                 onClicked: SocialOrganizationDirectoryStore.refresh()
             }
             ActionButton {
                 width: parent.width
                 height: 30
-                visible: !editor.linksReady
+                visible: !editor.linksReady || (SocialOrganizationLinksStore.readbackLifecycle?.phase ?? "idle")!=="idle"
                 repeatArtwork: true; label: "RELOAD ASSOCIATIONS"
+                repeatLifecycle: SocialOrganizationLinksStore.readbackLifecycle ?? null
                 labelPixelSize: 9
                 accentColor: Colors.yellow
-                interactive: SocialOrganizationLinksStore.state !== "saving"
+                interactive: !editor.linksReady && SocialOrganizationLinksStore.state !== "saving" && !(SocialOrganizationLinksStore.readbackLifecycle?.busy ?? false)
                 onClicked: SocialOrganizationLinksStore.refresh()
             }
             QuietText {

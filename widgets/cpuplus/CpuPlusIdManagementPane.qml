@@ -487,8 +487,11 @@ Item {
                         width: parent.width
                         height: 30
                         visible: pane.snapshot && (pane.snapshot.state === "error"
-                                                  || pane.snapshot.state === "unsupported")
+                                                  || pane.snapshot.state === "unsupported"
+                                                  || (SocialIdentityStore.readbackLifecycle?.phase ?? "idle")!=="idle")
                         repeatArtwork: true; label: "RELOAD LOCAL IDS"
+                        repeatLifecycle: SocialIdentityStore.readbackLifecycle ?? null
+                        interactive: (pane.snapshot?.state==="error" || pane.snapshot?.state==="unsupported") && !(SocialIdentityStore.readbackLifecycle?.busy ?? false)
                         labelPixelSize: 9
                         accentColor: Colors.yellow
                         onClicked: SocialIdentityStore.reloadFromDisk()

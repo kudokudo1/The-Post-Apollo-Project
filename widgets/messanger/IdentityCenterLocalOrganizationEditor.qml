@@ -86,8 +86,9 @@ Column {
         height: 28
         visible: !editor.useSharedRefreshControl
         label: "RELOAD DIRECTORY"
+        repeatLifecycle: directoryStore?.readbackLifecycle ?? null
         labelPixelSize: 9
-        interactive: directoryStore !== null && directoryStore.state !== "saving"
+        interactive: directoryStore !== null && directoryStore.state !== "saving" && !(directoryStore?.readbackLifecycle?.busy ?? false)
         onTriggered: directoryStore.refresh()
     }
 

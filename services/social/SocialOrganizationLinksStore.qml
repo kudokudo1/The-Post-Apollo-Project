@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Manual pointers to local org/branch, Social identity and account nicknames.
 // Nothing in this store is verified membership, ownership or provider access.
@@ -17,19 +18,23 @@ Scope {
     property string readText: ""
     property string writeText: ""
 
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function refresh() {
-        if (state === "saving" || reader.running || writer.running)
+        if (state === "saving" || state === "loading" || reader.running || writer.running || readLifecycle.busy)
             return false;
         state = "loading";
         errorCode = "";
         readText = "";
+        if (!readLifecycle.begin("local-read")) return false;
         reader.running = true;
         return true;
     }
 
     function update(fields) {
-        if (state !== "ready" || pending !== null || writer.running)
+        if (state !== "ready" || pending !== null || writer.running || readLifecycle.busy)
             return false;
+        readLifecycle.reset();
         pending = Object.assign({}, fields, {expectedRevision:saved.revision});
         state = "saving";
         errorCode = "";
@@ -64,7 +69,10 @@ Scope {
         onExited: function(exitCode) {
             var result = null;
             try { result = JSON.parse(links.readText); } catch(e) {}
-            if (exitCode === 0 && result && result.ok === true) {
+            if (exitCode === 0 && result && result.ok === true
+                    && result.document?.schema===links.saved.schema
+                    && Number.isSafeInteger(result.document.revision) && result.document.revision>=0
+                    && Array.isArray(result.document.links)) {
                 links.saved = result.document;
                 links.errorCode = "";
                 links.state = "ready";
@@ -73,6 +81,8 @@ Scope {
                 links.errorCode = result && result.error
                     ? result.error : "READ_UNAVAILABLE";
             }
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,links.state==="ready"?"success":"failure");
         }
     }
 

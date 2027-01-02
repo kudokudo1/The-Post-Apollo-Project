@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components"
 
 // Local organization structure labels only; not tenant grants or employee roles.
 Scope {
@@ -16,19 +17,23 @@ Scope {
     property string readText: ""
     property string writeText: ""
 
+    RepeatOperationLifecycle { id: readLifecycle }
+    readonly property alias readbackLifecycle: readLifecycle
     function refresh() {
-        if (state === "saving" || reader.running || writer.running)
+        if (state === "saving" || state === "loading" || reader.running || writer.running || readLifecycle.busy)
             return false;
         state = "loading";
         errorCode = "";
         readText = "";
+        if (!readLifecycle.begin("local-read")) return false;
         reader.running = true;
         return true;
     }
 
     function update(fields) {
-        if (state !== "ready" || pending !== null || writer.running)
+        if (state !== "ready" || pending !== null || writer.running || readLifecycle.busy)
             return false;
+        readLifecycle.reset();
         pending = Object.assign({}, fields, {expectedRevision:saved.revision});
         state = "saving";
         errorCode = "";
@@ -63,7 +68,10 @@ Scope {
         onExited: function(exitCode) {
             var result = null;
             try { result = JSON.parse(structure.readText); } catch (e) {}
-            if (exitCode === 0 && result && result.ok === true) {
+            if (exitCode === 0 && result && result.ok === true
+                    && result.document?.schema===structure.saved.schema
+                    && Number.isSafeInteger(result.document.revision) && result.document.revision>=0
+                    && Array.isArray(result.document.units)) {
                 structure.saved = result.document;
                 structure.errorCode = "";
                 structure.state = "ready";
@@ -72,6 +80,8 @@ Scope {
                 structure.errorCode = result && result.error
                     ? result.error : "READ_UNAVAILABLE";
             }
+            if (readLifecycle.busy)
+                readLifecycle.complete(readLifecycle.ticket,structure.state==="ready"?"success":"failure");
         }
     }
 

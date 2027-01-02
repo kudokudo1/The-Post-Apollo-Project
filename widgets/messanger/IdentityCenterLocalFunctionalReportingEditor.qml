@@ -145,9 +145,10 @@ Column {
         width: 155
         height: 28
         repeatArtwork: true; label: "RELOAD MAP"
+        repeatLifecycle: reportingStore?.readbackLifecycle ?? null
         labelPixelSize: 9
         interactive: reportingStore !== null
-                     && reportingStore.state !== "saving"
+                     && reportingStore.state !== "saving" && !(reportingStore?.readbackLifecycle?.busy ?? false)
         onTriggered: reportingStore.refresh()
     }
 

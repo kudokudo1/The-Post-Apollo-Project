@@ -1,5 +1,6 @@
 import QtQuick
 import "../../components"
+import "../../services/social" as LocalSocial
 
 // One in-place modifier form for existing local organization relationships.
 // The four original private writers remain the sole source of validation.
@@ -351,11 +352,18 @@ Column {
         if (link.type === "reporting") return reportingStore;
         return socialLinksStore;
     }
+    LocalSocial.SocialLocalReadbackBatch {
+        id:linkReads
+        currentOwners:[editor.functionLocationStore,editor.branchLocationStore,
+            editor.reportingStore,editor.socialLinksStore]
+    }
     function reloadLinks() {
-        [functionLocationStore, branchLocationStore, reportingStore,
-         socialLinksStore].forEach(function(store) {
-            if (store && store.state !== "saving") store.refresh();
+        if (!linkReads.begin(linkReads.currentOwners)) return;
+        linkReads.currentOwners.forEach(function(store) {
+            const accepted=!!store && store.state!=="saving" && store.refresh()===true;
+            linkReads.record(store,accepted);
         });
+        linkReads.seal();
     }
 
     Rectangle {
@@ -700,6 +708,8 @@ Column {
             height: 28
             visible: !editor.useSharedRefreshControl
             label: "REFRESH LINKS"
+            repeatLifecycle: linkReads
+            interactive: !linkReads.busy
             labelPixelSize: 9
             onTriggered: editor.reloadLinks()
         }

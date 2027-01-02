@@ -489,6 +489,8 @@ Item {
                 width: Math.min(parent.width, 160)
                 height: 30
                 repeatArtwork: true; label: "RELOAD SOCIAL"
+                repeatLifecycle: ConnectionsRegistry.socialReadbackLifecycle ?? null
+                interactive: !(ConnectionsRegistry.socialReadbackLifecycle?.busy ?? false)
                 labelPixelSize: 10
                 accentColor: Colors.yellow
                 onClicked: ConnectionsRegistry.refreshSocial()

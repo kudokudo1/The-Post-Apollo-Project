@@ -173,6 +173,21 @@ with tempfile.TemporaryDirectory() as temp:
         try:m.retention("burn",b,False)
         except m.StoreError as e:assert "DEPENDENT" in str(e)
         else:raise AssertionError("protected geometry deleted")
+        # Unknown dependent schema holds every Burn until owner verification.
+        try:m.retention("burn",a,False)
+        except m.StoreError as e:assert "SCHEMA UNVERIFIED" in str(e)
+        else:raise AssertionError("unverified schema bypassed")
+        c=m.connect(writable=True)
+        with c:c.execute("DROP TABLE machine_checkpoint_geometry_v2")
+        c.close()
+        # Real cross-process lifecycle fence refuses retention AND the actual
+        # CLI restore before native app or compositor actions can begin.
+        with m.checkpoint_lifecycle_lock():
+            try:m.retention("burn",a,False)
+            except m.StoreError as e:assert "OPERATION ACTIVE" in str(e)
+            else:raise AssertionError("concurrent burn admitted")
+            r=subprocess.run([sys.executable,"-B","-I",str(script.parent/"MachineRestoreCheckpoint.py"),"restore",a],capture_output=True,text=True)
+            assert r.returncode!=0 and json.loads(r.stdout)["status"]=="error"
         assert m.retention("burn",a,False)["status"]=="burned" and m.load(b)["checkpoint"]["id"]==b
         assert m.retention("trash",b,False)["status"]=="trashed" and m.retention("untrash",b,True)["status"]=="untrashed"
     finally:

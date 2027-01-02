@@ -46,3 +46,31 @@ with tempfile.TemporaryDirectory() as d:
     assert conn.execute("SELECT count(*) FROM checkpoints").fetchone()[0]==0
     conn.close()
 print("TIMEW_DURABLE_WINDOWS_PASS exact cold group, changed con IDs, extra/missing/duplicate refused, atomic rollback")
+
+with tempfile.TemporaryDirectory() as d:
+    os.environ["XDG_DATA_HOME"]=d
+    import MachineCheckpointStore as store
+    from MachineSameSessionWindowIdentity import load_receipt as load_same
+    f=browser();first=f.save();second=f.save()
+    first_geometry=load_geometry(first)["geometry"];second_geometry=load_geometry(second)["geometry"]
+    receipt=load_receipt(second,second_geometry);same=load_same(second,second_geometry)
+    provider_before=copy.deepcopy(f.windows)
+    assert store.retention("burn",first,False)["status"]=="burned"
+    assert f.windows==provider_before and load_receipt(first,first_geometry) is None and load_same(first,first_geometry) is None
+    assert load_geometry(second)["geometry"]==second_geometry and load_receipt(second,second_geometry)==receipt and load_same(second,second_geometry)==same
+    # Burn receipt contains the original ID and time alone, no recoverable data.
+    with store.connect(writable=False) as conn:
+        rows=conn.execute("SELECT * FROM machine_checkpoint_burn_receipts_v1").fetchall()
+        assert len(rows)==1 and set(rows[0].keys())=={"checkpoint_id","burned_at_utc"} and rows[0]["checkpoint_id"]==first
+    f.disrupt();assert f.restore(second)["geometry_counts"]["verified"]==2
+    from MachineSaveBridgeV2 import attach_mark_guarded
+    requested={"review":None,"selection":None}
+    result={"status":"saved","checkpoint":{"id":first},"verification":{"status":"readback_verified"}}
+    calls=[]
+    def kitty(request,result):calls.append(result["checkpoint"]["id"]);return result
+    assert attach_mark_guarded(requested,result,adapter=kitty)["status"]=="saved_unverified" and calls==[]
+    result["checkpoint"]["id"]=second
+    with store.checkpoint_lifecycle_lock():
+        assert attach_mark_guarded(requested,result,adapter=kitty)["status"]=="saved_unverified" and calls==[]
+    assert attach_mark_guarded(requested,result,adapter=kitty)["status"]=="saved" and calls==[second]
+print("TIMEW DURABLE BURN PASS selected mark-local projections removed; provider windows and independent Mark exact restore retained")

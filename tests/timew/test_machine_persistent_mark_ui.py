@@ -57,7 +57,8 @@ assert 'typed.length > 40' in mark_fn
 # The normal marker must be a full geometry checkpoint and can be reopened
 # through exactly the same atomic reader; no standalone MARK database writer.
 assert 'return _verified_receipt(saved' in bridge
-assert 'result = attach_mark(request, save_request(request))' in bridge
+assert 'result = attach_mark_guarded(request, save_request(request))' in bridge
+assert 'with checkpoint_lifecycle_lock()' in bridge and 'load_legacy(result["checkpoint"]["id"])' in bridge
 assert 'request = _decode_request()' in bridge
 assert 'load_geometry' in bridge
 assert 'save_pair' in geometry

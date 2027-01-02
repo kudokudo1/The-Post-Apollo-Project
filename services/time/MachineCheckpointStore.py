@@ -8,6 +8,8 @@ List/load do not create storage when the database does not exist.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+import fcntl
 import datetime as dt
 import json
 import os
@@ -243,6 +245,76 @@ def save(payload):
 
 
 TRASH_TABLE = "machine_checkpoint_trash_v1"
+BURN_TABLE = "machine_checkpoint_burn_receipts_v1"
+
+@contextmanager
+def checkpoint_lifecycle_lock():
+    """One nonblocking owner fence for real Restore/Move and retention.
+
+    Keep the lock file separate from SQLite, and hold across native side
+    effects, not merely the initial read transaction. No automatic retry.
+    """
+    path=db_path();_check_dir(path.parent,create=False)
+    if not _check_db(path):raise StoreError("CHECKPOINT STORE MISSING")
+    lock=os.open(path.parent/".checkpoint-lifecycle.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        st=os.fstat(lock)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or stat.S_IMODE(st.st_mode)&0o077:raise StoreError("UNSAFE CHECKPOINT LIFECYCLE LOCK")
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise StoreError("CHECKPOINT OPERATION ACTIVE // WAIT FOR RESULT") from None
+        yield
+    finally:os.close(lock)
+
+def _check_external_retention_hold():
+    # Move journals remain independently owned. Never orphan a pending
+    # outcome or read private app content. V3 capture/attempt stores have
+    # separate transaction owners; hold Burn until a cross-store contract
+    # exists, even if another record may be the referenced one.
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from MachineMoveJournal import MoveJournal,suggested_path,JournalError
+    try:
+        if MoveJournal(suggested_path()).pending():raise StoreError("PREVIOUS MOVE NEEDS REVIEW // RETENTION HELD")
+    except (JournalError,sqlite3.Error,OSError):raise StoreError("MOVE JOURNAL UNVERIFIED // RETENTION HELD") from None
+
+def _check_external_burn_hold():
+    for name in ("v3-exact-local-captures.db","v3-local-fractional-attempts.db","v2-geometry-operations.db","v2-one-use-consent-spends.db"):
+        p=db_path().parent/name
+        if p.exists() or p.is_symlink():raise StoreError("SEPARATE LOCAL CAPTURE CUSTODY // BURN HELD")
+
+# Each table contains a single, independently captured projection for this
+# checkpoint ID. The underlying Sway/Brave/Kitty provider identities and
+# archives are not stored here and are intentionally NOT deleted.
+_BURN_OWNED={
+    "machine_checkpoint_same_session_v1":("checkpoint_id","geometry_sha256","receipt_json","receipt_sha256"),
+    "machine_checkpoint_durable_window_v1":("checkpoint_id","geometry_sha256","receipt_json","receipt_sha256"),
+    "machine_checkpoint_geometry_v2":("checkpoint_id","schema_version","geometry_json","geometry_sha256"),
+    "machine_checkpoint_annotations":("checkpoint_id","display_name","note","revision","updated_at_utc"),
+}
+
+def _burn_local(conn,cid):
+    _check_external_burn_hold()
+    known={"checkpoints",TRASH_TABLE,BURN_TABLE,*_BURN_OWNED}
+    tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    if not tables<=known:raise StoreError("PROTECTED CHECKPOINT STORE // BURN UNAVAILABLE")
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' LIMIT 1").fetchone():raise StoreError("CHECKPOINT STORE TRIGGERS UNVERIFIED // BURN HELD")
+    for table,columns in _BURN_OWNED.items():
+        if table not in tables:continue
+        actual=tuple(r[1] for r in conn.execute(f"PRAGMA table_info({table})"))
+        foreign=[(r[2],r[3],r[4]) for r in conn.execute(f"PRAGMA foreign_key_list({table})")]
+        if actual!=columns or foreign!=[("checkpoints","checkpoint_id","id")]:raise StoreError("DEPENDENT CHECKPOINT SCHEMA UNVERIFIED // BURN HELD")
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {BURN_TABLE} (checkpoint_id TEXT PRIMARY KEY, burned_at_utc TEXT NOT NULL)")
+    for table in _BURN_OWNED:
+        if table in tables:conn.execute(f"DELETE FROM {table} WHERE checkpoint_id=?",(cid,))
+    conn.execute(f"DELETE FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,))
+    deleted=conn.execute("DELETE FROM checkpoints WHERE id=?",(cid,))
+    if deleted.rowcount!=1:raise StoreError("BURN OUTCOME NOT VERIFIED")
+    # ID-only audit receipt intentionally carries no restorable checkpoint,
+    # geometry, notes, window identities, app data or external credentials.
+    conn.execute(f"INSERT INTO {BURN_TABLE} VALUES (?,?)",(cid,dt.datetime.now(dt.timezone.utc).isoformat()))
+    if conn.execute("SELECT 1 FROM checkpoints WHERE id=?",(cid,)).fetchone() is not None:raise StoreError("BURN OUTCOME NOT VERIFIED")
+    for table in _BURN_OWNED:
+        if table in tables and conn.execute(f"SELECT 1 FROM {table} WHERE checkpoint_id=?",(cid,)).fetchone():raise StoreError("BURN PROJECTION NOT VERIFIED")
+
 
 def _has_trash(conn):
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TRASH_TABLE,)).fetchone() is not None
@@ -260,9 +332,8 @@ def _list_rows(conn, trashed=False):
 def retention(action, cid=None, expected_trashed=False):
     """Exact reversible custody; permanent burn refuses every dependent record.
 
-    The native checkpoint DB and app-owned external stores are distinct. Do
-    not delete geometry, durable identities, external app receipts or journals
-    by guessing their ownership. Metadata-only independent records can burn.
+    Native per-Mark projections are deleted atomically. Independent app-owned
+    sources and archives stay untouched; unresolved external custody holds.
     """
     if action=="list-trash":
         conn=connect(writable=False)
@@ -274,6 +345,11 @@ def retention(action, cid=None, expected_trashed=False):
         if str(uuid.UUID(cid))!=cid:raise ValueError()
     except (ValueError,TypeError,AttributeError):raise StoreError("INVALID CHECKPOINT ID") from None
     if not db_path().exists():raise StoreError("CHECKPOINT NOT FOUND")
+    with checkpoint_lifecycle_lock():
+        _check_external_retention_hold()
+        return _retention_write(action,cid,expected_trashed)
+
+def _retention_write(action,cid,expected_trashed):
     conn=connect(writable=True)
     try:
         conn.execute("PRAGMA foreign_keys=ON")
@@ -284,17 +360,7 @@ def retention(action, cid=None, expected_trashed=False):
         if actual!=expected_trashed or action=="trash" and actual or action=="untrash" and not actual:raise StoreError("CHECKPOINT STATE CHANGED // REFRESH")
         if action=="trash":conn.execute(f"INSERT INTO {TRASH_TABLE} VALUES (?,?)",(cid,dt.datetime.now(dt.timezone.utc).isoformat()))
         elif action=="untrash":conn.execute(f"DELETE FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,))
-        else:
-            # Every currently known modern checkpoint has geometry/identity
-            # custody. Refuse dependent or unknown schema records rather than
-            # orphaning an external receipt or inventing cross-owner deletion.
-            known={"checkpoints",TRASH_TABLE,"machine_checkpoint_annotations","machine_checkpoint_geometry_v2","machine_checkpoint_same_session_v1","machine_checkpoint_durable_window_v1"}
-            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
-                table=row[0]
-                if table not in known:raise StoreError("PROTECTED CHECKPOINT STORE // BURN UNAVAILABLE")
-                if table not in {"checkpoints",TRASH_TABLE,"machine_checkpoint_annotations"} and conn.execute(f"SELECT 1 FROM {table} WHERE checkpoint_id=?",(cid,)).fetchone():raise StoreError("DEPENDENT CHECKPOINT RECEIPTS // BURN UNAVAILABLE")
-            conn.execute(f"DELETE FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,))
-            conn.execute("DELETE FROM checkpoints WHERE id=?",(cid,))
+        else:_burn_local(conn,cid)
         conn.commit()
         view=expected_trashed
         return {"status":{"trash":"trashed","untrash":"untrashed","burn":"burned"}[action],"checkpoint_id":cid,"checkpoints":[_summary(r) for r in _list_rows(conn,view)]}

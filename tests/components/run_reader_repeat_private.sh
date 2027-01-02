@@ -10,7 +10,14 @@ mkdir -p "$scene" "$work"/{home,data,config,cache,state,runtime}
 chmod 700 "$work/runtime"
 # Use only exact checked-out source, never a user library or desktop. The native
 # test intentionally damages the disposable manifest and synthetic data.
-git -C "$root" archive HEAD | tar -x -C "$scene"
+if [[ "${GITHUB_ACTIONS:-}" == true && "${PA_REPEAT_REQUIRE_LEGACY:-}" == 1 && "$(id -u)" == 0 ]]; then
+    # actions/checkout owns the verified worktree as the host runner UID;
+    # this disposable Fedora root container may read that exact checkout.
+    # A per-command exception only; never alter global Git trust.
+    git -c "safe.directory=$root" -C "$root" archive HEAD | tar -x -C "$scene"
+else
+    git -C "$root" archive HEAD | tar -x -C "$scene"
+fi
 cp "$scene/tests/fixtures/ReaderRepeatLifecycleNative.qml" "$scene/ci-reader-repeat.qml"
 fixture=$(/usr/bin/python3 -I -B "$scene/scripts/notes/record_bridge_fixture.py" --new-fixture)
 [[ "$fixture" =~ ^/tmp/pa-notes-n3d-[A-Za-z0-9_]+/notes\.db$ ]]

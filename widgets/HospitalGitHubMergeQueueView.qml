@@ -161,13 +161,14 @@ Rectangle {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    repeatLifecycle: root.queueProvider.repositorySlug === root.repositorySlug && root.queueProvider.branchName === root.branchName ? root.queueProvider.refreshLifecycle : ({phase:"idle",progress:-1})
                     width: 82
                     label:
                         root.queueProvider.busy
                         ? "READING"
                         : "REFRESH"
                     accent: Colors.green
-                    enabledAction: !root.queueProvider.busy
+                    enabledAction: root.queueProvider.refreshAvailable
                     onTriggered: root.refresh()
                 }
             }

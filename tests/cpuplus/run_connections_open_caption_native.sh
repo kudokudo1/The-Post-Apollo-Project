@@ -4,7 +4,9 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 backend=${1:-software}
 work=$(mktemp -d /tmp/pa-connections-caption.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
-unshare -Urnp --fork --mount-proc bash -s -- "$root" "$work" "$backend" <<'ISOLATED'
+# Called only inside the CI's disposable, network-disabled container.
+[[ ${PA_CONNECTION_OPEN_FIXTURE:-} == CI_NETWORK_DISABLED ]] || exit 64
+bash -s -- "$root" "$work" "$backend" <<'ISOLATED'
 set -euo pipefail
 root=$1 work=$2 backend=$3
 trap 'jobs -pr | xargs -r kill; wait || :' EXIT
@@ -18,7 +20,7 @@ for entry in widgets components scripts assets services modules; do ln -s "$root
 cp "$root/tests/cpuplus/fixtures/ConnectionsOpenCaptionNative.qml" "$work/candidate/shell.qml"
 Xvfb :99 -screen 0 1200x900x24 -nolisten tcp >"$work/xvfb.log" 2>&1 &
 sleep .7
-timeout 18s qs --no-color --path "$work/candidate" >"$work/qs.log" 2>&1 &
+timeout 18s qs --no-color --log-rules "qml.debug=true" --path "$work/candidate" >"$work/qs.log" 2>&1 &
 pid=$!
 await_marker() {
     for i in {1..140}; do

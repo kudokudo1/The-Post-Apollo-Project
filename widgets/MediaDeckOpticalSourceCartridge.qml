@@ -95,7 +95,7 @@ Item {
             return ((point.x-w/2)/(w/2))**2+((point.y-h/2)/(h/2))**2<=1;
         }
     }
-    readonly property point mouthCenter: Qt.point(x+width/2,y+openingTop+2)
+    readonly property point mouthCenter: Qt.point(x+rail.mouthCenter.x,y+rail.mouthCenter.y)
     signal ejectRequested(var exact)
     readonly property real chassisInset: rail.chassisInset
     height: rail.height
@@ -113,6 +113,7 @@ Item {
         id: rail
         width: parent.width
         outwardUp: bay.outwardUp
+        exposeDarkOpening: bay.outwardUp
         fusedLips: bay.fusedLips
         sideClearance: bay.sideClearance
         bedHeight: bay.bedHeight

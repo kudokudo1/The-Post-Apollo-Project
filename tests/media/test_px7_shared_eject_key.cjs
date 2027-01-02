@@ -143,3 +143,21 @@ c.px7TopSeat={kind:"voice-o-graph",identity:"voice"};assert.equal(click(),false)
 c.px7TopSeat={kind:"take",identity:"invalid"};assert.equal(click(),false);assert.equal(calls.length,0);
 assert.match(text.slice(text.indexOf("id: cassetteEjectKey"),text.indexOf("id: takeSkipSeat")),/onLeftClicked:[\s\S]*?executePx7PhysicalEject\(exact\)/);
 console.log("PX-7 actual cassette precedence, exact pressed receipt, busy capture refusal, media retention and disc/stock dispatch PASS");
+
+// The physical mouth itself must not use the browsing selection or make
+// a partial pop when its exact current receipt cannot depart.
+const route={px7MouthActionReceipt:mouth,px7CassetteAtMouth:mouth,px7MagazineStage:null,
+  recorderFullTapeRoom:false,px7MouthCanFeed:true,Qt:{MiddleButton:4,LeftButton:1,RightButton:2},
+  px7Cassette:{stage:1,seatDepth:80,place(){this.stage=2}},
+  ejectPx7MagazineCassette:r=>{calls.push(["mouth-route",r]);return r===mouth},
+  returnPx7MagazineStage:()=>false};
+vm.runInNewContext(method("finishPx7MouthAction"),route);
+assert.equal(route.finishPx7MouthAction(other,2),false,"never eject a different browsed receipt at the physical rail");
+assert.equal(route.finishPx7MouthAction(mouth,2),true);
+assert.deepEqual(calls.pop(),["mouth-route",mouth]);
+assert.equal(route.finishPx7MouthAction(mouth,4),false,"no feed in cramped room");
+route.recorderFullTapeRoom=true;assert.equal(route.finishPx7MouthAction(mouth,4),true);
+assert.equal(route.px7Cassette.stage,2);
+assert.match(text,/pressedEjectTicket=!pressedStageReceipt && deck\.px7CassetteAtMouth && button===Qt\.RightButton/);
+assert.match(text,/else if \(button===Qt\.LeftButton\) px7Cassette\.releaseAt/);
+console.log("PX-7 face and rail exact route, stale browse refusal and cramped feed PASS");

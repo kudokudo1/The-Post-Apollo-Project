@@ -1,0 +1,37 @@
+name: PX7 exact physical cassette and disc pointer
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckPx7Cassette.qml'
+      - 'widgets/MediaDeckLooseCassette.qml'
+      - 'tests/fixtures/Px7PhysicalPointerNative.qml'
+      - 'tests/media/px7_physical_pointer.py'
+      - 'tests/media/run_px7_physical_pointer_private.sh'
+      - '.github/workflows/px7-physical-pointer-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Provision isolated Fedora runtime
+        run: |
+          docker build -t pa-px7-pointer-ci - <<'DOCKERFILE'
+          FROM fedora:44
+          RUN dnf install -y --setopt=install_weak_deps=False dnf5-plugins && dnf copr enable -y errornointernet/quickshell && dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtmultimedia qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon git python3 ripgrep
+          DOCKERFILE
+      - name: Real private compositor pointer, no network or user files
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 \
+            --mount type=bind,src="$GITHUB_WORKSPACE",dst=/src,readonly \
+            -e PA_PX7_PHYSICAL_POINTER=HEADLESS_TEST_ONLY \
+            pa-px7-pointer-ci bash /src/tests/media/run_px7_physical_pointer_private.sh ${{ matrix.backend }}

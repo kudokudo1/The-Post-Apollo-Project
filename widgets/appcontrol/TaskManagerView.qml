@@ -1108,6 +1108,7 @@ import "../../components"
 
                 ReloadButton {
                     id: taskRestartAction
+                    rerunArtworkEnabled: false
                     parent: taskManagerBody.quickActionTarget || actionColumn
                     width: taskManagerBody.headerActions ? 34 : parent.width - 10
                     height: taskManagerBody.headerActions ? width : 34

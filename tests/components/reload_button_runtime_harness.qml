@@ -30,6 +30,7 @@ Window {
     // Restart App row, with an inert request counter instead of a host action.
     Shared.ReloadButton {
         id: wideRestart
+        rerunArtworkEnabled: false
         objectName: "wideRestartApp"
         x: 20; y: 92
         width: 250; height: 34
@@ -54,12 +55,12 @@ Window {
         return null;
     }
 
-    readonly property var glyph: button.contentItem.children[0]
+    readonly property var glyph: button.contentGlowSource
     readonly property var glow: sampledGlow(button)
     readonly property bool sourceAligned:
-        !!glow && glow.labelIsLocalSource && glow.sourceAttached
-        && Math.abs(glow.x - (button.contentItem.x + glyph.x)) < 0.1
-        && Math.abs(glow.y - (button.contentItem.y + glyph.y)) < 0.1
+        !!glow && glow.trackedCustomOrigin!==null && glow.sourceAttached
+        && Math.abs(glow.x - glyph.mapToItem(button.contentItem.parent,0,0).x) < 0.1
+        && Math.abs(glow.y - glyph.mapToItem(button.contentItem.parent,0,0).y) < 0.1
         && Math.abs(glow.width - glyph.width) < 0.1
         && Math.abs(glow.height - glyph.height) < 0.1
 }

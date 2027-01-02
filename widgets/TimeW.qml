@@ -3490,6 +3490,7 @@ PanelWindow {
 
             ReloadButton {
                 id: syncButton
+                rerunArtworkEnabled: false
                 // ⟳ is the TimeW resync OPTIONS trigger, not a direct
                 // system-clock mutation. Its yellow identity and
                 // yellow glow stay visible on the orange hover surface.
@@ -6205,6 +6206,7 @@ PanelWindow {
                                 ActionButton {
                                     width: 125
                                     height: parent.height
+                                    repeatArtwork: true
                                     label: "REFRESH CAPTURE"
                                     labelPixelSize: 9
                                     accentColor: Colors.cyan
@@ -6528,6 +6530,7 @@ PanelWindow {
                             ActionButton {
                                 width: (parent.width - 8) / 2
                                 height: parent.height
+                                repeatArtwork: true
                                 label: "REFRESH STORED"
                                 labelPixelSize: 10
                                 accentColor: timew.semanticColor

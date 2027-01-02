@@ -961,6 +961,7 @@ Item {
                 height: listHeader.controlHeight
                 trackLabelGlowLocally: true
                 labelPixelSize: notesMini.fullNotebookMode ? 12 : 9
+                repeatArtwork: true
                 label: "RELOAD"; accentColor: Colors.green
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"
@@ -1968,7 +1969,7 @@ Item {
                 height: visible ? 26 : 0
                 spacing: 4
                 NotesGlowAction { width: 52; height: parent.height; label: "PREV"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationHistory.length>0; onLeftClicked: notesMini.refreshRelations(-1) }
-                NotesGlowAction { width: 68; height: parent.height; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
+                NotesGlowAction { width: 68; height: parent.height; repeatArtwork: true; label: "REFRESH"; accentColor: Colors.green; available: notesMini.writable; onLeftClicked: notesMini.refreshRelations(0) }
                 NotesGlowAction { width: 52; height: parent.height; label: "NEXT"; available: notesMini.pagedNotebook && notesMini.writable && notesMini.notesStore.relationNext!==null; onLeftClicked: notesMini.refreshRelations(1) }
             }
             ListView {
@@ -2085,6 +2086,7 @@ Item {
                 height: parent.height
                 trackLabelGlowLocally: true
                 labelPixelSize: 9
+                repeatArtwork: true
                 label: "RELOAD"; accentColor: Colors.yellow
                 available: notesMini.notesStore !== null
                            && notesMini.storeState !== "saving"

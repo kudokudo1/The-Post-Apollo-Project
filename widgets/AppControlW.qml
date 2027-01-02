@@ -23083,6 +23083,7 @@ AppControlPanel {
 
                 ReloadButton {
                     id: appRestartAction
+                    rerunArtworkEnabled: false
                     objectName: "appControlRestartApp"
                     visible: appResourceHeaderBox.visible
                     width: parent.width - 10

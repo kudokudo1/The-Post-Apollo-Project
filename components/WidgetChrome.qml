@@ -155,6 +155,9 @@ Item {
     property bool contextActive: visible
     property bool reloadSupported: false
     property bool reloadAvailable: true
+    property bool reloadLoadingArtwork: false
+    property string reloadLoadingPhase: "idle"
+    property real reloadLoadingProgress: -1
     property bool geometryReady: true
     // DW7d: opt-in, owner-supplied read-only observation. Never owns IPC.
     property bool observationSupported: false
@@ -440,7 +443,10 @@ Item {
                 height: root.enlargedPlasticKeys ? 40 : implicitHeight
                 objectName: "managedHeaderReload"
                 semanticColor: root.reloadColor
-                unavailableOpacity: root.reloadUnavailableOpacity
+                loadingArtworkEnabled: root.reloadLoadingArtwork
+                loadingPhase: root.reloadLoadingPhase
+                loadingProgress: root.reloadLoadingProgress
+                unavailableOpacity: root.reloadLoadingArtwork && root.reloadLoadingPhase === "running" ? 1 : root.reloadUnavailableOpacity
                 Accessible.name: root.reloadAccessibleName
                 visible: root.reloadSupported
                 available: root.contextActive && root.reloadSupported && root.reloadAvailable

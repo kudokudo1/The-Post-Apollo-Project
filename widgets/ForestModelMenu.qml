@@ -12,6 +12,8 @@ Rectangle {
     property bool preferenceEnabled: false
     property string scanLabel: "SCAN OFF"
     property bool scanEnabled: false
+    property string scanPhase: "idle"
+    property real scanProgress: -1
     property bool closeEnabled: true
     property alias headerItem: popupHeader
     signal preferencePressed()
@@ -68,29 +70,25 @@ Rectangle {
                 onClicked: menu.preferenceRequested()
             }
         }
-        Rectangle {
+        LoadingActionButton {
             id: scanAllButton
+            objectName: "forestModelScanAll"
             anchors.right: closeModelPopupButton.left
             anchors.rightMargin: 5
             anchors.verticalCenter: parent.verticalCenter
-            width: 66
+            width: 78
             height: 23
-            color: Colors.dark
-            border.width: 1
-            border.color: Colors.cyan
+            label: menu.scanLabel
+            labelPixelSize: 9
+            idleFillColor: Colors.dark
+            accentColor: Colors.cyan
+            loadingPhase: menu.scanPhase
+            loadingProgress: menu.scanProgress
+            available: menu.scanEnabled
+            unavailableOpacity: menu.scanPhase === "running" ? 1 : .78
             Accessible.name: "Scan local Ollama models, read-only"
-            GohuText {
-                anchors.centerIn: parent
-                text: menu.scanLabel
-                color: Colors.cyan
-                font.pixelSize: 9
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: menu.scanEnabled
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: menu.scanRequested()
-            }
+            acceptedButtons: Qt.LeftButton
+            onLeftClicked: menu.scanRequested()
         }
         // Reuse the ordinary red CloseButton contract:
         // U+00D7, red border/foreground/glow, yellow hover,

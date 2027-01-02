@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "../services/forest/ForestResidencyPolicy.js" as ResidencyPolicy
 import "../services/forest/ForestInventoryPolicy.js" as InventoryPolicy
+import "../services/forest/ForestModelLoadingPolicy.js" as LoadingPolicy
 import "../services/forest/ForestModelFormPolicy.js" as ModelFormPolicy
 
 // Complete original Forest model selector. The mount owns presentation
@@ -13,6 +14,8 @@ ForestModelMenu {
     required property var localInventory
     required property var modelResidency
     required property var preferenceStore
+    scanPhase: LoadingPolicy.phase(localInventory,modelResidency)
+    scanProgress: LoadingPolicy.progress(localInventory,modelResidency)
     property string inventoryObjectName: "forestModelInventory"
     property string equipmentObjectName: "forestModelEquipmentSlots"
     property bool formAllowed: !preferenceStore.busy

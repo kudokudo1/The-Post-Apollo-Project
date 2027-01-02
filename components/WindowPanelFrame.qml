@@ -98,6 +98,9 @@ Item {
     property string prismExplanation: ""
     property bool reloadSupported: false
     property bool reloadAvailable: true
+    property bool reloadLoadingArtwork: false
+    property string reloadLoadingPhase: "idle"
+    property real reloadLoadingProgress: -1
     property bool geometryReady: true
     property bool observationSupported: false
     property bool observationBusy: false
@@ -298,6 +301,9 @@ Item {
                 contextActive: panelFrame.visible
                 reloadSupported: panelFrame.reloadSupported
                 reloadAvailable: panelFrame.reloadAvailable
+                reloadLoadingArtwork: panelFrame.reloadLoadingArtwork
+                reloadLoadingPhase: panelFrame.reloadLoadingPhase
+                reloadLoadingProgress: panelFrame.reloadLoadingProgress
                 geometryReady: panelFrame.geometryReady
                 observationSupported: panelFrame.observationSupported
                 observationBusy: panelFrame.observationBusy

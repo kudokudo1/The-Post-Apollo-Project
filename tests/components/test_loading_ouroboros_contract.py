@@ -33,5 +33,6 @@ assert "available: root.observationSupported && root.ownerControlsActive && !roo
 for name in ("ProjectorW.qml", "PrismW.qml"):
     assert 'observationPhase: root.outputObserver ? root.outputObserver.status : "idle"' in read("widgets/"+name)
 assert "LoadingOuroboros" not in read("components/ResetActionContent.qml")
-assert "LoadingOuroboros" not in read("components/ReloadButton.qml")
+assert "property bool loadingArtworkEnabled: false" in read("components/ReloadButton.qml")
+assert "active: reloadButton.loadingArtworkEnabled" in read("components/ReloadButton.qml")
 print("Exact C10 silhouette and read-only loading owner contracts PASS")

@@ -2,6 +2,8 @@ name: Portable desktop media lifecycle
 on:
   pull_request:
     paths:
+      - 'widgets/MediaDeckExactObjectLedger.js'
+      - 'widgets/MediaDeckLooseDiscWheel.js'
       - 'widgets/MediaDeckPortableMediaPolicy.js'
       - 'widgets/MediaDeckDesktopMedia*.qml'
       - 'widgets/MediaDeckDesktopMediaGeometry.js'

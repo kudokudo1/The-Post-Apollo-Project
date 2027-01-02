@@ -2,6 +2,8 @@ name: Physical desktop photo receipt and lifecycle
 on:
   pull_request:
     paths:
+      - 'widgets/MediaDeckExactObjectLedger.js'
+      - 'widgets/MediaDeckLooseDiscWheel.js'
       - 'widgets/MediaDeckW.qml'
       - 'widgets/MediaDeckDesktopMedia*.qml'
       - 'widgets/MediaDeckDesktopMediaGeometry.js'

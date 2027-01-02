@@ -2,6 +2,8 @@ name: Credenza magnified photo and physical motion
 on:
   pull_request:
     paths:
+      - 'widgets/MediaDeckExactObjectLedger.js'
+      - 'widgets/MediaDeckLooseDiscWheel.js'
       - 'widgets/MediaDeckPhotoLook.qml'
       - 'widgets/MediaDeckEjectedTakeDisc.qml'
       - 'components/PhysicalPhotoPrint*'

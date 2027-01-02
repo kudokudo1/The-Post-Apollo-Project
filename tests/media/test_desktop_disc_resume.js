@@ -4,6 +4,7 @@ const vm=require("node:vm");
 const path=require("node:path");
 const root=path.resolve(__dirname,"../..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const ExactObjects=vm.runInNewContext(read("widgets/MediaDeckExactObjectLedger.js").replace(".pragma library","")+"\n({create})");
 const ownerQml=read("widgets/MediaDeckDesktopMediaOwner.qml");
 const cut=(from,to)=>ownerQml.slice(ownerQml.indexOf(from),ownerQml.indexOf(to,ownerQml.indexOf(from)));
 const policy=vm.runInNewContext(read("widgets/MediaDeckDesktopSavePolicy.js").replace(/^\.pragma library/,"")+"\n({equalSavedRecord});");
@@ -15,7 +16,7 @@ let forgotten, saved, finish, rejected;
 const context=vm.createContext({Saves:policy,startupDone:true,restoreTicket:0,pending:null,drop:null,
     rows:[row,other],displayRows:[row,other],lastNotice:"",readbackRetries:0,startRestore:{restart(){}},
     store:{forgetTake(r){forgotten=r;return 2;},saveTake(...a){saved=a;return 1;}},
-    prepareResume:null,rejectWork:r=>{rejected=r;},durableMedia:new WeakMap(),scheduleAutoPark(){},schedulePhotoPreview(){},Array});
+    prepareResume:null,rejectWork:r=>{rejected=r;},durableMedia:ExactObjects.create(128),scheduleAutoPark(){},schedulePhotoPreview(){},Array});
 context.owner=context;
 vm.runInContext(cut("function discKind","// The previous durable placement")+cut("function photoReady","function schedulePhotoPreview")+cut("function handleDrop","function restore")+"\n"
     +cut("function onFinished","\n    }\n    Instantiator"),context);

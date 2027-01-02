@@ -28,6 +28,11 @@ Item {
         id:reload;x:220;y:60;repeatLifecycle:life;available:!life.busy
         onReloadRequested:admit("reload")
     }
+    C.ResetButton {
+        id:retryButton;x:10;y:170;width:180;height:35
+        label:"RETRY SOURCE";repeatLifecycle:life;available:!life.busy
+        onLeftClicked:admit("retry")
+    }
     C.ActionButton {
         id:staticButton;x:220;y:120;width:180;height:35;repeatArtwork:true;label:"STATIC"
     }
@@ -39,7 +44,7 @@ Item {
             return findChild(button,name);
         }
         function test_actualOwnerActions() {
-            const active=[action,mode,time,reload]
+            const active=[action,mode,time,reload,retryButton]
             tryVerify(()=>active.every(b=>!!glyph(b)))
             verify(!findChild(staticButton,"repeatLoadingOuroborosArtwork"))
             verify(findChild(staticButton,"resetOuroborosArtwork").visible)

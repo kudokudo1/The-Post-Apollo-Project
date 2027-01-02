@@ -12,6 +12,7 @@ on:
       - 'components/SoulPopup.qml'
       - 'tests/camera/**'
       - 'tests/fixtures/CameraWebcamNative.qml'
+      - 'tests/fixtures/CameraReadLifecycleNative.qml'
       - 'tests/fixtures/CameraPreviewContinuityNative.qml'
       - '.github/workflows/camera-webcam-native.yml'
 permissions:
@@ -66,3 +67,7 @@ jobs:
           grep -q CAMERA_PREVIEW_CONTINUITY_PASS "$work/preview.log"
           ! grep -q -e "CAMERA_PREVIEW_CONTINUITY_FAIL" -e "TypeError" -e "ReferenceError" "$work/preview.log"
           /usr/bin/python3 -B tests/camera/verify_camera_preview_pixels.py "$work/out"
+          cp tests/fixtures/CameraReadLifecycleNative.qml "$fixture"
+          env "${backend[@]}" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" POST_APOLLO_NETWORK_POLL_PAUSED=1 PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/read-lifecycle.log"
+          grep -q CAMERA_READ_LIFECYCLE_PASS "$work/read-lifecycle.log"
+          ! grep -q -e "CAMERA_READ_LIFECYCLE_FAIL" -e "TypeError" -e "ReferenceError" "$work/read-lifecycle.log"

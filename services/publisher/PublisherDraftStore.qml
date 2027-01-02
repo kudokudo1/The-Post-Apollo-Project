@@ -13,6 +13,14 @@ Scope {
     readonly property string storagePath:
         Quickshell.dataDir + "/publisher-drafts-v1.json"
     property string storageState: "loading"
+    property string reloadPhase: "idle"
+    readonly property bool canReload: storageState !== "saving" && storageState !== "loading" && pendingDocument === null
+    readonly property var reloadLifecycle: ({phase: reloadPhase, progress:-1})
+    function settleReload() {
+        if (reloadPhase !== "running") return;
+        if (storageState === "ready" || storageState === "empty") reloadPhase = "success";
+        else if (storageState === "error" || storageState === "unsupported") reloadPhase = "failure";
+    }
     property string errorCode: ""
     property string actionError: ""
     property var document: Policy.emptyDocument()
@@ -35,8 +43,9 @@ Scope {
         errorCode = "";
     }
     function reloadFromDisk() {
-        if (storageState === "saving" || pendingDocument !== null)
+        if (!canReload)
             return false;
+        reloadPhase = "running";
         storageState = "loading";
         errorCode = "";
         actionError = "";
@@ -70,7 +79,7 @@ Scope {
         blockWrites: false
         printErrors: false
 
-        onLoaded: drafts.acceptLoaded(draftFile.text())
+        onLoaded: { drafts.acceptLoaded(draftFile.text()); drafts.settleReload(); }
         onLoadFailed: function(error) {
             if (drafts.storageState === "saving") return;
             if (error === FileViewError.FileNotFound) {
@@ -81,6 +90,7 @@ Scope {
                 drafts.storageState = "error";
                 drafts.errorCode = "FILE_LOAD_FAILED";
             }
+            drafts.settleReload();
         }
         onSaved: {
             if (drafts.storageState !== "saving" || !drafts.pendingDocument)

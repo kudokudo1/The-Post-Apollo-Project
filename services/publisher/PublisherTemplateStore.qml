@@ -12,6 +12,14 @@ Scope {
     readonly property string storagePath:
         Quickshell.dataDir + "/publisher-templates-v1.json"
     property string storageState: "loading"
+    property string reloadPhase: "idle"
+    readonly property bool canReload: storageState !== "saving" && storageState !== "loading" && pendingDocument === null
+    readonly property var reloadLifecycle: ({phase: reloadPhase, progress:-1})
+    function settleReload() {
+        if (reloadPhase !== "running") return;
+        if (storageState === "ready" || storageState === "empty") reloadPhase = "success";
+        else if (storageState === "error" || storageState === "unsupported") reloadPhase = "failure";
+    }
     property string errorCode: ""
     property string actionError: ""
     property var document: Policy.emptyDocument()
@@ -34,8 +42,9 @@ Scope {
         errorCode = "";
     }
     function reloadFromDisk() {
-        if (storageState === "saving" || pendingDocument !== null)
+        if (!canReload)
             return false;
+        reloadPhase = "running";
         storageState = "loading";
         errorCode = "";
         actionError = "";
@@ -74,7 +83,7 @@ Scope {
         atomicWrites: true
         blockWrites: false
         printErrors: false
-        onLoaded: templates.acceptLoaded(templateFile.text())
+        onLoaded: { templates.acceptLoaded(templateFile.text()); templates.settleReload(); }
         onLoadFailed: function(error) {
             if (templates.storageState === "saving") return;
             if (error === FileViewError.FileNotFound) {
@@ -85,6 +94,7 @@ Scope {
                 templates.storageState = "error";
                 templates.errorCode = "FILE_LOAD_FAILED";
             }
+            templates.settleReload();
         }
         onSaved: {
             if (templates.storageState !== "saving" || !templates.pendingDocument)

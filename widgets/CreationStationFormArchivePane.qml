@@ -61,7 +61,7 @@ Item {
         }
         ModeButton {
             id:refresh;anchors.right:parent.right;anchors.top:parent.top
-            width:65;height:24;textOnly:true;resetArtwork: true; labelText:"Refresh";labelFontSize:10
+            width:65;height:24;textOnly:true;resetArtwork: true; repeatLifecycle: pane.owner?.readLifecycle ?? null; labelText:"Refresh";labelFontSize:10
             interactive:!!pane.owner&&!pane.owner.busy
             onTriggered:pane.owner.read()
         }

@@ -37,7 +37,7 @@ Item {
         id:header;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;height:visible?20:0;visible:pane.height>=120;spacing:3
         GohuText {width:Math.max(0,parent.width-63);height:parent.height;text:"TYPOGRAPHY // "+pane.saved.length;
             color:Colors.white;font.pixelSize:9;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
-        ModeButton {width:60;height:20;textOnly:true;resetArtwork: true; labelText:"Refresh";labelFontSize:9
+        ModeButton {width:60;height:20;textOnly:true;resetArtwork: true; repeatLifecycle: pane.owner?.readLifecycle ?? null; labelText:"Refresh";labelFontSize:9
             interactive:!!pane.owner&&!pane.owner.busy;onTriggered:pane.owner.read()}
     }
     Row {

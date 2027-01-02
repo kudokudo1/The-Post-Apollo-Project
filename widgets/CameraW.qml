@@ -26,6 +26,21 @@ PanelWindow {
     property var hostedCleanupSurface: null
     property bool busy: false
     property string pendingAction: ""
+    property var readPhases: ({})
+    property bool readResponseStreamed: false
+    property bool readResponseExited: false
+    property int readResponseCode: -1
+    property string readResponseText: ""
+    function isReadAction(action) { return ["status","gallery","zoomStatus"].includes(action); }
+    function readLifecycle(action) { return {phase:readPhases[action] ?? "idle", progress:-1}; }
+    function setReadPhase(action, phase) {
+        if (isReadAction(action)) readPhases=Object.assign({},readPhases,{[action]:phase});
+    }
+    function settleReadResponse() {
+        if(!busy || !isReadAction(pendingAction) || !readResponseStreamed || !readResponseExited) return;
+        if(readResponseCode===0) consume(readResponseText);
+        else consume(JSON.stringify({ok:false,error:"BACKEND_PROCESS_UNAVAILABLE"}));
+    }
     property string activeView: "capture"
     property string feedback: "OPEN CAMERA // SELFIE, CAPTURE, GALLERY, ZOOM, MAGICK, OR MACHINE"
     property var statusReport: null
@@ -622,6 +637,10 @@ PanelWindow {
             return false;
         busy = true;
         pendingAction = action;
+        if(isReadAction(action)) {
+            setReadPhase(action,"running");
+            readResponseStreamed=false;readResponseExited=false;readResponseCode=-1;readResponseText="";
+        }
         feedback = "CAMERA // " + action.toUpperCase() + " REQUESTED";
         if(cameraTestTransport){cameraTestTransport.submit(action,argumentsList,(payload)=>camera.consume(JSON.stringify(payload)));return true;}
         cameraProcess.exec([
@@ -1700,12 +1719,14 @@ PanelWindow {
         let payload = null;
         try { payload = JSON.parse(String(raw || "").trim()); }
         catch (error) {
+            setReadPhase(action,"failure");
             feedback = "CAMERA // INVALID BACKEND RESPONSE";
             if (action === "capture")
                 menuOpen = true;
             return;
         }
         if (!payload || payload.ok !== true) {
+            setReadPhase(action,"failure");
             if (action === "zoomOpen" || action === "zoomActivate") {
                 zoomLaunchCheckTimer.stop();
                 zoomLaunchState = "FAILED";
@@ -1798,7 +1819,9 @@ PanelWindow {
                 });
             }
         } else if (action === "zoomStatus") {
+            if(typeof payload.available!=="boolean") {setReadPhase(action,"failure"); feedback="CAMERA // INVALID ZOOM STATUS";return;}
             zoomClientStatus = payload;
+            setReadPhase(action,"success");
             zoomSetupVisible = !payload.available;
             feedback = payload.available ? "ZOOM // CLIENT DETECTED // ACCOUNT UNVERIFIED"
                                          : "ZOOM // NOT INSTALLED // SETUP OPTIONS BELOW";
@@ -1846,7 +1869,9 @@ PanelWindow {
             }
             feedback = zoomLaunchMessage;
         } else if (action === "status") {
+            if(!Array.isArray(payload.videoDevices) || !payload.recording) {setReadPhase(action,"failure");feedback="CAMERA // INVALID TOOL STATUS";return;}
             statusReport = payload;
+            setReadPhase(action,"success");
             if(!webcamDevices.includes(webcamDevice))webcamDevice="";
             recording = payload.recording && payload.recording.recording === true;
             recordingMode = recording ? payload.recording.mode : "";
@@ -1879,6 +1904,8 @@ PanelWindow {
             pendingCaptureGalleryPath = String(payload.path || "");
             Qt.callLater(function() { camera.loadGallery(false, "gallery"); });
         } else if (action === "gallery") {
+            if(!Array.isArray(payload.files) || !Number.isSafeInteger(payload.total) || payload.total < 0
+                    || !Number.isSafeInteger(payload.page) || payload.page < 0) {setReadPhase(action,"failure");feedback="CAMERA // INVALID GALLERY RESPONSE";return;}
             const page = Number(payload.page || 0);
             galleryFiles = page > 0
                 ? galleryFiles.concat(payload.files || [])
@@ -1887,6 +1914,7 @@ PanelWindow {
             galleryTotal = Number(payload.total || 0);
             galleryHasMore = payload.hasMore === true;
             galleryScanTruncated = payload.truncated === true;
+            setReadPhase(action,"success");
             if (galleryRequestedView === "gallery" && page === 0 && pendingCaptureGalleryPath) {
                 const captureIndex = galleryFiles.findIndex(row => row.path === pendingCaptureGalleryPath);
                 pendingCaptureGalleryPath = "";
@@ -2146,10 +2174,20 @@ PanelWindow {
         id: cameraProcess
         running: false
         stdout: StdioCollector {
-            onStreamFinished: camera.consume(this.text)
+            onStreamFinished: {
+                if(camera.isReadAction(camera.pendingAction)) {
+                    camera.readResponseText=this.text;
+                    camera.readResponseStreamed=true;
+                    camera.settleReadResponse();
+                } else camera.consume(this.text);
+            }
         }
         onExited: function(code, status) {
             const action = camera.pendingAction;
+            if(camera.isReadAction(action)) {
+                camera.readResponseCode=code;camera.readResponseExited=true;
+                camera.settleReadResponse();return;
+            }
             // The collector normally clears pendingAction on a JSON result.
             // Missing interpreter/abrupt process failures must not wedge
             // all future buttons in a permanent busy state.
@@ -2253,6 +2291,8 @@ PanelWindow {
         persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
         onManagedGeometrySaveRequested:replace=>placement.save(replace)
         reloadSupported: true
+        reloadLoadingArtwork: camera.activeView === "capture" || camera.activeView === "webcam" || camera.activeView === "gallery"
+        reloadLoadingPhase: camera.readLifecycle(camera.activeView === "gallery"?"gallery":"status").phase
         reloadAvailable: camera.menuOpen && !camera.busy
                          && (camera.activeView === "capture" || camera.activeView === "webcam" || camera.activeView === "gallery")
         managedReloadAccessibleName: camera.activeView === "capture" || camera.activeView === "webcam"
@@ -2863,7 +2903,7 @@ PanelWindow {
                         ActionButton {
                             width: parent.width
                             height: 38
-                            repeatArtwork: true; label: "RECHECK ZOOM AFTER INSTALL"
+                            repeatArtwork: true; repeatLifecycle: camera.readLifecycle("zoomStatus"); label: "RECHECK ZOOM AFTER INSTALL"
                             labelPixelSize: 11
                             accentColor: Colors.yellow
                             available: !camera.busy
@@ -3172,7 +3212,7 @@ PanelWindow {
                             ActionButton {
                                 width: 84
                                 height: 32
-                                repeatArtwork: true; label: "REFRESH"
+                                objectName: "cameraGalleryRefresh"; repeatArtwork: true; repeatLifecycle: camera.readLifecycle("gallery"); label: "REFRESH"
                                 labelPixelSize: 10
                                 available: !camera.busy
                                 accentColor: Colors.cyan

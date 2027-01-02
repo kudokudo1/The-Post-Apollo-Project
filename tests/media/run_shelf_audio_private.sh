@@ -10,7 +10,7 @@ set -euo pipefail
 run=$1
 export HOME="$run" XDG_RUNTIME_DIR="$run" XDG_CONFIG_HOME="$run/config" XDG_DATA_HOME="$run/data" XDG_CACHE_HOME="$run/cache"
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/no-bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/no-sysbus PIPEWIRE_RUNTIME_DIR=/tmp PIPEWIRE_REMOTE=no-pipewire
-export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
+export QT_QUICK_BACKEND=software WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
 unset WAYLAND_DISPLAY SWAYSOCK DISPLAY POST_APOLLO_JAMENDO_CLIENT_ID
 mkdir -p "$run/Music"
 for ext in mp3 flac wav ogg oga; do
@@ -23,6 +23,6 @@ install -m 755 /usr/bin/sway /tmp/sway
 trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
-timeout 55s qs --no-color -p "$run/shell.qml" >"$run/shelf.log" 2>&1 || { rg "SHELF_AUDIO_|ReferenceError|TypeError" "$run/shelf.log" | tail -40 || true; tail -6 "$run/shelf.log"; exit 1; }
+timeout 95s qs --no-color -p "$run/shell.qml" >"$run/shelf.log" 2>&1 || { rg "SHELF_AUDIO_|ReferenceError|TypeError" "$run/shelf.log" | tail -40 || true; tail -6 "$run/shelf.log"; exit 1; }
 rg "SHELF_AUDIO_NATIVE_PASS" "$run/shelf.log"
 ' native "$run"

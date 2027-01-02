@@ -28,6 +28,10 @@ PanelWindow {
     signal sourceReturnRequested(var exact)
     readonly property bool desktopSaveIdle: !!disc && !sourceReturnPending && pilePickable && !inDiscTransfer
         && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running && !photoLookOpen
+    // A lower pile member can be stationary without being pointer-pickable.
+    readonly property bool loosePlacementIdle: !!disc && !sourceReturnPending && !desktopSaveHeld && !inDiscTransfer
+        && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running
+        && !photoLookOpen && upwardMouthY<=0 && downwardMouthY<=0
     signal desktopSaveRequested(var exact)
     property var output: null
     property var parkedOutput: null

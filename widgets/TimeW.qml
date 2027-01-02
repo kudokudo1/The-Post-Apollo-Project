@@ -500,7 +500,7 @@ PanelWindow {
                                WorldZoneSearch.MAX_ZONES, worldCountryIndex)
     readonly property bool navigationKeysAvailable:
         standardKeysAvailable && !worldSearchInput.activeFocus
-        && !MenuFocus.protectedFocus(timew.activeFocusItem)
+        && !MenuFocus.protectedFocus(timew.contentItem.Window.window?.activeFocusItem)
         && !converterSourcePicker.searchFocused
         && !converterTargetPicker.searchFocused
         && !mathZonePicker.searchFocused
@@ -2364,7 +2364,7 @@ PanelWindow {
     }
 
     function restoreKeyboardFocus() {
-        if (standardKeysAvailable && !MenuFocus.protectedFocus(timew.activeFocusItem))
+        if (standardKeysAvailable && !MenuFocus.protectedFocus(timew.contentItem.Window.window?.activeFocusItem))
             keyboardAnchor.forceActiveFocus();
     }
 

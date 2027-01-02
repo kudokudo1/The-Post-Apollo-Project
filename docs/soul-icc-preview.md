@@ -54,3 +54,19 @@ CMYK separation canvases remain on their existing exact profiled composite
 route (already derived from native separated channels); they are not
 reconstructed from RGB display samples. A loaded output ICC may differ from
 the actual display monitor profile; this stage targets standard sRGB display.
+
+
+### New Canvas // installed profiles
+
+New Canvas offers an offline catalog of common working RGB and print CMYK ICC
+families. sRGB remains the default without an external file. Available rows
+show the actual verified ICC name (including compatible profiles, never a
+claim of the proprietary original). The catalog checks only fixed local
+system package paths; absent or invalid profiles are disabled, and the
+existing Choose Local ICC option remains available. There is no installation,
+download, profile redistribution or ambient monitor-profile assignment.
+Each explicit selection carries its catalog ID and SHA-256. The canonical
+archive owner revalidates the exact bytes before staging an RGB attachment or
+creating genuine CMYK separations; a changed profile requires re-selection.
+CMYK print remains a separate exact-channel canvas, not an RGB profile alias.
+See the official CLIP STUDIO PAINT [New Canvas](https://help.clip-studio.com/en-us/manual_en/210_file/Creating_a_New_Canvas.htm) and [Preview of color profile](https://help.clip-studio.com/en-us/manual_en/210_file/Preview_of_color_profile.htm) manuals for the distinction.

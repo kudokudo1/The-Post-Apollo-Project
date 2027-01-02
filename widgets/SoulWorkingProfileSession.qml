@@ -43,6 +43,10 @@ Item {
         pending={mode:"display",boardId:boardId,profile:profile,uri:uri};notice="READING WORKING RGB ICC";worker.running=true;return true;
     }
     function chooseAssignment(){return assignable&&choose({mode:"assign",boardId:boardId,expected:profile?JSON.parse(JSON.stringify(profile)):null});}
+    function chooseNewCatalog(owner,choice,accepted){
+        if(!windowAvailable||busy||!rendererAvailable||!owner||!choice?.available||choice.space!=="RGB"||!/^([0-9a-f]{64})$/.test(choice.digest)||typeof accepted!=="function")return false;
+        pending={mode:"new",owner:owner,accepted:accepted,catalogProfile:{id:choice.id,digest:choice.digest}};notice="VERIFYING RGB CATALOG PROFILE";worker.running=true;return true;
+    }
     function chooseNew(owner,accepted){return rendererAvailable&&choose({mode:"new",owner:owner,accepted:accepted});}
     function choose(request){
         if(!windowAvailable||busy||!rendererAvailable)return false;
@@ -67,7 +71,7 @@ Item {
         stdinEnabled:true
         onStarted:if(root.pending){
             const q=root.pending;
-            write(JSON.stringify(q.mode==="display"?{mode:"working",uri:q.uri,expectedDigest:q.profile.digest}:{operation:"stage-working-profile",uri:q.uri})+"\n");
+            write(JSON.stringify(q.mode==="display"?{mode:"working",uri:q.uri,expectedDigest:q.profile.digest}:(q.catalogProfile?{operation:"stage-working-profile",catalogProfile:q.catalogProfile}:{operation:"stage-working-profile",uri:q.uri}))+"\n");
         }
         stdout:StdioCollector{id:reply}
         onExited:code=>{
@@ -80,6 +84,7 @@ Item {
                 root.result=value;root.notice="WORKING RGB // DISPLAY CONVERTED TO sRGB";return;
             }
             if(!root.document.validWorkingProfile(value.profile)||typeof value.source!=="string"||!value.source.startsWith("file:")){root.notice="WORKING ICC RECEIPT REFUSED";return;}
+            if(q.catalogProfile&&value.profile.digest!==q.catalogProfile.digest){root.notice="ICC CATALOG RECEIPT MISMATCH";return;}
             if(q.mode==="new"){q.accepted({profile:value.profile,source:value.source});root.notice="WORKING RGB READY FOR NEW CANVAS";return;}
             if(q.boardId!==root.boardId||!root.assignable||!root.document.setWorkingProfile(q.boardId,q.expected,value.profile,value.source)){root.notice="CANVAS CHANGED // ASSIGNMENT REFUSED";return;}
             root.notice="WORKING RGB ASSIGNED // NUMERICAL INK UNCHANGED";Qt.callLater(root.restore);

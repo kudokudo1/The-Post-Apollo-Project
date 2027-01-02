@@ -40,11 +40,16 @@ Item{
         if(CredenzaFilePicker.owns(archive))CredenzaFilePicker.cancel(archive,false);
         printSelecting=false;printRequest=null;notice="PRINT FILE SELECTION CANCELLED";if(notify)printCreated(false);return true;
     }
-    function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){
+    function createPrint(width,height,metadata,name,point,transparent=false,tiled=false,catalogProfile=null){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>(tiled?16000000:4194304)||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
         notice="";
         const exact={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
-        printRequest=exact;printSelecting=true;
+        printRequest=exact;
+        if(catalogProfile){
+            if(!catalogProfile.available||catalogProfile.space!=="CMYK"||!/^([0-9a-f]{64})$/.test(catalogProfile.digest)||!submit({operation:"create-print-cmyk",width:width,height:height,dpi:exact.metadata.dpi,ink:[0,0,0,0],transparent:transparent,tiled:tiled,catalogProfile:{id:catalogProfile.id,digest:catalogProfile.digest}})){printRequest=null;notice="PRINT CATALOG PROFILE REFUSED";return false;}
+            return true;
+        }
+        printSelecting=true;
         const admitted=CredenzaFilePicker.request(archive,{mode:"file",title:"CHOOSE LOCAL CMYK ICC PROFILE",extensions:["icc","icm"]},urls=>{
             if(!printSelecting||printRequest!==exact)return;
             printSelecting=false;
@@ -143,7 +148,8 @@ Item{
                 }else archive.notice="OPEN REJECTED // NO DOCUMENT CHANGE";
             }else if(submitted.request.operation==="create-print-cmyk"){
                 const q=archive.printRequest;archive.printRequest=null;
-                const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);
+                const exactProfile=!submitted.request.catalogProfile||result.image?.cmyk?.profileSha256===submitted.request.catalogProfile.digest;
+                const ok=!!q&&exactProfile&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
             }else if(submitted.request.operation==="stage-rgba-affine"){
                 archive.notice="RGBA AFFINE PREVIEW STAGED";archive.rgbaAffineStaged(submitted.printSerial,submitted.rgbaStep,result);

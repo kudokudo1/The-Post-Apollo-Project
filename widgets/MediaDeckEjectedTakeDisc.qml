@@ -7,6 +7,7 @@ import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
 import "MediaDeckLooseDiscWheel.js" as DiscWheel
+import "MediaDeckWrittenCdrPolicy.js" as Written
 
 // One passive, session-only desktop object. The source is only a reference:
 // no FileView, playback action, file operation, or export is attached to it.
@@ -500,7 +501,7 @@ PanelWindow {
                         galleryPrintEnabled: !!filePrint && String(source).endsWith("/"+MediaFormats.artworkName(filePrint.format)+".svg")
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
                         readonly property int printPixels: ["data-cdr","px9-data-cdr-written","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
-                        visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
+                        visible: !!layer.disc?.artwork && layer.disc?.kind !== "take" && !Written.metadata(layer.disc)
                         anchors.fill: parent
                         source: layer.disc?.artwork ?? ""
                         fillMode: Image.PreserveAspectFit
@@ -548,7 +549,7 @@ PanelWindow {
                     }
                     MediaDeckRecordedDiscFace {
                         anchors.fill: parent
-                        visible: layer.disc?.kind === "take"
+                        visible: (layer.disc?.kind === "take" || !!Written.metadata(layer.disc))
                         disc: visible ? layer.disc : null
                         pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
                         printName: visible ? "mediaDeckDesktopTakePrint" : ""

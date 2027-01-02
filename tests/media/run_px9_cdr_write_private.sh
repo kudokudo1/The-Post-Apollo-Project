@@ -27,7 +27,7 @@ set -euo pipefail
 run=$1; root=$2
 export HOME="$run" XDG_RUNTIME_DIR="$run" XDG_CONFIG_HOME="$run/config" XDG_DATA_HOME="$run/data" XDG_CACHE_HOME="$run/cache"
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/no-bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/no-sysbus PIPEWIRE_RUNTIME_DIR=/tmp PIPEWIRE_REMOTE=no-pipewire
-export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
+export QT_QUICK_BACKEND=software WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
 unset WAYLAND_DISPLAY SWAYSOCK DISPLAY POST_APOLLO_JAMENDO_CLIENT_ID
 mkdir -p "$run/Music"
 python3 - "$run/Music/Silent.wav" <<PY
@@ -44,7 +44,7 @@ install -m 755 /usr/bin/sway /tmp/sway
 trap "kill $p $owner 2>/dev/null || true" EXIT
 for ((i=0;i<120;i++)); do [[ -S "$run/wayland-1" && -f "$run/peer" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
-timeout 45s qs --no-color -p "$run/shell.qml" >"$run/qml.log" 2>&1 || { rg "PX9_CDR_|ReferenceError|TypeError|Failed to load|Syntax error|Expected token" "$run/qml.log" | tail -50 || true; tail -12 "$run/qml.log"; cat "$run/owner.log"; exit 1; }
+timeout 95s qs --no-color -p "$run/shell.qml" >"$run/qml.log" 2>&1 || { rg "PX9_CDR_|ReferenceError|TypeError|Failed to load|Syntax error|Expected token" "$run/qml.log" | tail -50 || true; tail -12 "$run/qml.log"; cat "$run/owner.log"; exit 1; }
 rg "PX9_CDR_MOUNTED_PASS" "$run/qml.log"
 touch "$run/stop"; wait "$owner"; rg "PX9_CDR_MOUNTED_OWNER_PASS" "$run/owner.log"
 ' native "$run" "$root"

@@ -54,10 +54,10 @@ ShellRoot {
         if (root.ticks % 10 === 0 && !btn) {
             const labels=[]
             openLabels(pane,labels)
-            console.log("CAPTION_OPEN_LABELS "+JSON.stringify(labels))
+            console.info("CAPTION_OPEN_LABELS "+JSON.stringify(labels))
         }
         if (root.ticks % 10 === 0)
-            console.log("CAPTION_GEOMETRY "+JSON.stringify({
+            console.info("CAPTION_GEOMETRY "+JSON.stringify({
                 name:name, paneVisible:pane.visible, paneWidth:pane.width,
                 paneHeight:pane.height, windowVisible:win.visible, windowWidth:win.width,
                 buttonFound:!!btn, buttonVisible:btn?btn.visible:false,
@@ -85,7 +85,7 @@ ShellRoot {
             break
         }
         const pt=btn.mapToItem(win.contentItem,btn.width/2,btn.height/2)
-        console.log(marker+" // x="+Math.round(pt.x)+" y="+Math.round(pt.y))
+        console.info(marker+" // x="+Math.round(pt.x)+" y="+Math.round(pt.y))
         return true
     }
     Timer {
@@ -101,7 +101,7 @@ ShellRoot {
             else if (root.stage===1 && root.ids===1
                     && root.ready(details,"TELEGRAM","TELEGRAM_READY")) root.stage=2
             else if (root.stage===2 && root.telegrams===1) {
-                console.log("CONNECTIONS_OPEN_CAPTION_NATIVE_PASS // exact destination signals only")
+                console.info("CONNECTIONS_OPEN_CAPTION_NATIVE_PASS // exact destination signals only")
                 Qt.quit()
             }
         }

@@ -47,6 +47,13 @@ class MouseSettingsMount(unittest.TestCase):
         for parent in ("root.controlsHost??body","root.profileHost??body","root.profileActionsHost??body"):
             self.assertIn(parent,button)
         self.assertIn('onPanelVisibleChanged:if(!panelVisible)cancelLearn()',button)
+        # Refresh artwork is bound to original query retirement, not a
+        # network timer, draft mutation, native learning or apply request.
+        self.assertIn('endpointScanBusy:scan.running||endpointScanPhase==="running"',button)
+        self.assertIn("if(endpointScanBusy||dirty||pendingDocument)return false;",button)
+        self.assertIn('root.endpointScanPhase=code===0&&status===0&&root.queryState==="ready"?"success":"failure"',button)
+        self.assertIn("available:!root.endpointScanBusy&&!root.dirty&&!root.pendingDocument",button)
+        self.assertIn("onLeftClicked:root.refresh()",button)
 
     def test_placeholders_not_overlapping_live_mouse(self):
         # Two middle-bay "SECTION RESERVED" labels should be absent for Mouse.

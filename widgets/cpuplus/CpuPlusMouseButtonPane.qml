@@ -42,6 +42,10 @@ Item {
     property int nativeExitCode:-1
     property string message:"SELECT A PHYSICAL MOUSE AND EXACT ENDPOINT"
     property string queryState:"idle"
+    // Read-only endpoint scan presentation; keep accepted packet and normal
+    // process retirement separate from protected Learn / Save / Apply.
+    property string endpointScanPhase:"idle"
+    readonly property bool endpointScanBusy:scan.running||endpointScanPhase==="running"
     readonly property string reviewCode:Policy.preview(rows,group)
     readonly property bool savedProfile:!!document.profiles.find(p=>p.key===groupKey)&&!dirty
     readonly property var applyOwner:MouseButtonProfileApplyOwner
@@ -50,7 +54,9 @@ Item {
     readonly property bool dirty:JSON.stringify(rows)!==JSON.stringify(document.profiles.find(p=>p.key===groupKey)?.rows??[])
     implicitHeight:body.implicitHeight
     function refresh(){
-        cancelLearn();groups=[];groupKey="";endpointId="";rows=[];queryState="reading";scan.running=true;
+        if(endpointScanBusy||dirty||pendingDocument)return false;
+        cancelLearn();groups=[];groupKey="";endpointId="";rows=[];queryState="reading";
+        endpointScanPhase="running";scan.running=true;return true;
     }
     function selectGroup(key){
         if(!groups.some(g=>g.key===key&&g.unique)||dirty||learning||pendingDocument)return false;
@@ -119,7 +125,10 @@ Item {
             try{const value=JSON.parse(text);if(value.version!==1||value.status!=="ready"||!Array.isArray(value.groups))throw Error("inventory");root.groups=value.groups;root.queryState="ready";}
             catch(_){root.queryState="unavailable";root.groups=[];}
         }}
-        onExited:(code,status)=>{if(code!==0||root.queryState==="reading")root.queryState="unavailable";}
+        onExited:(code,status)=>{
+            if(code!==0||status!==0||root.queryState==="reading")root.queryState="unavailable";
+            root.endpointScanPhase=code===0&&status===0&&root.queryState==="ready"?"success":"failure";
+        }
     }
     Process{
         id:nativeWorker;running:false
@@ -169,7 +178,13 @@ Item {
         GohuText{width:parent.width;text:"BUTTONS // CONFIGURE CONTROL";color:Colors.cyan;font.pixelSize:12;wrapMode:Text.Wrap}
         GohuText{width:parent.width;text:root.group?.name??"SELECT A PHYSICAL MOUSE IN THE CATALOG";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
         GohuText{width:parent.width;text:root.endpoint?.name??"SELECT AN EXACT ENDPOINT";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
-        ActionButton{objectName:"cpuMouseButtonRefresh";width:parent.width;height:30;label:"REFRESH ENDPOINTS";available:!scan.running&&!root.dirty&&!root.pendingDocument;onLeftClicked:root.refresh();}
+        LoadingActionButton {
+            objectName:"cpuMouseButtonRefresh";width:parent.width;height:30;label:"REFRESH ENDPOINTS"
+            loadingPhase:root.endpointScanBusy?"running":root.endpointScanPhase
+            unavailableOpacity:root.endpointScanBusy?1:.34
+            available:!root.endpointScanBusy&&!root.dirty&&!root.pendingDocument
+            onLeftClicked:root.refresh()
+        }
         GohuText{width:parent.width;text:Policy.slots[root.selectedSlot]+" // "+(root.selectedRow()?root.selectedRow().kind+" "+root.selectedRow().code:"UNLEARNED");color:Colors.white;font.pixelSize:11;wrapMode:Text.Wrap}
         ActionButton{objectName:"cpuMouseButtonLearn";width:parent.width;height:32;label:root.endpoint?.incarnation>0?"LEARN PHYSICAL CONTROL":"LEARN ONE CONTROL";available:!!root.endpoint&&!root.learning&&!root.nativePending&&!root.pendingDocument;onLeftClicked:root.beginLearn()}
         FocusScope{

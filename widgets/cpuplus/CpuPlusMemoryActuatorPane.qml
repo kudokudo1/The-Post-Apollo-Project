@@ -60,6 +60,7 @@ Item {
         scheduleScan();
     }
     property string status: "READING"
+    readonly property string readPhase: status==="READING"?"running":status==="OBSERVED"?"success":"failure"
     property bool received: false
     property bool exited: false
     property bool exitOk: false
@@ -473,7 +474,7 @@ Item {
                 idleBorderColor: Colors.orange
                 width: 68
                 height: parent.height
-                repeatArtwork: true; label: "REFRESH"
+                repeatArtwork: true; repeatLifecycle: ({phase:root.readPhase,progress:-1}); label: "REFRESH"
                 contentPadding: 2
                 available: sharedHeader.canRefresh
                 onLeftClicked: sharedHeader.refreshRequested()
@@ -1149,13 +1150,13 @@ Item {
                             id: priorityRefresh
                             width: 78
                             height: parent.height
-                            repeatArtwork: true; label: "REFRESH"
+                            repeatArtwork: true; repeatLifecycle: ({phase:root.readPhase,progress:-1}); label: "REFRESH"
                             accentColor: Colors.yellow
                             idleFillColor: Colors.yellow
                             idleForegroundColor: Colors.magenta
                             idleBorderColor: Colors.orange
                             contentPadding: 2
-                            available: !probe.running
+                            available: !probe.running && root.status!=="READING"
                             onLeftClicked: root.refresh()
                         }
                     }

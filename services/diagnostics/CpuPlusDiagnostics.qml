@@ -35,6 +35,7 @@ Scope {
     readonly property var archiveRows: archive.rows
     readonly property string archiveStatus: archive.status
     readonly property bool archiveBusy: archive.busy
+    readonly property string archiveReadPhase: archive.readPhase
     DiagnosticReportArchive { id: archive }
     // One durable catalog owner across demand-loaded diagnostic views.
     DiagnosticWorkflowStore {

@@ -9,6 +9,7 @@ Scope {
     property var rows: []
     property string status: "NOT LOADED"
     property bool busy: false
+    property string readPhase: "idle"
     property bool faulted: false
     property bool stdoutSeen: false
     property bool exitSeen: false
@@ -27,6 +28,7 @@ Scope {
         exitOk = false;
         busy = true;
         status = request.action === "save" ? "SAVING" : "LOADING";
+        readPhase=request.action==="list"?"running":"idle";
         deadline.restart();
         worker.exec(["/usr/bin/timeout", "--kill-after=2s", "10s", "/usr/bin/python3",
                      "-I", "-B", Quickshell.shellPath("scripts/cpuplus_diagnostic_archive.py")]);
@@ -49,6 +51,7 @@ Scope {
             rows = [];
             status = "FAILED // NOT CONFIRMED";
         }
+        if(submitted?.action==="list")readPhase=accepted!==null?"success":"failure";
         submitted = null;
         output = "";
         frame = "";
@@ -63,6 +66,7 @@ Scope {
             store.faulted = true;
             store.busy = false;
             store.rows = [];
+            if(store.submitted?.action==="list")store.readPhase="failure";
             store.submitted = null;
             store.output = "";
             store.frame = "";

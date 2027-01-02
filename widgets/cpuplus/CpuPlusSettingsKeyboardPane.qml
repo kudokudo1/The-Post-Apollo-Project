@@ -289,7 +289,7 @@ Item {
                 ActionButton {
                     width: parent.width
                     height: 32
-                    repeatArtwork: true; label: "REFRESH CONFIG STATUS"
+                    repeatArtwork: true; repeatLifecycle: ({phase:KeyboardLockSettings.inspectReadPhase,progress:-1}); label: "REFRESH CONFIG STATUS"
                     labelPixelSize: 10
                     accentColor: Colors.magenta
                     available: !KeyboardLockSettings.inspecting && !KeyboardLockSettings.applying

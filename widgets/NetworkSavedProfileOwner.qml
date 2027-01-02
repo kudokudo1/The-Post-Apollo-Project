@@ -27,15 +27,19 @@ Item {
     property bool exited:false
     property bool outputSeen:false
     property bool exitOk:false
+    property string hotspotReadPhase:"idle"
     readonly property bool busy:pending!==null
     signal settled(bool ok,var result,string action)
     function submit(request) {
         if(busy||worker.running||!request)return false
         pending=JSON.parse(JSON.stringify(request))
+        if(pending.action==="hotspot-list")hotspotReadPhase="running"
+        else if(pending.action.startsWith("hotspot-"))hotspotReadPhase="idle"
+        const exactPending=pending
         notice="WAITING FOR NETWORKMANAGER..."
         exited=false;outputSeen=false;exitOk=false
         deadline.restart()
-        if(transport)transport.submit(pending,result=>owner.finish(result))
+        if(transport)transport.submit(pending,result=>{if(owner.pending===exactPending)owner.finish(result)})
         else worker.running=true
         return true
     }
@@ -86,6 +90,7 @@ Item {
                 if(ok)hotspotProfiles=hotspotProfiles.filter(r=>r.id!==row.id).concat([row]);
             }
             if(ok)hotspotDevices=result.devices;
+            if(request.action==="hotspot-list")hotspotReadPhase=ok?"success":"failure";
             hotspotUnknown=!ok;
             hotspotNotice=typeof result?.notice==="string"?result.notice:"HOTSPOT OUTCOME UNKNOWN // REFRESH";
             notice=hotspotNotice;settled(ok,result,request.action);return;

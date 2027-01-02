@@ -22,6 +22,9 @@ Column {
     property var observation: null
     property string targetAlgorithm: ""
     property string feedback: "SELECT ACTIVE ZRAM"
+    property string readPhase: "idle"
+    property string readDevice: ""
+    property real readSize: 0
     property bool received: false
     property bool exited: false
     property bool exitOk: false
@@ -34,8 +37,9 @@ Column {
         targetAlgorithm = "";
     }
     onSampleChanged: {
-        if (sample && selectedDevice && !selectionLive) {
+        if (selectedDevice && !selectionLive) {
             invalidate();
+            readPhase = readPhase==="running"?"cancelled":"idle";
             feedback = "DEVICE CHANGED // RESELECT";
             selectedDevice = "";
             selectedSize = 0;
@@ -43,10 +47,11 @@ Column {
     }
     onOperationBusyChanged: if (operationBusy) {
         invalidate();
+        readPhase = readPhase==="running"?"cancelled":"idle";
         feedback = "OPERATION // REFRESH REQUIRED";
     }
     function selectDevice(name) {
-        if (!visible || operationBusy || reader.running) return;
+        if (!visible || operationBusy || reader.running || readPhase==="running") return;
         const row = devices.find(entry => entry.name === name);
         if (!row) return;
         selectedDevice = row.name;
@@ -55,20 +60,26 @@ Column {
     }
     function refresh() {
         const path = Policy.algorithmPath(selectedDevice);
-        if (!visible || operationBusy || reader.running || !selectionLive || !path) return;
+        if (!visible || operationBusy || reader.running || readPhase==="running" || !selectionLive || !path) return;
         invalidate();
         received = false;
         exited = false;
         exitOk = false;
         raw = "";
         feedback = "READING";
+        readDevice=selectedDevice;readSize=selectedSize;readPhase="running";
         reader.command = ["/usr/bin/cat", path];
         reader.running = true;
     }
     function finish() {
         if (!received || !exited) return;
-        observation = exitOk && selectionLive && !operationBusy
+        // The process result belongs to the exact selected device/size at admission.
+        // Existing synthetic fixture calls finish() for a preview without launching a read.
+        const exact=readDevice==="" || (selectedDevice===readDevice&&selectedSize===readSize&&readPhase==="running")
+        observation = exitOk && selectionLive && !operationBusy && exact
             ? Policy.parseAlgorithms(raw) : null;
+        if(readPhase==="running")readPhase=observation?"success":"failure";
+        readDevice="";readSize=0;
         targetAlgorithm = observation ? observation.actual : "";
         feedback = observation ? "OBSERVED // EXPLICIT READ" : "ALGORITHMS UNAVAILABLE";
         raw = "";
@@ -134,15 +145,16 @@ Column {
         }
         ActionButton {
             id: refreshButton
+            objectName: "cpuplusZramRefresh"
             width: 76
             height: parent.height
-            repeatArtwork: true; label: "REFRESH"
+            repeatArtwork: true; repeatLifecycle: ({phase:root.readPhase,progress:-1}); label: "REFRESH"
             accentColor: Colors.yellow
             idleFillColor: Colors.yellow
             idleForegroundColor: Colors.magenta
             idleBorderColor: Colors.orange
             contentPadding: 2
-            available: root.selectionLive && !root.operationBusy && !reader.running
+            available: root.selectionLive && !root.operationBusy && !reader.running && root.readPhase!=="running"
             onLeftClicked: root.refresh()
         }
     }

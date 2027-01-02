@@ -8,6 +8,8 @@ Scope {
     property var outputs: []
     property string statusText: "Refresh to read Sway displays"
     property bool busy: false
+    property string readPhase: "idle"
+    property bool readRetiring: false
     readonly property bool previewAvailable: false
     readonly property bool previewActive: false
     readonly property int previewRemainingSeconds: 0
@@ -19,8 +21,9 @@ Scope {
     property string response: ""
 
     function refresh() {
-        if (busy || reader.running) return false;
+        if (busy || readRetiring || reader.running) return false;
         busy = true;
+        readPhase = "running";
         statusText = "Reading Sway displays…";
         outputs = [];
         exitSeen = false;
@@ -52,9 +55,11 @@ Scope {
                 throw Error("invalid sample");
             outputs = sample.outputs;
             statusText = outputs.length > 0 ? "Sway displays updated" : "No active Sway displays";
+            readPhase = "success";
         } catch (_) {
             outputs = [];
             statusText = "Sway display inventory unavailable";
+            readPhase = "failure";
         } finally {
             response = "";
         }
@@ -64,9 +69,11 @@ Scope {
         interval: 4000
         running: owner.busy
         onTriggered: {
+            owner.readRetiring=true;
             owner.busy = false;
             owner.response = "";
             owner.statusText = "Sway display inventory timed out";
+            owner.readPhase = "failure";
             reader.running = false;
         }
     }
@@ -78,6 +85,7 @@ Scope {
             Quickshell.shellPath("services/display/SwayDisplayInventory.py")]
         stdout: StdioCollector {
             onStreamFinished: {
+                if(owner.readRetiring){owner.streamSeen=true;if(owner.exitSeen)owner.readRetiring=false;return;}
                 if (!owner.busy) return;
                 owner.response = this.text;
                 owner.streamSeen = true;
@@ -85,6 +93,7 @@ Scope {
             }
         }
         onExited: function(code, status) {
+            if(owner.readRetiring){owner.exitSeen=true;if(owner.streamSeen)owner.readRetiring=false;return;}
             if (!owner.busy) return;
             owner.exitCode = status === 0 ? code : -1;
             owner.exitSeen = true;

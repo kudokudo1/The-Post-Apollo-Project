@@ -100,6 +100,11 @@ function mock(options = {}) {
         activeRead: null,
         activeWatchdog: null,
         readGeneration: 0,
+        readLife: {
+            busy:false,phase:"idle",ticket:null,generation:0,
+            begin(scope){assert.equal(this.busy,false);this.ticket={scope,generation:++this.generation};this.busy=true;this.phase="running";return this.ticket;},
+            complete(ticket,outcome){assert.strictEqual(ticket,this.ticket);assert.equal(this.busy,true);this.phase=outcome;this.busy=false;this.ticket=null;},
+        },
         nativeReaderPath: "/usr/libexec/post-apollo/hospital/hospital-room-read",
         notifications: 0,
         doctorsRefreshed: function() { scope.notifications++; },
@@ -185,6 +190,7 @@ function unpublished(h, priorNotifications = 0) {
     assert.equal(h.scope.loaded, false);
     assert.equal(h.scope.listResponseAccepted, false);
     assert.equal(h.scope.refreshing, true);
+    assert.equal(h.scope.readLife.phase,"running");
     assert.equal(h.scope.notifications, priorNotifications,
         "UNVERIFIED_REFRESH_EMITTED_NEW_NOTIFICATION");
 }
@@ -210,6 +216,7 @@ for (const sequence of orders) {
     unpublished(h);
     const job = commit(h, 0, events, sequence);
     assert.equal(h.scope.loaded, true);
+    assert.equal(h.scope.readLife.phase,"success");
     assert.equal(h.scope.doctors[0].id, "doctor-fixture");
     assert.equal(h.scope.notifications, 1);
     assert.equal(h.timers.length, 1);
@@ -242,6 +249,7 @@ for (const [label, override] of [
             [kind, Object.hasOwn(override, kind) ? override[kind] : val]);
         commit(h, 0, responses, sequence);
         assert.equal(h.scope.loaded, false, label);
+        assert.equal(h.scope.readLife.phase,"failure",label);
         assert.equal(h.scope.doctors.length, 0, label);
         assert.equal(h.scope.refreshing, false, label);
         assert.ok(h.scope.lastError, label);
@@ -329,6 +337,7 @@ for (const opts of [
     assert.equal(h.scope.refreshing, false);
     assert.equal(h.scope.activeRead, null);
     assert.match(h.scope.lastError, /(START FAILED|WATCHDOG UNAVAILABLE)/);
+    assert.equal(h.scope.readLife.phase,"failure");
     assert.equal(h.scope.activeWatchdog, null);
     h.later.forEach(fn => fn());
     assert.ok(h.jobs.every(job => job.destroyed),
@@ -350,6 +359,7 @@ for (const omit of ["stdout", "stderr", "exit"]) {
     assert.equal(job.running, false);
     assert.equal(h.scope.doctors.length, 0);
     assert.match(h.scope.lastError, /TIMED OUT/);
+    assert.equal(h.scope.readLife.phase,"failure");
     // Missing callback from retired process after retry starts is refused.
     assert.equal(h.scope.refresh(), true);
     assert.equal(h.deliver(job, omit, omit === "exit" ? [0, 0] : ""), false);

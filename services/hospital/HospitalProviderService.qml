@@ -7,7 +7,8 @@ Scope {
 
     property var providers: []
     property bool loaded: false
-    property bool refreshing: false
+    readonly property bool refreshing: providerRead.busy
+    readonly property alias readLifecycle: providerRead.lifecycle
     property string lastError: ""
     property string lastRefreshedAt: ""
 
@@ -89,69 +90,31 @@ Scope {
     }
 
     function refresh() {
-        if (refreshing || providerProcess.running)
+        if (!providerRead.available)
             return false;
 
-        refreshing = true;
         lastError = "";
-
-        providerProcess.exec(pxArgs([
+        return providerRead.read("provider-directory",pxArgs([
             "agent",
             "providers",
             "--json"
         ]));
-        return true;
     }
 
-    Process {
-        id: providerProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-
-                try {
-                    const result = JSON.parse(body || "[]");
-
-                    if (!Array.isArray(result))
-                        throw new Error("PX agent providers returned non-array data");
-
-                    root.providers = result.map(function(row) {
-                        return root.normalizeProvider(row);
-                    }).filter(function(row) {
-                        return !!row.id;
-                    });
-                    root.lastError = "";
-                } catch (error) {
-                    root.providers = [];
-                    root.lastError = root.compactPxError(
-                        body || error,
-                        "HOSPITAL PROVIDERS"
-                    );
-                }
-            }
+    HospitalRoomListRead{
+        id:providerRead
+        validateRows:function(rows,scope){
+            const ids=rows.map(row=>String((row||{}).id||"").trim());
+            if(ids.some(id=>!id)||new Set(ids).size!==ids.length)
+                throw Error("INVALID PROVIDER DIRECTORY IDENTITY");
+            return rows;
         }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(
-                        detail,
-                        "HOSPITAL PROVIDERS"
-                    );
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.refreshing = false;
-            root.loaded = true;
-            root.lastRefreshedAt = new Date().toLocaleString();
-
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX AGENT PROVIDERS EXIT " + String(code);
-
+        onSettled:function(scope,success,rows,error) {
+            if(scope!=="provider-directory")return;
+            root.providers=success?rows.map(row=>root.normalizeProvider(row)).filter(row=>!!row.id):[];
+            root.lastError=success?"":root.compactPxError(error,"HOSPITAL PROVIDERS");
+            root.loaded=success;
+            root.lastRefreshedAt=success?new Date().toLocaleString():"";
             root.providersRefreshed();
         }
     }

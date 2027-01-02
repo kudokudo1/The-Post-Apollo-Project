@@ -452,6 +452,18 @@ PanelWindow {
         return true;
     }
 
+    // These are the already existing registry refresh routes used by the
+    // registered-worker and staffing views. They expose read receipts, not
+    // authority or an additional invocation.
+    function hospitalRegistryReloadRoutes(includeProvider) {
+        const routes=[
+            {life:responsibilityService.readLifecycle,invoke:function(){return responsibilityService.refreshDurableGraph();}},
+            {life:doctorService.readLifecycle,invoke:function(){if(!doctorService.refreshing)return doctorService.refresh();return false;}}
+        ];
+        if(includeProvider)routes.push({life:providerService.readLifecycle,invoke:function(){if(!providerService.refreshing)return providerService.refresh();return false;}});
+        return routes;
+    }
+
     function openRoomReports() {
         if (!root.selectedRoomTeam)
             return false;
@@ -6495,6 +6507,7 @@ PanelWindow {
 
                 HospitalWorkforceManagerView {
                     id: inlineWorkforceManager
+                    registryReloadRoutes: root.hospitalRegistryReloadRoutes(false)
                     width: parent.width
                     active: root.menuOpen && root.workforceRosterVisible
                         && root.workforceManagerExpanded
@@ -7561,6 +7574,7 @@ PanelWindow {
 
         HospitalRegisteredWorkerView {
             id: registeredWorkerView
+            registryReloadRoutes: root.hospitalRegistryReloadRoutes(true)
             z: 700
             visible: root.operationsSurface === "registeredWorker"
             active: visible

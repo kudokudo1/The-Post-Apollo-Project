@@ -47,6 +47,11 @@ Column {
     property bool sessionsLoaded: false
     property string registryError: ""
     property bool registryBusy: false
+    property var registryReloadRoutes:null
+    HospitalReadAggregate {
+        id:staffReload
+        currentScope:root.active&&root.mode==="STAFFING"?JSON.stringify([root.mode,root.selectedRoomId]):""
+    }
     property string suggestedRepository: ""
     property bool roomOwnerManuallyEdited: false
     property bool roomRepositoryManuallyEdited: false
@@ -571,14 +576,20 @@ Column {
     }
     function refreshStaffing() {
         root.staffingReviewKey = "";
-        if (!root.active || root.mode !== "STAFFING")
+        if (!root.active || root.mode !== "STAFFING" || staffReload.busy)
             return false;
-        const assignmentsRequested = staffingAssignments.refresh();
-        root.rosterRefreshRequested();
-        if (root.providerService && !root.providerService.refreshing)
-            root.providerService.refresh();
-        return assignmentsRequested;
+        const before=staffingAssignments.readLifecycle.generation;
+        const routes=[];
+        if(root.selectedRoomId)routes.push({life:staffingAssignments.readLifecycle,invoke:function(){return staffingAssignments.refresh();}});
+        else staffingAssignments.refresh();
+        if(Array.isArray(root.registryReloadRoutes))routes.push(...root.registryReloadRoutes);
+        else routes.push({life:null,invoke:function(){root.rosterRefreshRequested();}});
+        if(root.providerService)
+            routes.push({life:root.providerService.readLifecycle,invoke:function(){if(!root.providerService.refreshing)return root.providerService.refresh();return false;}});
+        staffReload.invoke(routes);
+        return staffingAssignments.readLifecycle.generation!==before;
     }
+
     function verifySelectedBed() {
         root.staffingReviewKey = "";
         if (!root.active || root.mode !== "STAFFING"
@@ -2166,9 +2177,12 @@ Column {
                 width: (parent.width - 12) / 3
                 height: 30
                 repeatArtwork: true; label: "REFRESH"
+                objectName:"hospitalStaffingReload"
+                repeatLifecycle: staffReload.lifecycle
                 accent: Colors.cyan
                 contentGlowEnabled: false
-                enabledAction: root.active && !root.registryBusy
+                enabledAction: root.active && !root.registryBusy && !staffReload.busy
+                    && !staffingAssignments.loading && (!root.providerService||!root.providerService.refreshing)
                 onTriggered: root.refreshStaffing()
             }
             HospitalActionButton {

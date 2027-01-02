@@ -9,7 +9,8 @@ Scope {
     property string roomId: ""
     property string requestedRoomId: ""
     property var messages: []
-    property bool loading: false
+    readonly property bool loading: readProcess.busy
+    readonly property alias readLifecycle: readProcess.lifecycle
     property string lastError: ""
     property bool refreshQueued: false
     property int messageLimit: 100
@@ -19,25 +20,23 @@ Scope {
     function refresh() {
         const wanted = String(root.roomId || "").trim();
         if (!wanted) {
-            if (!readProcess.running) {
+            if (!loading) {
                 messages = [];
                 lastError = "";
-                loading = false;
             } else {
                 refreshQueued = true;
             }
             return false;
         }
-        if (readProcess.running) {
+        if (!readProcess.available) {
             refreshQueued = true;
             return false;
         }
         requestedRoomId = wanted;
         messages = [];
         lastError = "";
-        loading = true;
         refreshQueued = false;
-        readProcess.exec([
+        return readProcess.read(wanted,[
             "bash",
             "-lc",
             'px="$HOME/.local/share/post-apollo-dev-runtime/bin/px"; '
@@ -48,49 +47,26 @@ Scope {
             "--limit", String(Math.max(1, Math.min(100, messageLimit))),
             "--json"
         ]);
-        return true;
     }
 
     onRoomIdChanged: refresh()
 
-    Process {
-        id: readProcess
-        property string outputText: ""
-        property string errorText: ""
-
-        stdout: StdioCollector {
-            onStreamFinished: readProcess.outputText = this.text
+    HospitalRoomListRead {
+        id:readProcess
+        validateRows:function(rows,scope){
+            if(rows.some(row=>String((row||{}).roomId||"")!==scope))
+                throw Error("ROOM MESSAGES // FOREIGN ROOM");
+            return rows;
         }
-        stderr: StdioCollector {
-            onStreamFinished: readProcess.errorText = this.text
-        }
-
-        onExited: function(code, exitStatus) {
-            const requested = root.requestedRoomId;
-            root.requestedRoomId = "";
-            root.loading = false;
-            if (requested === String(root.roomId || "").trim()) {
-                if (Number(code) !== 0) {
-                    root.lastError = String(readProcess.errorText
-                        || "PX HOSPITAL MESSAGES EXIT " + code).trim().slice(0, 260);
-                } else {
-                    try {
-                        const result = JSON.parse(String(readProcess.outputText || "[]"));
-                        if (!Array.isArray(result))
-                            throw new Error("ROOM MESSAGES // EXPECTED ARRAY");
-                        root.messages = result;
-                        root.lastError = "";
-                    } catch (error) {
-                        root.lastError = "ROOM MESSAGES // " + String(error);
-                    }
-                }
+        onSettled:function(requested,success,rows,error) {
+            root.requestedRoomId="";
+            if(requested === String(root.roomId || "").trim()) {
+                root.messages=rows;
+                root.lastError=success?"":"ROOM MESSAGES // "+String(error).slice(0,260);
                 root.refreshed();
             }
-            readProcess.outputText = "";
-            readProcess.errorText = "";
-            if (root.refreshQueued || requested !== String(root.roomId || "").trim()) {
-                root.refreshQueued = false;
-                Qt.callLater(function() { root.refresh(); });
+            if(root.refreshQueued || requested!==String(root.roomId||"").trim()) {
+                root.refreshQueued=false;Qt.callLater(root.refresh);
             }
         }
     }

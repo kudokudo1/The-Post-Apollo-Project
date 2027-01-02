@@ -23,6 +23,15 @@ Item {
     property string viewMode: "continuity"
     property bool runtimeStatusVerified: false
     property string actionError: ""
+    property var registryReloadRoutes:null
+    readonly property bool workerReloadAvailable: !workerReload.busy && !transcript.loading
+        && (root.viewMode!=="continuity" || !continuityView.readLifecycle.busy)
+        && (!sessionMatches || !runtime.refreshing)
+        && (!Array.isArray(registryReloadRoutes) || !registryReloadRoutes.some(route=>route.life&&route.life.busy))
+    HospitalReadAggregate{
+        id:workerReload
+        currentScope:root.active?JSON.stringify([root.pinnedRoomId,root.pinnedSessionId,root.viewMode]):""
+    }
 
     // Explicit PREVIEW selection, never an active worker attachment.
     property var availableDoctors: []
@@ -173,18 +182,30 @@ Item {
             Qt.callLater(function() { roomLifecycle.refresh(); });
     }
 
-    function reload() {
-        if (!active)
+    function reload(track) {
+        if (!active || workerReload.busy)
             return;
         runtimeStatusVerified = false;
         actionError = "";
-        if (pinnedRoomId)
-            transcript.refresh();
-        if (root.viewMode === "continuity")
-            continuityView.refresh();
-        if (sessionMatches)
-            runtime.refresh();
-        refreshRequested();
+        // View opening keeps the previous automatic read scheduling.
+        // Only the explicitly activated cap owns the aggregate receipt.
+        if(track===false){
+            if(pinnedRoomId)transcript.refresh();
+            if(root.viewMode==="continuity")continuityView.refresh();
+            if(sessionMatches)runtime.refresh();
+            refreshRequested();
+            return;
+        }
+        const routes=[];
+        if(pinnedRoomId)
+            routes.push({life:transcript.readLifecycle,invoke:function(){return transcript.refresh();}});
+        if(root.viewMode==="continuity")
+            routes.push({life:continuityView.readLifecycle,invoke:function(){return continuityView.refresh();}});
+        if(sessionMatches)
+            routes.push({life:runtime.readLifecycle,invoke:function(){return runtime.refresh();}});
+        if(Array.isArray(registryReloadRoutes))routes.push(...registryReloadRoutes);
+        else routes.push({life:null,invoke:function(){refreshRequested();}});
+        workerReload.invoke(routes);
     }
 
     function openAttachmentPreview() {
@@ -300,7 +321,7 @@ Item {
             attachmentArmKey = "";
             attachmentSessionId = "";
             attachmentOutcome = "";
-            reload();
+            reload(false);
             // The Room's existing attachment preview owns the real PX
             // capability/authority gate. Preset choices only; never CONFIRM.
             if (initialMode === "attachPreview") {
@@ -461,6 +482,9 @@ Item {
             height: 27
             label: "REFRESH"
             compactIcon: "↻"
+            objectName: "hospitalWorkerReload"
+            repeatLifecycle: workerReload.lifecycle
+            enabledAction: root.workerReloadAvailable
             accent: Colors.cyan
             onTriggered: root.reload()
         }
@@ -627,6 +651,7 @@ Item {
 
         HospitalRoomContinuityView {
             id: continuityView
+            registryReloadRoutes: root.registryReloadRoutes
             anchors.fill: parent
             active: root.active && root.viewMode === "continuity"
                 && root.roomMatches

@@ -8,6 +8,11 @@ import "../services/hospital/HospitalRoomSuccessorPreviewPolicy.js" as Successor
 Item {
     id: root
     property bool active: false
+    property var reloadRoutes:null
+    HospitalReadAggregate{
+        id:successorReload
+        currentScope:root.active?root.roomId:""
+    }
     property string roomId: ""
     property var overview: ({})
     property var snapshot: ({})
@@ -137,10 +142,16 @@ Item {
                     height: 27
                     label: "REFRESH"
                     compactIcon: "↻"
+                    objectName:"hospitalSuccessorReload"
+                    repeatLifecycle:successorReload.lifecycle
+                    enabledAction:!successorReload.busy&&!pxSuccessionCapability.checking&&!pxSuccessionCapability.capabilityBusy
+                        &&(!Array.isArray(root.reloadRoutes)||!root.reloadRoutes.some(route=>route.life&&route.life.busy))
                     accent: Colors.cyan
                     onTriggered: {
-                        pxSuccessionCapability.refresh();
-                        root.refreshRequested();
+                        const routes=[{life:pxSuccessionCapability.readLifecycle,invoke:function(){return pxSuccessionCapability.refresh();}}];
+                        if(Array.isArray(root.reloadRoutes))routes.push(...root.reloadRoutes);
+                        else routes.push({life:null,invoke:function(){root.refreshRequested();}});
+                        successorReload.invoke(routes);
                     }
                 }
                 BackDaggerButton {

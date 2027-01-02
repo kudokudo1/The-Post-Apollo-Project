@@ -14,6 +14,12 @@ ShellRoot {
     property var categoryReview: null
     property string namedLabel: ""
     property bool seatInputDone: false
+    property bool repeatFailureArmed: false
+    property bool storedRepeatTested: false
+    property string storedRepeatId: ""
+    property int captureReadGeneration: 0
+    property int storedReadGeneration: 0
+    Process { id: repeatArm; onExited: code => { if(code!==0) h.check(false,"private repeat failure arm failed"); else h.repeatFailureArmed=true; } }
     Process { id: seatInput; onExited: code => { if(code!==0) h.check(false,"private seat input failed"); else h.seatInputDone=true; } }
     TestEvent { id: pointer }
     // Two real, disposable xdg windows map only during the selected-save phase.
@@ -67,6 +73,12 @@ ShellRoot {
         h.seatInputDone=false;
         seatInput.exec(["/usr/bin/python3","-B",Quickshell.shellPath("tests/time/clock_login_private_pointer.py"),String(x),String(y),String(panel.screen.width),String(panel.screen.height),action]);
     }
+    function armRepeatFailure(kind) {
+        h.repeatFailureArmed=false;
+        repeatArm.exec(["/usr/bin/python3","-B","-I","-c","import os,pathlib,sys; p=pathlib.Path(os.environ['PA_TIMEW_REPEAT_ROOT']); assert pathlib.Path(os.environ['XDG_DATA_HOME'])==p/'data' and sys.argv[1] in ('capture','stored'); (p/'repeat-fail-once').write_text(sys.argv[1])",kind]);
+    }
+    function repeatButton(name) { return find(panel.contentItem,i=>i.objectName===name); }
+    function repeatGlyph(button) { return find(button,i=>i.objectName==="repeatLoadingOuroborosArtwork"); }
     function checkMachineGutter() {
         const rail=find(panel.contentItem, i=>i.centeredGutter===true && i.gutterContent===i.flickable);
         if (!check(!!rail,"actual centered Machine rail")) return false;
@@ -89,7 +101,7 @@ ShellRoot {
     Timer {
         interval: 200; repeat: true; running: true
         onTriggered: {
-            if (++h.ticks>160) { h.check(false,"deadline"); return; }
+            if (++h.ticks>205) { h.check(false,"deadline"); return; }
             if ((h.stage < 13 || (h.stage >= 60 && h.stage < 180)) && !h.check(!panel.machineAutoRestoreBusy && !panel.machineAutoRestoreResult,"implicit restore dispatched")) return;
             switch (h.stage) {
             case 0:
@@ -197,9 +209,42 @@ ShellRoot {
                             && h.categorySelected("outputs") && panel.machineCustomInspectKind==="outputs"
                             && panel.machineCustomValidation.status==="ready" && Object.keys(panel.machineCustomExcluded).length===0,
                             "Monitors opens honest complete read-only inspection; yellow selected face"))return;
+                const refresh=h.repeatButton("machineRefreshCapture");
+                if(!h.check(panel.machineCaptureReadLifecycle.phase==="success"
+                    && h.repeatGlyph(refresh)?.filledTailCount===6,"actual initial capture confirmed"))return;
+                h.captureReadGeneration=panel.machineCaptureReadLifecycle.generation;
+                h.armRepeatFailure("capture");h.stage=83;return;
+            case 83: {
+                if(!h.repeatFailureArmed)return;
+                const refresh=h.repeatButton("machineRefreshCapture");h.reveal(refresh);
+                if(!h.check(h.click(refresh)&&panel.machineSaveBridgeBusy
+                    && panel.machineCaptureReadLifecycle.phase==="running"
+                    && panel.machineCaptureReadLifecycle.generation===h.captureReadGeneration+1
+                    && !refresh.available&&h.repeatGlyph(refresh)?.filledTailCount===0,"actual refresh capture running, no guessed progress"))return;
+                h.stage=84;return;
+            }
+            case 84: {
+                if(panel.machineSaveBridgeBusy)return;
+                const refresh=h.repeatButton("machineRefreshCapture");
+                if(!h.check(panel.machineCaptureReadLifecycle.phase==="failure"
+                    && panel.machineCustomReview===null&&panel.machineSaveBridgeStatus==="CUSTOMIZE CAPTURE UNAVAILABLE"
+                    && h.repeatGlyph(refresh)?.filledTailCount===0&&refresh.available,"valid read output but failed exit refused"))return;
+                h.reveal(refresh);
+                if(!h.check(h.click(refresh)&&panel.machineCaptureReadLifecycle.phase==="running","actual capture retry"))return;
+                h.stage=85;return;
+            }
+            case 85: {
+                if(panel.machineSaveBridgeBusy)return;
+                const refresh=h.repeatButton("machineRefreshCapture");
+                if(!h.check(panel.machineCaptureReadLifecycle.phase==="success"
+                    && panel.machineCustomReview?.read_only&&h.repeatGlyph(refresh)?.filledTailCount===6
+                    && h.categorySelected("outputs"),"actual capture recovery and selected category retained"))return;
+                console.info("TIMEW_CAPTURE_REPEAT_NATIVE_PASS");
                 h.categoryReview=panel.machineCustomReview;
-                if(!h.check(h.click(h.category("workspaces")) && !panel.machineSaveBridgeBusy,"Workspaces changes existing read-only view, not a new request"))return;
+                const workspace=h.category("workspaces");h.reveal(workspace);
+                if(!h.check(h.click(workspace) && !panel.machineSaveBridgeBusy,"Workspaces changes existing read-only view, not a new request"))return;
                 h.stage=80;return;
+            }
             case 80:
                 if(!h.check(h.categorySelected("workspaces") && panel.machineCustomReview===h.categoryReview
                             && panel.machineCustomInspectKind==="workspaces" && !h.category("outputs").selected,
@@ -262,6 +307,13 @@ ShellRoot {
             case 6:
                 if (panel.machineStoreBusy || panel.machineSaveBridgeBusy || !panel.machineSavedItem) return;
                 if (!h.check(panel.machineStoredViewOpen && panel.machineSavedCheckpoints.length===1,"actual private store read")) return;
+                if (!h.storedRepeatTested) {
+                    const refresh=h.repeatButton("machineRefreshStored");h.reveal(refresh);
+                    if(!h.check(panel.machineStoredReadLifecycle.phase==="success"
+                        && h.repeatGlyph(refresh)?.filledTailCount===6,"actual initial stored list confirmed"))return;
+                    h.storedRepeatId=panel.machineSavedItem.id;h.storedReadGeneration=panel.machineStoredReadLifecycle.generation;
+                    h.armRepeatFailure("stored");h.stage=86;return;
+                }
                 if (!panel.machineAdvancedOpen) {
                     const details=h.button("DETAILS");
                     if (!details) return;
@@ -300,6 +352,31 @@ ShellRoot {
                 h.reveal(b);
                 if (!h.check(h.click(b),"actual Saved Metadata pointer")) return;
                 h.stage=7; return;
+            }
+            case 86: {
+                if(!h.repeatFailureArmed)return;
+                const refresh=h.repeatButton("machineRefreshStored");h.reveal(refresh);
+                if(!h.check(h.click(refresh)&&panel.machineStoreBusy&&panel.machineStoredReadLifecycle.phase==="running"
+                    && panel.machineStoredReadLifecycle.generation===h.storedReadGeneration+1
+                    && !refresh.available&&h.repeatGlyph(refresh)?.filledTailCount===0,"actual stored refresh running, no guessed progress"))return;
+                h.stage=87;return;
+            }
+            case 87: {
+                if(panel.machineStoreBusy||panel.machineSaveBridgeBusy)return;
+                const refresh=h.repeatButton("machineRefreshStored");
+                if(!h.check(panel.machineStoredReadLifecycle.phase==="failure"&&panel.machineStoreStatus==="STORAGE UNAVAILABLE"
+                    && panel.machineSavedItem?.id===h.storedRepeatId&&h.repeatGlyph(refresh)?.filledTailCount===0&&refresh.available,
+                    "failed stored exit retains exact prior selected record"))return;
+                h.reveal(refresh);
+                if(!h.check(h.click(refresh)&&panel.machineStoredReadLifecycle.phase==="running","actual stored retry"))return;
+                h.stage=88;return;
+            }
+            case 88: {
+                if(panel.machineStoreBusy||panel.machineSaveBridgeBusy)return;
+                const refresh=h.repeatButton("machineRefreshStored");
+                if(!h.check(panel.machineStoredReadLifecycle.phase==="success"&&panel.machineSavedItem?.id===h.storedRepeatId
+                    && h.repeatGlyph(refresh)?.filledTailCount===6,"stored read recovers exact record"))return;
+                console.info("TIMEW_STORED_REPEAT_NATIVE_PASS");h.storedRepeatTested=true;h.stage=6;return;
             }
             case 7:
                 if (panel.machineStoreBusy || !panel.machineOpenedCheckpoint) return;

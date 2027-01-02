@@ -41,6 +41,6 @@ assert.equal(JSON.stringify(ctx.calls.at(-1)),JSON.stringify({action:'save',requ
 ctx.machineCheckpointDraft='';run('machineRequestFullSave()');
 assert.equal(JSON.stringify(ctx.calls.at(-1)),JSON.stringify({action:'save',request:{label:'DESKTOP CHECKPOINT',review:null,selection:null}}));
 // Actual acceptance keeps the requested category rather than overwriting it with Windows.
-const accepted=ui.slice(ui.indexOf('        if (machineSaveBridgeAction === "inspect" && data.status === "ready"'),ui.indexOf('        if (machineSaveBridgeAction === "save"\n                && data.status === "saved_unverified"'));
+const accepted=ui.slice(ui.indexOf('        if (machineSaveBridgeAction === "inspect" && machineInspectResponseValid(data))'),ui.indexOf('        if (machineSaveBridgeAction === "save"\n                && data.status === "saved_unverified"'));
 assert.ok(accepted.includes('machineCustomReview = data;'));assert.ok(!accepted.includes('machineCustomInspectKind ='));
 console.log('TIMEW_PRIMARY_CATEGORY_POLICY_PASS one read-only owner, exact category, guarded toggle, single full named/default Save');

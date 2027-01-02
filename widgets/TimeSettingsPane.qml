@@ -215,7 +215,7 @@ Item {
                     id: hostRefresh
                     width: 70
                     height: 29
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 9
                     accentColor: Colors.orange
                     available: !TimeSettings.hostRefreshing

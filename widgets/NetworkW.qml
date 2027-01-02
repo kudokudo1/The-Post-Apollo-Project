@@ -1183,7 +1183,7 @@ PanelWindow {
                             width:parent.width;visible:!root.hotspotMode;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable||root.vpnMode?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
-                        ActionButton{objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!profiles.busy;onTriggered:root.refreshExtraType()}
+                        ActionButton{repeatArtwork:true;objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!profiles.busy;onTriggered:root.refreshExtraType()}
                         NetworkSettingsModeButton{
                             objectName:"networkSavedProfiles"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.hotspotMode&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)

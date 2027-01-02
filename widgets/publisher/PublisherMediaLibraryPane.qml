@@ -222,7 +222,7 @@ Rectangle {
             ActionButton {
                 width: (parent.width - parent.spacing) * 0.42
                 height: 32
-                label: "RELOAD"
+                repeatArtwork: true; label: "RELOAD"
                 accentColor: Colors.cyan
                 available: PublisherMediaStore.storageState !== "saving"
                            && !mediaProbe.running

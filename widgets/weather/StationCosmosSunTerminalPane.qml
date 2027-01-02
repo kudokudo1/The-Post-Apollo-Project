@@ -897,7 +897,7 @@ Rectangle {
                         ActionButton {
                             width: 62
                             height: parent.height
-                            label: "REFRESH"
+                            repeatArtwork: true; label: "REFRESH"
                             labelPixelSize: 8
                             contentPadding: 1
                             accentColor: Colors.cyan

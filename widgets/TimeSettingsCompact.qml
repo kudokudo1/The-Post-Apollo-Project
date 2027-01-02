@@ -179,7 +179,7 @@ Item {
             TimeActionButton {
                 width: 79
                 height: 27
-                label: "REFRESH"
+                resetArtwork: true; label: "REFRESH"
                 actionRole: "sync"
                 labelPixelSize: 10
                 available: !TimeSettings.hostRefreshing

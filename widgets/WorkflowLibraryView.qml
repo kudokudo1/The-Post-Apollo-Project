@@ -79,6 +79,7 @@ Item {
             && root.keyboardHost.gitKeyboardControl === button
         readonly property bool runAction: actionRole === "run"
         readonly property bool refreshAction: actionRole === "refresh"
+        repeatArtwork: refreshAction
         readonly property bool redAction: actionRole === "clear" || actionRole === "delete" || destructive
 
         height: 28

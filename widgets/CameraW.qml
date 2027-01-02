@@ -3172,7 +3172,7 @@ PanelWindow {
                             ActionButton {
                                 width: 84
                                 height: 32
-                                label: "REFRESH"
+                                repeatArtwork: true; label: "REFRESH"
                                 labelPixelSize: 10
                                 available: !camera.busy
                                 accentColor: Colors.cyan

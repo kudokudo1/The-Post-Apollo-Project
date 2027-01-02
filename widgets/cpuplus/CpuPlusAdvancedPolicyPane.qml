@@ -112,7 +112,7 @@ Column {
             id: refreshButton
             width: 76
             height: parent.height
-            label: "REFRESH"
+            repeatArtwork: true; label: "REFRESH"
             accentColor: Colors.yellow
             idleFillColor: Colors.yellow
             idleForegroundColor: Colors.magenta

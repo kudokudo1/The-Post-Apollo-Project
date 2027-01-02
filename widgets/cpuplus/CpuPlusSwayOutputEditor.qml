@@ -157,7 +157,7 @@ Item {
                 width: parent.width
                 height: 30
                 visible: editor.controller !== null
-                label: "REFRESH SCREENS"
+                repeatArtwork: true; label: "REFRESH SCREENS"
                 accentColor: Colors.cyan
                 available: editor.editing
                 acceptedButtons: Qt.LeftButton

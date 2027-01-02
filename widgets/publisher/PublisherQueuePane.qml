@@ -179,7 +179,7 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 33
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     accentColor: Colors.cyan
                     available: !queuePane.busy
                     onTriggered: queuePane.refresh()

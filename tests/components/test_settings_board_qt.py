@@ -8,7 +8,7 @@ from PySide6.QtCore import QUrl,QPointF,Qt,QObject
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine,QQmlProperty
 from PySide6.QtQuick import QQuickWindow
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy,QTest
 # Geometry must be byte-for-byte identical after reversing approved role colors.
 palette={"#DCF3FA":"#F3B9F0","#55CFCA":"#E270D7","#8CA6AC":"#985997","#C88145":"#AD43AE","#ED981A":"#F58BE9"}
 assets=Path(__file__).resolve().parents[2]/"assets/icons"
@@ -56,6 +56,22 @@ def walk(item):
     for child in item.childItems():yield from walk(child)
 def find(name, root=window.contentItem()):
     return next(i for i in walk(root) if i.objectName()==name)
+def grab_image(item):
+    # QQuickItem.grabToImage schedules an asynchronous render/readback. The
+    # RHI render thread can legitimately take more than an arbitrary 60ms.
+    # Never replace the capture with a new request or relax pixel assertions.
+    result=item.grabToImage()
+    label=item.objectName() or item.metaObject().className()
+    assert result is not None, (label, "grab request rejected")
+    ready=QSignalSpy(result.ready)
+    # If the result already completed, consuming its non-null image is safe.
+    # Otherwise wait on the actual completion signal, not a fixed sleep.
+    if result.image().isNull():
+        assert ready.count() or ready.wait(5000), (label, "grab ready timeout")
+    image=result.image()
+    assert not image.isNull(), (label, "grab ready with null image")
+    return image
+
 def raster(item):
     logical=min(item.width(),item.height())
     master="compact" if logical<=24 else "weighted" if logical<=36 else "detailed"
@@ -71,8 +87,7 @@ def raster(item):
     assert source_size.width()==math.ceil(item.width()*ratio)
     assert source_size.height()==math.ceil(item.height()*ratio)
     assert item.property("paintedWidth") > 0
-    grab=item.grabToImage(); QTest.qWait(80)
-    image=grab.image(); assert not image.isNull()
+    image=grab_image(item)
     pixels=[image.pixelColor(x,y) for x in range(image.width()) for y in range(image.height())]
     assert pixels[0].alpha()<=16,(logical,master,pixels[0].alpha())
     if pressed:
@@ -95,8 +110,7 @@ def raster(item):
     return image
 def halo_pixels(wrapper,source):
     if os.environ.get("PA_REQUIRE_HASH_PIXELS")!="1":return
-    a=source.grabToImage();b=wrapper.grabToImage();QTest.qWait(120)
-    raw=a.image();lit=b.image();assert raw.size()==lit.size()
+    raw=grab_image(source);lit=grab_image(wrapper);assert raw.size()==lit.size()
     assert any(raw.pixelColor(x,y).alpha()<8 and lit.pixelColor(x,y).alpha()>15
         and lit.pixelColor(x,y).red()>lit.pixelColor(x,y).green()*1.15
         and lit.pixelColor(x,y).blue()>lit.pixelColor(x,y).green()*1.15
@@ -111,7 +125,7 @@ for size in [24,25,36,37,32]:
 def rim(item, expected="#c74ec7"):
     assert QQmlProperty.read(item,"border.color").name().lower()==expected,(item.objectName(),QQmlProperty.read(item,"border.color"))
     assert QQmlProperty.read(item,"border.width")>0
-    grabbed=item.grabToImage();QTest.qWait(60);image=grabbed.image();assert not image.isNull()
+    image=grab_image(item)
     middle=image.pixelColor(image.width()//2,0)
     from PySide6.QtGui import QColor
     target=QColor(expected)
@@ -228,13 +242,13 @@ assert face.property("weighted") and not face.property("open")
 assert art.width()>clock.property("settingsArtworkSize")
 peer.setWidth(art.width());peer.setHeight(art.height());QTest.qWait(80)
 def alpha_mass(item):
-    grab=item.grabToImage();QTest.qWait(90);im=grab.image()
+    im=grab_image(item)
     return sum(im.pixelColor(x,y).alpha() for x in range(im.width()) for y in range(im.height()))
 assert alpha_mass(face)>alpha_mass(peer)*1.22
 def clock_pixels(active,hover=False):
     assert face.property("open")==active
     assert face.property("hovered")==(hover and not active)
-    grab=face.grabToImage();QTest.qWait(90);im=grab.image()
+    im=grab_image(face)
     colors=[im.pixelColor(x,y) for x in range(im.width()) for y in range(im.height()) if im.pixelColor(x,y).alpha()>60]
     assert colors
     pink=[c for c in colors if c.red()>c.green()*1.15 and c.blue()>c.green()*1.15]
@@ -281,7 +295,7 @@ def ink_pixels(button,state):
         assert bool(face.property("pressed"))==(state=="pressed")
         assert bool(face.property("open"))==(state=="selected")
         assert bool(face.property("hovered"))==(state=="hover")
-        g=face.grabToImage();QTest.qWait(70);im=g.image()
+        im=grab_image(face)
         visible=[im.pixelColor(x,y) for x in range(im.width()) for y in range(im.height()) if im.pixelColor(x,y).alpha()>60]
         assert visible
         if state=="pressed":assert all(max(c.red(),c.green(),c.blue())<57 for c in visible)
@@ -291,7 +305,7 @@ def state(button,fill,ink,rim_ink=None,art_state=None):
     assert button.property("color").name().lower()==fill
     assert label(button).property("color").name().lower()==ink
     from PySide6.QtGui import QColor
-    g=button.grabToImage();QTest.qWait(70);image=g.image();assert not image.isNull()
+    image=grab_image(button)
     p=image.pixelColor(4,image.height()//2)
     target=QColor(fill)
     assert max(abs(p.red()-target.red()),abs(p.green()-target.green()),abs(p.blue()-target.blue()))<50,(button.objectName(),p.name(),fill)

@@ -13,7 +13,11 @@ runtime = Path(os.environ["XDG_RUNTIME_DIR"]).resolve()
 display = Path(os.environ["WAYLAND_DISPLAY"])
 display = display if display.is_absolute() else runtime / display
 assert display.resolve().parent == runtime and display.is_socket()
-x, y, width, height = map(int, sys.argv[1:])
+assert len(sys.argv) in (5, 6)
+x, y, width, height = map(int, sys.argv[1:5])
+action = sys.argv[5] if len(sys.argv) == 6 else "tab"
+# Fixed test-only fixture actions; no injected arbitrary key or string.
+assert action in ("tab", "name", "clear")
 assert 0 <= x < width <= 10000 and 0 <= y < height <= 10000
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
     s.settimeout(2)
@@ -77,8 +81,10 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
     time.sleep(.12)
     send(5, 2, u(millis(), 272, 0)); send(5, 4)
     time.sleep(.35)
-    # Linux evdev KEY_TAB. Real Wayland key event, not QTest synthesis.
-    send(8, 1, u(millis(), 15, 1))
-    time.sleep(.12)
-    send(8, 1, u(millis(), 15, 0))
-    time.sleep(.25)
+    # Linux evdev fixed test keys. Real Wayland events, not QTest synthesis.
+    # Name fixture enters one ASCII 'n'; clear goes to End before Backspace.
+    for key in {"tab": (15,), "name": (49,), "clear": (107,14)}[action]:
+        send(8, 1, u(millis(), key, 1))
+        time.sleep(.12)
+        send(8, 1, u(millis(), key, 0))
+        time.sleep(.25)

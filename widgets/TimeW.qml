@@ -515,7 +515,6 @@ PanelWindow {
         && !countdownSecondsField.activeFocus
         && !alarmPlaceholderPane.editingActive
         && !machineSaveNameInput.activeFocus
-        && !machinePersistentMarkInput.activeFocus
         && !converterDateInput.activeFocus && !converterTimeInput.activeFocus
     property string worldLookupZone: ""
     property string worldValidZone: ""
@@ -982,11 +981,7 @@ PanelWindow {
     // CUSTOMIZE is a separate explicit, capture-bound inspection transaction.
     property bool machineSaveBridgeBusy: false
     property string machineSaveBridgeAction: ""
-    property string machineSaveBridgeOrigin: ""
     property string machineSaveBridgePayload: ""
-    // Persistent MARK is a named v2 geometry checkpoint, not a timeline timestamp.
-    property string machinePersistentMarkDraft: ""
-    property string machinePersistentMarkStatus: "MARK // READY TO CAPTURE"
     property string machineSaveBridgeStatus: "READY // SAVE DESKTOP"
     property string machineGeometryVerifyId: ""
     property string machineGeometryVerifyStatus: "NOT VERIFIED // READ-ONLY CHECK AVAILABLE"
@@ -1043,7 +1038,7 @@ PanelWindow {
     readonly property var machineCustomValidation:
         MachineSelectionPolicy.validate(machineCustomPolicyPreview, machineCustomExcluded)
 
-    function machineBeginSaveBridge(action, request, origin) {
+    function machineBeginSaveBridge(action, request) {
         if (!menuOpen || selectedMode !== "machine"
                 || machineSaveBridgeBusy || machineStoreBusy
                 || machineCaptureBusy || machineAutoRestoreBusy
@@ -1053,7 +1048,6 @@ PanelWindow {
             return false;
         machineSaveBridgeBusy = true;
         machineSaveBridgeAction = action;
-        machineSaveBridgeOrigin = origin || action;
         machineSaveBridgePayload = action === "save" ? JSON.stringify(request) : "";
         machineSaveBridgeStatus = action === "inspect"
                                 ? "CUSTOMIZE // READING DESKTOP"
@@ -1242,35 +1236,7 @@ PanelWindow {
     function machineRequestFullSave() {
         machineBeginSaveBridge("save", {
             label: machineSaveLabel(), review: null, selection: null
-        }, "full");
-    }
-
-    function machineRequestPersistentMark() {
-        if (!menuOpen || selectedMode !== "machine"
-                || machineSaveBridgeBusy || machineStoreBusy
-                || machineCaptureBusy || machineAutoRestoreBusy)
-            return;
-        const typed = machinePersistentMarkDraft.trim();
-        if (typed.length > 40) {
-            machinePersistentMarkStatus = "MARK BLOCKED // NAME TOO LONG";
-            return;
-        }
-        for (let i = 0; i < typed.length; i++) {
-            const cp = typed.charCodeAt(i);
-            if (cp < 32 || cp === 127) {
-                machinePersistentMarkStatus = "MARK BLOCKED // INVALID NAME";
-                return;
-            }
-        }
-        // Use the same Clock display as TIME, never an unrelated UTC clock.
-        // SQLite itself still records an absolute UTC capture timestamp.
-        const clockLabel = clockReadoutText !== "--:--:--//--"
-                         ? clockReadoutText : "MOMENT";
-        const label = "MARK // " + (typed.length ? typed : clockLabel);
-        if (machineBeginSaveBridge("save", {
-            label: label, review: null, selection: null
-        }, "mark"))
-            machinePersistentMarkStatus = "MARKING // SAVING CURRENT DESKTOP";
+        });
     }
 
     function machineRequestCustomInspect() {
@@ -1296,6 +1262,24 @@ PanelWindow {
         const n = machineCustomItems.length;
         if (n > 0)
             machineCustomInspectIndex = (machineCustomInspectIndex + delta + n) % n;
+    }
+
+    function machineChoosePrimaryCategory(kind) {
+        if (!menuOpen || selectedMode !== "machine" || machineStoredViewOpen
+                || machineSaveBridgeBusy || machineStoreBusy || machineCaptureBusy
+                || machineAutoRestoreBusy || machineV2ReviewBusy)
+            return;
+        if (kind !== "outputs" && kind !== "workspaces" && kind !== "windows")
+            return;
+        if (machinePrimaryPreviewOpen && !machineCustomOpen && machineCustomInspectKind === kind) {
+            machinePrimaryPreviewOpen = false;
+            return;
+        }
+        const wasOpen = machinePrimaryPreviewOpen || machineCustomOpen;
+        machineChooseCustomKind(kind);
+        machinePrimaryPreviewOpen = true;
+        if (!wasOpen || !machineCustomReview)
+            machineRequestCustomInspect();
     }
 
     function machineChooseCustomKind(kind) {
@@ -1348,7 +1332,7 @@ PanelWindow {
         };
         machineBeginSaveBridge("save", {
             label: machineSaveLabel(), review: review.review, selection: selected
-        }, "custom");
+        });
     }
 
     function machineAcceptSaveBridge(data) {
@@ -1399,9 +1383,6 @@ PanelWindow {
         }
         if (data.status === "error") {
             machineSaveBridgeStatus = "SAVE BLOCKED // " + String(data.reason || "UNKNOWN");
-            if (machineSaveBridgeOrigin === "mark")
-                machinePersistentMarkStatus =
-                    "MARK BLOCKED // " + String(data.reason || "UNKNOWN");
             return;
         }
         if (machineSaveBridgeAction === "inspect" && data.status === "ready"
@@ -1410,7 +1391,6 @@ PanelWindow {
                 && Array.isArray(data.outputs) && Array.isArray(data.workspaces)
                 && Array.isArray(data.windows)) {
             machineCustomReview = data;
-            machineCustomInspectKind = "windows";
             machineCustomInspectIndex = 0;
             machineSaveBridgeStatus = "CUSTOMIZE // CHOOSE WHAT TO SAVE";
             return;
@@ -1420,9 +1400,6 @@ PanelWindow {
                 && typeof data.checkpoint.id === "string") {
             machineStoreStatus = "SAVE RECORDED // READBACK NOT VERIFIED";
             machineSaveBridgeStatus = "SAVE MAY BE STORED // OPEN STORED TO CHECK";
-            if (machineSaveBridgeOrigin === "mark")
-                machinePersistentMarkStatus =
-                    "MARK MAY BE STORED // CHECK STORED BEFORE RETRY";
             return;
         }
         if (machineSaveBridgeAction === "save" && data.status === "saved"
@@ -1468,13 +1445,6 @@ PanelWindow {
                 ? (kitty.status === "saved" ? " // KITTY LAYOUT SAVED"
                     : (kitty.status === "failed" ? " // KITTY LAYOUT NOT SAVED" : "")) : "";
             machineSaveBridgeStatus += kittySuffix;
-            if (machineSaveBridgeOrigin === "mark") {
-                machinePersistentMarkStatus = "MARK SAVED + VERIFIED // "
-                    + data.verification.counts.outputs + " MON // "
-                    + data.verification.counts.workspaces + " WS // "
-                    + data.verification.counts.windows + " WINDOWS" + kittySuffix;
-                machinePersistentMarkDraft = "";
-            }
             return;
         }
         machineSaveBridgeStatus = "UNEXPECTED SAVE RESPONSE";
@@ -2552,14 +2522,6 @@ PanelWindow {
                 return;
             }
             if (exitCode !== 0
-                    && timew.machineSaveBridgeAction === "save"
-                    && timew.machineSaveBridgeOrigin === "mark"
-                    && !timew.machinePersistentMarkStatus.startsWith("MARK BLOCKED")
-                    && !timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
-                    && !timew.machinePersistentMarkStatus.startsWith("MARK MAY BE STORED"))
-                timew.machinePersistentMarkStatus =
-                    "MARK OUTCOME UNKNOWN // CHECK STORED BEFORE RETRY";
-            if (exitCode !== 0
                     && !timew.machineSaveBridgeStatus.startsWith("SAVE BLOCKED")
                     && !timew.machineSaveBridgeStatus.startsWith("SAVED")
                     && !timew.machineSaveBridgeStatus.startsWith("SAVE MAY BE STORED"))
@@ -3378,7 +3340,7 @@ PanelWindow {
         }
         managedCloseAccessibleName: "Close Clock menu"
         soulExplanation: timew.selectedMode === "machine"
-            ? "Save Desktop and Mark store the current monitor, workspace and window geometry locally. Mark uses an optional name or the local clock.\n\nPreview reads the current layout. Exclude optionally omits monitors, workspaces or windows before Save; if no exclusions are chosen, Save captures the entire desktop. Original positions are retained.\n\nStored lets you rename, add notes, restore and view read-only diagnostics. Restore relaunches missing apps and restores supported matched geometry; changed layouts or duplicate windows can need review. Managed Brave tab restoration requires a separate managed session capture. Ordinary Save/Mark and manual tab counts do not record tabs."
+            ? "Save Desktop stores the current monitor, workspace and window geometry locally using the optional Desktop Checkpoint name.\n\nMonitors, Workspaces and Windows read the current layout. Exclude optionally omits monitors, workspaces or windows before Save; if no exclusions are chosen, Save captures the entire desktop. Original positions are retained.\n\nStored lets you rename, add notes, restore and view read-only diagnostics. Restore relaunches missing apps and restores supported matched geometry; changed layouts or duplicate windows can need review. Managed Brave tab restoration requires a separate managed session capture. Ordinary Save and manual tab counts do not record tabs."
             : "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
         prismExplanation: "White identifies Time; magenta identifies the heading and cyan divides the workspace."
         objectName: "timeManagedFrame"
@@ -6088,6 +6050,7 @@ PanelWindow {
 
                             Row {
                                 id: machineActivityRow
+                                objectName: "machineActivityRow"
                                 width: parent.width
                                 height: 24
                                 spacing: 8
@@ -6113,7 +6076,42 @@ PanelWindow {
                                 }
                             }
 
+                            Row {
+                                id: machinePrimaryCategoryRow
+                                objectName: "machinePrimaryCategoryRow"
+                                width: parent.width
+                                height: 28
+                                spacing: 5
+                                Repeater {
+                                    model: [
+                                        {name: "MONITORS", kind: "outputs"},
+                                        {name: "WORKSPACES", kind: "workspaces"},
+                                        {name: "WINDOWS", kind: "windows"}
+                                    ]
+                                    delegate: ActionButton {
+                                        width: (machinePrimaryCategoryRow.width - machinePrimaryCategoryRow.spacing * 2) / 3
+                                        height: 28
+                                        label: modelData.name
+                                        labelPixelSize: 9
+                                        objectName: "machinePrimaryCategory_" + modelData.kind
+                                        selected: (timew.machinePrimaryPreviewOpen || timew.machineCustomOpen)
+                                                  && timew.machineCustomInspectKind === modelData.kind
+                                        accentColor: Colors.white
+                                        selectedFillColor: Colors.yellow
+                                        selectedForegroundColor: Colors.magenta
+                                        selectedBorderColor: Colors.magenta
+                                        available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
+                                                   && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
+                                                   && !timew.machineV2ReviewBusy
+                                        onLeftClicked: timew.machineChoosePrimaryCategory(modelData.kind)
+                                        interiorGlowEnabled: timew.menuOpen
+                                        labelTextFormatter: TimePunctuation.plain
+                                    }
+                                }
+                            }
+
                             TimeGlowRule {
+                                objectName: "machineCheckpointDivider"
                                 glowEnabled: timew.menuOpen
                                 width: parent.width
                                 height: 2
@@ -6152,27 +6150,6 @@ PanelWindow {
                             width: parent.width
                             height: 37
                             spacing: 7
-                            ActionButton {
-                                id: machinePreviewButton
-                                objectName: "machinePreviewButton"
-                                width: Math.max(0, (parent.width - machineSaveButton.width - parent.spacing * 3) / 3)
-                                height: parent.height
-                                label: "PREVIEW"
-                                labelPixelSize: 10
-                                accentColor: timew.machinePrimaryPreviewOpen ? Colors.magenta : timew.semanticColor
-                                selected: timew.machinePrimaryPreviewOpen
-                                selectedFillColor: Colors.yellow
-                                available: !timew.machineCaptureBusy && !timew.machineSaveBridgeBusy
-                                           && !timew.machineStoreBusy && !timew.machineAutoRestoreBusy
-                                           && !timew.machineV2ReviewBusy
-                                onLeftClicked: {
-                                    timew.machinePrimaryPreviewOpen = !timew.machinePrimaryPreviewOpen;
-                                    if (timew.machinePrimaryPreviewOpen && (!timew.machineCustomOpen || !timew.machineCustomReview))
-                                        timew.machineRequestCustomInspect();
-                                }
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
                             SaveButton {
                                 id: machineSaveButton
                                 objectName: "machineSaveButton"
@@ -6195,7 +6172,7 @@ PanelWindow {
                                 }
                             }
                             ActionButton {
-                                width: machinePreviewButton.width
+                                width: Math.max(0, (parent.width - machineSaveButton.width - parent.spacing * 2) / 2)
                                 height: parent.height
                                 label: "STORED"
                                 labelPixelSize: 11
@@ -6209,7 +6186,7 @@ PanelWindow {
                             ActionButton {
                                 id: machineExcludeButton
                                 objectName: "machineExcludeButton"
-                                width: machinePreviewButton.width
+                                width: Math.max(0, (parent.width - machineSaveButton.width - parent.spacing * 2) / 2)
                                 height: parent.height
                                 label: timew.machineCustomOpen ? "EXCLUDE // ON" : "EXCLUDE"
                                 labelPixelSize: 9
@@ -6231,32 +6208,6 @@ PanelWindow {
                             width: parent.width
                             spacing: 8
 
-                            Row {
-                                objectName: "machinePrimaryCategoryRow"
-                                visible: true
-                                width: parent.width
-                                height: 28
-                                spacing: 5
-                                Repeater {
-                                    model: [
-                                        {name: "MONITORS", kind: "outputs"},
-                                        {name: "WORKSPACES", kind: "workspaces"},
-                                        {name: "WINDOWS", kind: "windows"}
-                                    ]
-                                    delegate: ActionButton {
-                                        width: (machineCustomControls.width - 10) / 3
-                                        height: 28
-                                        label: modelData.name
-                                        labelPixelSize: 9
-                                        accentColor: timew.machineCustomInspectKind === modelData.kind
-                                                     ? Colors.magenta : Colors.white
-                                        available: !!timew.machineCustomReview
-                                        onLeftClicked: timew.machineChooseCustomKind(modelData.kind)
-                                        interiorGlowEnabled: timew.menuOpen
-                                        labelTextFormatter: TimePunctuation.plain
-                                    }
-                                }
-                            }
                             Row {
                                 width: parent.width
                                 height: 30
@@ -6413,66 +6364,6 @@ PanelWindow {
                             }
                         }
 
-                        Row {
-                            id: machinePersistentMarkRow
-                            width: parent.width
-                            height: 35
-                            spacing: 7
-                            TextField {
-                                id: machinePersistentMarkInput
-                                width: Math.max(0, parent.width
-                                        - machinePersistentMarkButton.width
-                                        - machinePersistentMarkRow.spacing)
-                                height: parent.height
-                                maximumLength: 40
-                                text: timew.machinePersistentMarkDraft
-                                placeholderText: "NAME MOMENT // OPTIONAL"
-                                color: Colors.magenta
-                                placeholderTextColor: Colors.cyan
-                                selectionColor: Colors.magenta
-                                selectedTextColor: Colors.black
-                                font.family: "GohuFont 11 Nerd Font Mono"
-                                font.pixelSize: 11
-                                leftPadding: 8
-                                rightPadding: 8
-                                background: Rectangle {
-                                    color: Colors.black
-                                    border.width: 1
-                                    border.color: machinePersistentMarkInput.activeFocus
-                                                  ? Colors.magenta : Colors.cyan
-                                }
-                                onTextEdited: timew.machinePersistentMarkDraft = text
-                                onAccepted: timew.machineRequestPersistentMark()
-                            }
-                            ActionButton {
-                                id: machinePersistentMarkButton
-                                width: 108
-                                height: parent.height
-                                label: timew.machineSaveBridgeBusy
-                                       && timew.machineSaveBridgeOrigin === "mark"
-                                       ? "MARKING..." : "MARK NOW"
-                                labelPixelSize: 11
-                                accentColor: Colors.orange
-                                available: !timew.machineSaveBridgeBusy
-                                           && !timew.machineStoreBusy
-                                           && !timew.machineCaptureBusy
-                                           && !timew.machineAutoRestoreBusy
-                                onLeftClicked: timew.machineRequestPersistentMark()
-                                interiorGlowEnabled: timew.menuOpen
-                                labelTextFormatter: TimePunctuation.plain
-                            }
-                        }
-                        TimeHashText {
-                            glowActive: timew.menuOpen
-                            width: parent.width
-                            visible: timew.machinePersistentMarkStatus !== "MARK // READY TO CAPTURE"
-                            text: timew.machinePersistentMarkStatus
-                            color: timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
-                                   ? Colors.cyan : Colors.orange
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                        }
-
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
@@ -6480,15 +6371,6 @@ PanelWindow {
                                      && timew.machineSaveBridgeStatus !== "CUSTOMIZE // CHOOSE WHAT TO SAVE"
                                      && (timew.machineSaveBridgeStatus !== "CUSTOMIZE // UNSAVED SELECTION"
                                          || timew.machineCustomOpen)
-                                     && !(timew.machineSaveBridgeOrigin === "mark"
-                                          && ((timew.machinePersistentMarkStatus.startsWith("MARK SAVED")
-                                               && timew.machineSaveBridgeStatus.startsWith("SAVED"))
-                                              || (timew.machinePersistentMarkStatus.startsWith("MARKING")
-                                                  && timew.machineSaveBridgeStatus.startsWith("SAVING"))
-                                              || (timew.machinePersistentMarkStatus.startsWith("MARK BLOCKED")
-                                                  && timew.machineSaveBridgeStatus.startsWith("SAVE BLOCKED"))
-                                              || (timew.machinePersistentMarkStatus.startsWith("MARK MAY BE STORED")
-                                                  && timew.machineSaveBridgeStatus.startsWith("SAVE MAY BE STORED"))))
                             text: timew.machineSaveBridgeStatus === "CUSTOMIZE // READING DESKTOP"
                                   ? "READING DESKTOP"
                                   : timew.machineSaveBridgeStatus === "CUSTOMIZE // UNSAVED SELECTION"

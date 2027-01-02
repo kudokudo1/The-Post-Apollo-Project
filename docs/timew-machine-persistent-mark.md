@@ -1,5 +1,7 @@
 # MACHINE // Persistent MARK NOW in the normal SAVE screen
 
+> Historical milestone: the duplicate Name Moment / Mark Now controls were retired in favor of the same durable Desktop Checkpoint name + Save control. Existing MARK records and the verified SAVE / restore / notes contracts remain supported.
+
 **PATIENT:** The-Post-Apollo-Project  
 **ROOM:** TimeW MACHINE / desktop checkpoints  
 **ROLE:** External Hospital-compatible DOC, not live-registered  

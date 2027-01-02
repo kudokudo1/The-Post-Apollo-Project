@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 // Source-owned PX Room lifecycle transport, separate from GIO and Trash++
 // managed copies. UI state is never source authority. Production must remain
@@ -11,6 +12,14 @@ Scope {
     property string roomId: ""
     property bool active: false
     property bool loading: false
+    readonly property var refreshLifecycle: reviewScope === String(roomId||"").trim() && active
+        ? reviewLife : ({phase:"idle",progress:-1})
+    property string reviewScope:""
+    property bool queryStdoutSeen:false
+    property bool queryStderrSeen:false
+    property bool queryExitSeen:false
+    property int queryExitCode:-1
+    RepeatOperationLifecycle{id:reviewLife}
     property bool operating: false
     property bool nativeClientInstalled: false
     property string lastError: ""
@@ -50,6 +59,7 @@ Scope {
     signal refused(string reason)
 
     onRoomIdChanged: {
+        if(reviewLife.busy)reviewLife.invalidate(reviewLife.ticket);
         reviewReady = false;
         review = ({});
         if (!unresolvedOutcome && !operating) {
@@ -59,6 +69,7 @@ Scope {
     }
     onActiveChanged: {
         if (!active) {
+            if(reviewLife.busy)reviewLife.invalidate(reviewLife.ticket);
             reviewReady = false;
             nativeClientInstalled = false;
         } else {
@@ -97,12 +108,17 @@ Scope {
         reviewReady = false;
         review = ({});
         if (!unresolvedOutcome) lastError = "";
+        reviewScope=id;
+        reviewLife.begin(id);
+        queryStdoutSeen=false;queryStderrSeen=false;queryExitSeen=false;queryExitCode=-1;
+        queryProcess.outputText="";queryProcess.errorText="";
         loading = true;
         if (!nativeClientInstalled && !nativeProbe.running)
             probeNativeClient();
         try {
             queryProcess.exec([nativeReadPath, "review", id]);
         } catch (error) {
+            reviewLife.complete(reviewLife.ticket,"failure");
             loading = false;
             reviewReady = false;
             if (!unresolvedOutcome) lastError = "HOSPITAL BACKEND NOT READY // PROTECTED ROOM READER UNAVAILABLE";
@@ -175,44 +191,51 @@ Scope {
         }
     }
 
+    function finishReview() {
+        if (!queryStdoutSeen || !queryStderrSeen || !queryExitSeen || !loading) return;
+        const exact=reviewLife.ticket;
+        const output=queryProcess.outputText;
+        const error=queryProcess.errorText;
+        queryProcess.outputText="";queryProcess.errorText="";
+        loading=false;
+        if(!exact || !active || exact.scope!==String(roomId||"").trim()) {
+            if(exact)reviewLife.invalidate(exact);
+            return;
+        }
+        try {
+            if(queryExitCode!==0 || String(error).trim())
+                throw new Error("HOSPITAL BACKEND NOT READY // PROTECTED ROOM REVIEW UNAVAILABLE");
+            const payload=JSON.parse(output);
+            if(String(payload.roomId||"") !== exact.scope
+                    || !/^[0-9a-f]{64}$/.test(String(payload.digest || ""))
+                    || !Number.isSafeInteger(payload.revision)
+                    || (payload.state !== "ACTIVE" && payload.state !== "TRASHED")
+                    || !Array.isArray(payload.blockers))
+                throw new Error("PX EXACT ROOM REVIEW MISMATCH");
+            review=payload;
+            reviewReady=true;
+            if (!root.unresolvedOutcome) root.lastError = "";
+            reviewLife.complete(exact,"success");
+        }catch(e){
+            review=({});reviewReady=false;
+            if (!root.unresolvedOutcome) root.lastError = "HOSPITAL BACKEND NOT READY // "
+                + (String(e).includes("PROTECTED ROOM REVIEW")
+                   ? "PROTECTED ROOM REVIEW UNAVAILABLE"
+                   : "PROTECTED REVIEW FORMAT REFUSED");
+            reviewLife.complete(exact,"failure");
+        }
+    }
     Process {
         id: queryProcess
         property string outputText: ""
         property string errorText: ""
         stdout: StdioCollector {
-            onStreamFinished: queryProcess.outputText = String(this.text || "")
+            onStreamFinished:{queryProcess.outputText=String(text||"");root.queryStdoutSeen=true;root.finishReview();}
         }
         stderr: StdioCollector {
-            onStreamFinished: queryProcess.errorText = String(this.text || "")
+            onStreamFinished:{queryProcess.errorText=String(text||"");root.queryStderrSeen=true;root.finishReview();}
         }
-        onExited: function(code, status) {
-            const output = queryProcess.outputText;
-            const error = queryProcess.errorText;
-            queryProcess.outputText = "";
-            queryProcess.errorText = "";
-            root.loading = false;
-            try {
-                if (Number(code) !== 0)
-                    throw new Error("HOSPITAL BACKEND NOT READY // PROTECTED ROOM REVIEW UNAVAILABLE");
-                const payload = JSON.parse(output || "{}");
-                if (String(payload.roomId || "") !== String(root.roomId || "")
-                        || !/^[0-9a-f]{64}$/.test(String(payload.digest || ""))
-                        || !Number.isSafeInteger(payload.revision)
-                        || (payload.state !== "ACTIVE" && payload.state !== "TRASHED")
-                        || !Array.isArray(payload.blockers))
-                    throw new Error("PX EXACT ROOM REVIEW MISMATCH");
-                root.review = payload;
-                root.reviewReady = true;
-                if (!root.unresolvedOutcome) root.lastError = "";
-            } catch (e) {
-                root.review = ({});
-                root.reviewReady = false;
-                if (!root.unresolvedOutcome) root.lastError = "HOSPITAL BACKEND NOT READY // "
-                    + (String(e).includes("PROTECTED ROOM REVIEW")
-                       ? "PROTECTED ROOM REVIEW UNAVAILABLE"
-                       : "PROTECTED REVIEW FORMAT REFUSED");
-            }
-        }
+        onExited:function(code,status){root.queryExitCode=Number(status)===0?Number(code):-1;root.queryExitSeen=true;root.finishReview();}
     }
 
     // Internal completion logic shared by the actual native Process exit.

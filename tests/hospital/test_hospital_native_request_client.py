@@ -75,7 +75,12 @@ for marker in (
     require(marker, ROOM, "Room deck remains explicitly deny-only")
 require('HOSPITAL BACKEND NOT READY // PX ROOM BIN UNAVAILABLE', BIN, "bin not-ready")
 require('hospital-room-read', BIN, "protected bin source reader")
-require('visible: trashEntry.modelData.entryType !== "hospital"', TRASH, "Hospital never GIO Burn")
+# The canonical ordinary Burn surface now positively allows only file/record.
+# Verify the exact cap's whitelist (stronger than the obsolete !Hospital guard).
+ordinary_burn = TRASH.split('objectName: "trashStoredBurn_"', 1)[1].split("NeonScrollBar {", 1)[0]
+require('visible: ["file","record"].includes(trashEntry.modelData.entryType)',
+        ordinary_burn, "Hospital never GIO Burn")
+assert "hospitalRestore" not in ordinary_burn
 require('hospitalRestore.execute("RESTORE", witness)', TRASH, "existing bin Restore request")
 assert "room-lifecycle-burn" not in SERVICE + BIN + source
 

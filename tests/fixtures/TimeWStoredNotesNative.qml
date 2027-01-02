@@ -107,8 +107,8 @@ ShellRoot {
             case 15:
                 if(!note)return;
                 if(!h.check(note.text==="n" && !panel.machineNotesDirty,"exact saved note still present"))return;
-                const trash=h.get("machineCheckpointTrash"),burn=h.get("machineCheckpointBurn"),restore=h.get("machineCheckpointRestore");
-                if(!h.check(trash&&burn&&restore&&trash.parent===restore.parent&&burn.parent===restore.parent&&restore.x+restore.width<=trash.x&&trash.x+trash.width<=burn.x&&burn.x+burn.width<=burn.parent.width+1,"Restore adjacent exact compact Trash / Burn bounds"))return;
+                const trash=h.get("machineCheckpointTrash"),burn=h.get("machineCheckpointBurn"),retRestore=h.get("machineCheckpointRestore");
+                if(!h.check(trash&&burn&&retRestore&&trash.parent===retRestore.parent&&burn.parent===retRestore.parent&&retRestore.x+retRestore.width<=trash.x&&trash.x+trash.width<=burn.x&&burn.x+burn.width<=burn.parent.width+1,"Restore adjacent exact compact Trash / Burn bounds"))return;
                 if(!panel.machineRetentionReady)return;
                 if(!h.check(h.click(trash),"actual selected checkpoint Trash pointer"))return;h.stage++;return;
             case 16:

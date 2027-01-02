@@ -95,6 +95,7 @@ Item {
 
         property string label: ""
         property bool repeatArtwork: false
+        property var repeatLifecycle: null
         Accessible.name: repeatArtwork ? label : ""
         property bool enabledAction: true
         property bool selectedAction: false
@@ -105,7 +106,7 @@ Item {
         signal triggered()
 
         height: 28
-        opacity: enabledAction ? 1.0 : 0.34
+        opacity: enabledAction || repeatLifecycle?.phase === "running" ? 1.0 : 0.34
         color:
             selectedAction
             ? Colors.yellow
@@ -138,6 +139,8 @@ Item {
             sourceComponent:ResetActionContent {
                 caption:button.label; captionPixelSize:10; ink:actionText.color
                 glowEnabled:false; showToolTip:mouse.containsMouse
+                repeatLifecycle:button.repeatLifecycle
+                failureInk:mouse.containsMouse || mouse.pressed || button.selectedAction ? actionText.color : Colors.red
             }
         }
 
@@ -323,8 +326,9 @@ Item {
 
                         ActionButton {
                             width: 60
-                            label: root.projectService.busy ? "..." : "REFRESH"
-                            enabledAction: !root.projectService.busy
+                            repeatArtwork: true; label: "REFRESH"
+                            repeatLifecycle: root.projectService.projectsScope === root.projectService.owner ? root.projectService.projectsLifecycle : ({phase:"idle",progress:-1})
+                            enabledAction: root.projectService.operationAvailable
                             onTriggered: root.projectService.refreshProjects()
                         }
                     }
@@ -560,9 +564,10 @@ Item {
                             width: 84
                             anchors.verticalCenter: parent.verticalCenter
                             repeatArtwork: true; label: "REFRESH MAP"
+                            repeatLifecycle: root.projectService.detailScope === root.projectService.owner + "|" + root.projectService.selectedNumber() ? root.projectService.detailLifecycle : ({phase:"idle",progress:-1})
                             primaryBlue: true
                             enabledAction:
-                                !root.projectService.busy
+                                root.projectService.operationAvailable
                                 && root.projectService.selectedNumber() > 0
                             onTriggered: root.projectService.refreshSelectedProject()
                         }

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 import "GitCommitCreateWitness.js" as CommitCreateWitness
 import "GitStashCreateWitness.js" as StashCreateWitness
 
@@ -25,6 +26,9 @@ Scope {
     property bool actionBusy: false
     property bool previewBusy: false
     property bool hunkBusy: false
+    readonly property alias hunkLifecycle: hunkLife
+    property string hunkScope: ""
+    RepeatOperationLifecycle { id: hunkLife }
 
     property string actionName: ""
     property string actionStatus: "READY"
@@ -616,9 +620,11 @@ Scope {
         const target = String(path || "").trim();
         const requestedMode = String(mode || "worktree");
 
-        if (!repo || !target || hunkBusy)
+        if (!repo || !target || hunkBusy || hunkProcess.running)
             return false;
 
+        hunkScope = JSON.stringify([repo,selectionEpoch,target,requestedMode]);
+        hunkLife.begin(hunkScope);
         hunkBusy = true;
         hunkPath = target;
         hunkMode = requestedMode;
@@ -764,19 +770,32 @@ Scope {
             return;
 
         hunkBusy = false;
+        const exact = hunkLife.ticket;
+        if (!exact) return;
+        if (exact.scope !== JSON.stringify([String(repositoryPath || "").trim(),selectionEpoch,hunkPath,hunkMode])) {
+            hunkLife.invalidate(exact);
+            return;
+        }
 
-        if (hunkExitCode !== 0) {
+        if (hunkExitCode !== 0 || String(hunkStderrText).trim().length > 0) {
             lastError = String(
                 hunkStderrText
                 || hunkStdoutText
                 || ("HUNK EXIT " + hunkExitCode)
             ).trim();
             hunks = [];
+            hunkLife.complete(exact, "failure");
             return;
         }
 
-        lastError = "";
-        parseHunks(hunkStdoutText);
+        try {
+            lastError = "";
+            parseHunks(hunkStdoutText);
+            hunkLife.complete(exact, "success");
+        } catch (error) {
+            lastError = "HUNK RESPONSE PARSE // " + String(error);
+            hunkLife.complete(exact, "failure");
+        }
     }
 
     function cloneSnapshot(snapshot) {
@@ -2420,7 +2439,7 @@ Scope {
         }
 
         onExited: function(code, exitStatus) {
-            root.hunkExitCode = Number(code);
+            root.hunkExitCode = Number(exitStatus) === 0 ? Number(code) : -1;
             root.hunkExitSeen = true;
             root.maybeFinishHunks();
         }

@@ -1694,6 +1694,7 @@ Item {
                             MiniButton {
                                 width: 108
                                 repeatArtwork: true; label: "RELOAD"
+                                repeatLifecycle: root.changesService && root.changesService.hunkScope === JSON.stringify([String(root.changesService.repositoryPath || "").trim(),root.changesService.selectionEpoch,root.selectedPath,root.hunkMode]) ? root.changesService.hunkLifecycle : ({phase:"idle",progress:-1})
                                 accent: Colors.cyan
                                 enabledAction:
                                     root.changesService

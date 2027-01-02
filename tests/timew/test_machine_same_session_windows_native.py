@@ -29,9 +29,13 @@ def wait_for(predicate):
         rows=windows()
         if predicate(rows):return rows
         time.sleep(.1)
-    raise AssertionError("native window condition unavailable")
+    raise AssertionError(f"native window condition unavailable; latest disposable rectangles: {rows}")
 def create():
-    actors.append(subprocess.Popen([foot,"--app-id="+app,"--window-size-pixels=480x340","/usr/bin/sleep","100"],
+    # This is an exact-pixel geometry contract, not a terminal grid-size test.
+    # Foot 1.27 otherwise rounds floating geometry to whole character cells;
+    # repeating a saved rounded container dimension can request another size.
+    actors.append(subprocess.Popen([foot,"--app-id="+app,"--window-size-pixels=480x340",
+        "-o","main.resize-by-cells=no","-o","main.resize-delay-ms=0","/usr/bin/sleep","100"],
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
 def command(cid,text):
     rows=query("command",f"[con_id={cid}] {text}")
@@ -40,15 +44,17 @@ try:
     create();a=next(iter(wait_for(lambda r:len(r)==1)))
     create();b=next(x for x in wait_for(lambda r:len(r)==2) if x!=a)
     for cid,x in ((a,60),(b,460)):
-        command(cid,"floating enable");time.sleep(.25)
+        command(cid,"floating enable");command(cid,"border none");time.sleep(.25)
         command(cid,"resize set 340 px 250 px");command(cid,f"move absolute position {x} px 100 px")
-    time.sleep(.5);target=windows()
+    target=wait_for(lambda r:len(r)==2 and all(r[cid]=={"x":x,"y":100,"width":340,"height":250} for cid,x in ((a,60),(b,460))))
+    print("TIMEW_NATIVE_DUPLICATE_SAVED_RECTANGLES",json.dumps(target),flush=True)
     saved=capture_and_save(label="NATIVE DUPLICATE WINDOWS")
     assert saved["same_session_windows"]==2,saved
     for cid,x in ((a,100),(b,500)):
         command(cid,"resize set 260 px 200 px");command(cid,f"move absolute position {x} px 300 px")
-    time.sleep(.5)
-    assert windows()!=target
+    disturbed=wait_for(lambda r:len(r)==2 and all(r[cid]=={"x":x,"y":300,"width":260,"height":200} for cid,x in ((a,100),(b,500))))
+    assert disturbed!=target
+    print("TIMEW_NATIVE_DUPLICATE_DISTURBED_RECTANGLES",json.dumps(disturbed),flush=True)
     result=restore_checkpoint(saved["checkpoint"]["id"])
     assert result["geometry_counts"]["verified"]==2,result
     assert wait_for(lambda r:r==target)==target

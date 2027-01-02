@@ -27,18 +27,24 @@ class AngelJournalContracts(unittest.TestCase):
         self.assertNotIn("ANGEL // RESERVED", WINDOW)
         self.assertIn("ANGEL // EXPLICIT JOURNAL // LOCAL ONLY", WINDOW)
 
-    def test_record_now_uses_shared_sd_art_without_changing_the_action(self):
-        button = PANE.split('id: recordClockButton', 1)[1].split(
+    def test_record_buttons_use_shared_compact_sd_art_without_changing_actions(self):
+        clock = PANE.split('id: recordClockButton', 1)[1].split(
             'id: manualDigitsInput', 1)[0]
-        for marker in ('label: "RECORD NOW"', 'SaveActionContent {',
-                       'compactIconOnly: false', 'Accessible.name: label',
-                       'showToolTip: recordClockButton.hovered',
-                       'available: AngelObservationsStore.writable',
-                       'pane.clockCandidate !== null',
-                       'onLeftClicked: pane.recordClock()'):
-            self.assertIn(marker, button)
-        self.assertNotIn('cardRotation:', button)
-        self.assertNotIn('saved:', button)
+        manual = PANE.split('id: recordManualButton', 1)[1].split(
+            'RECORD ONLY WHEN NOTICED', 1)[0]
+        for button, label, owner, guard, route in (
+            (clock, "RECORD NOW", "recordClockButton", "pane.clockCandidate !== null", "recordClock"),
+            (manual, "RECORD ENTRY", "recordManualButton", "AngelPolicy.validDigits(manualDigitsInput.text)", "recordManual"),
+        ):
+            for marker in (f'label: "{label}"', 'SaveActionContent {',
+                           'width: height', 'showLabel: false',
+                           'compactIconOnly: true', 'Accessible.name: label',
+                           f'showToolTip: {owner}.hovered',
+                           'available: AngelObservationsStore.writable',
+                           guard, f'onLeftClicked: pane.{route}()'):
+                self.assertIn(marker, button)
+            self.assertNotIn('cardRotation:', button)
+            self.assertNotIn('saved:', button)
 
     def test_one_native_writer_and_disjoint_notes_tasks_weather(self):
         self.assertIn("singleton AngelObservationsStore 1.0 AngelObservationsStore.qml", MODULE)

@@ -17,6 +17,15 @@ Scope {
     property string activeAction: ""
     property string submittedContext: ""
     property bool pendingReload: false
+    // Explicit reload only. A serialized worker and its own validated
+    // result settle this presentation, never the shared write state.
+    property string readbackPhase:"idle"
+    property bool manualReadback:false
+    function cancelReadback() {
+        if (manualReadback) readbackPhase="cancelled";
+        else if (readbackPhase!=="cancelled") readbackPhase="idle";
+        manualReadback=false;
+    }
     signal entrySaved()
     signal entryUpdated()
     signal entryDeleted()
@@ -28,34 +37,41 @@ Scope {
         message="LOCAL PLANS NOT LOADED";
     }
     onContextIdChanged: {
+        cancelReadback();
         clearView();
         if (monitoring) refresh();
     }
     onMonitoringChanged: {
+        cancelReadback();
         if (monitoring) refresh();
         else clearView();
     }
     Component.onCompleted: {
         if (monitoring) refresh();
     }
-    function refresh() {
+    function refresh(explicitReadback=false) {
+        if (explicitReadback && (activeAction!=="" || worker.running)) return false;
         if (!monitoring || !/^(mine|shared|mom|granny|family)$/.test(contextId))
             return false;
         rows=[];
         revision=0;
-        if (worker.running || state==="pending" || state==="loading") {
+        if (worker.running || activeAction!=="" || state==="pending" || state==="loading") {
+            if (explicitReadback) return false;
             pendingReload=true;
             state="loading";
             message="WAITING TO LOAD SELECTED CONTEXT";
             return false;
         }
-        return invoke({action:"list",contextId:contextId});
+        return invoke({action:"list",contextId:contextId},explicitReadback);
     }
-    function invoke(command) {
-        if (!monitoring || worker.running || state==="pending" || state==="loading")
+    function invoke(command,explicitReadback=false) {
+        if (!monitoring || worker.running || activeAction!=="" || state==="pending" || state==="loading")
             return false;
         submittedContext=contextId;
         activeAction=command.action;
+        manualReadback=explicitReadback && command.action==="list";
+        if (manualReadback) readbackPhase="running";
+        else if (command.action!=="list") readbackPhase="idle";
         inputFrame=JSON.stringify(command)+"\n";
         output="";
         state=command.action==="list"?"loading":"pending";
@@ -108,7 +124,8 @@ Scope {
         onExited: function(exitCode,exitStatus) {
             Qt.callLater(function() {
                 const same=store.monitoring
-                    && store.submittedContext===store.contextId;
+                    && store.submittedContext===store.contextId
+                    && !(store.activeAction==="list" && store.pendingReload);
                 let accepted=false;
                 if (exitCode===0 && same && store.output) {
                     try {
@@ -147,6 +164,11 @@ Scope {
                     store.revision=0;
                     store.state="failed";
                     store.message="PLAN STORE UNAVAILABLE // REFRESH BEFORE RETRY";
+                }
+                if (store.manualReadback) {
+                    store.readbackPhase=same && !store.pendingReload
+                        ? (accepted?"success":"failure") : "cancelled";
+                    store.manualReadback=false;
                 }
                 store.output="";
                 store.activeAction="";

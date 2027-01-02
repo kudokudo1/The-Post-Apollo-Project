@@ -2344,10 +2344,11 @@ Row {
                                     width: 66
                                     height: 28
                                     repeatArtwork: true; label: "RELOAD"
+                                    repeatLifecycle: ({phase:financeDrafts.readbackPhase,progress:-1})
                                     labelPixelSize: 9
                                     accentColor: Colors.cyan
                                     available: financeDrafts.state !== "pending"
-                                    onLeftClicked: financeDrafts.refresh()
+                                    onLeftClicked: financeDrafts.refresh(true)
                                 }
                             }
                             GohuText {

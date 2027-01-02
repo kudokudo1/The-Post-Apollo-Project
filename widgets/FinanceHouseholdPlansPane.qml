@@ -289,11 +289,12 @@ Item {
             width: parent.width
             height: 27
             repeatArtwork: true; label: "REFRESH LOCAL PLANS"
+            repeatLifecycle: ({phase:savedPlans.readbackPhase,progress:-1})
             labelPixelSize: 9
             accentColor: Colors.cyan
             available: savedPlans.state!=="pending"
                         && savedPlans.state!=="loading"
-            onLeftClicked: savedPlans.refresh()
+            onLeftClicked: savedPlans.refresh(true)
         }
         GohuText {
             visible: plansPane.section!=="forecast" && plansPane.section!=="timeline" && plansPane.section!=="schedule"

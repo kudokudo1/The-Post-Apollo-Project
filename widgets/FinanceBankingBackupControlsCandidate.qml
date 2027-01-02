@@ -19,6 +19,7 @@ Item {
     readonly property bool requestDrained: bridge.drained
     property var rows: []
     property bool rowsLoaded: false
+    property string readbackPhase:"idle"
     property string selectedId: ""
     property var armed: null
     property string notice: "REFRESH TO INSPECT LOCAL BACKUPS"
@@ -36,6 +37,7 @@ Item {
 
     function discardContext() {
         armed=null;
+        if(readbackPhase==="running")readbackPhase="cancelled";
         if(bridge)bridge.discardContext();
     }
 
@@ -54,7 +56,9 @@ Item {
         if(!available||bridge.busy)return false;
         invalidate();
         notice="READING BACKUP METADATA";
-        return bridge.invoke({action:"list"});
+        const accepted=bridge.invoke({action:"list"});
+        if(accepted)readbackPhase="running";
+        return accepted;
     }
     function createRequest() {
         if(!rowsLoaded||rows.length>=8)return null;
@@ -94,6 +98,7 @@ Item {
                 return;
             }
             if(receipt.action==="list"){
+                if(panel.readbackPhase==="running")panel.readbackPhase="success";
                 panel.rows=receipt.rows;
                 panel.rowsLoaded=true;
                 panel.notice=receipt.rows.length+" LOCAL BACKUPS";
@@ -105,6 +110,7 @@ Item {
             }
         }
         onRefused: {
+            if(panel.readbackPhase==="running")panel.readbackPhase="failure";
             panel.invalidate();
             panel.notice=bridge.retired?"REQUEST TIMED OUT // RESTART BANKING SESSION AND INSPECT FILES // NO RETRY":
                 "RESULT NOT CONFIRMED // REFRESH BEFORE ANY NEW ACTION";
@@ -133,6 +139,7 @@ Item {
             width: parent.width
             height: 29
             repeatArtwork: true; label: "REFRESH BACKUPS"
+            repeatLifecycle: ({phase:panel.readbackPhase,progress:-1})
             available: panel.available&&!bridge.busy
             onLeftClicked: panel.refresh()
         }

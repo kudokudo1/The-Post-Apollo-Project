@@ -8,7 +8,7 @@ cp "$root/tests/finance/fixtures/HouseholdPlansLocalNative.qml" "$run/shell.qml"
 for path in widgets components assets services; do ln -s "$root/$path" "$run/$path"; done
 mkdir -p "$run/scripts/finance" "$run/runtime"
 chmod 700 "$run/runtime"
-for file in household_plan_store.py household_schedule_store.py household_reserve_preference_store.py; do
+for file in household_plan_store.py household_schedule_store.py household_reserve_preference_store.py local_drafts.mjs banking_manual_archive.py banking_manual_store.py; do
     ln -s "$root/scripts/finance/$file" "$run/scripts/finance/$file"
 done
 env -i PATH=/usr/bin:/bin LANG=C.UTF-8 bwrap --unshare-net --unshare-pid --die-with-parent \
@@ -22,4 +22,5 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/no-bus DBUS_SYSTEM_BUS_ADDRESS=un
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software PYTHONNOUSERSITE=1
 timeout 35s qs --no-color -p "$run/shell.qml" >"$run/result.log" 2>&1 || { tail -65 "$run/result.log"; exit 1; }
 rg "FINANCE_PLANS_REAL_LOCAL_NATIVE_PASS" "$run/result.log"
+rg "FINANCE_READBACK_LIFECYCLE_NATIVE_PASS" "$run/result.log"
 ' native "$run"

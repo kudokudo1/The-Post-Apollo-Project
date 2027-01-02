@@ -52,7 +52,7 @@ for token in (
     'reservePreferenceStore.state==="ready"',
     'reservePreferenceStore.save(timeline.reserveMarginPercent)',
     'reservePreferenceStore.reset()',
-    'reservePreferenceStore.refresh()',
+    'reservePreferenceStore.refresh(true)',
     'SAVE FOR ',
     'CONFIRM RESET 100%',
     'PREVIEW NOT SAVED UNTIL SAVE',
@@ -85,7 +85,7 @@ for token in (
     'onMonitoringChanged:',
     'function save(percent)',
     'function reset()',
-    'function refresh()',
+    'function refresh(explicitReadback=false)',
     'Quickshell.shellPath("scripts/finance/household_reserve_preference_store.py")',
     'ACTUAL_PASSWORD_FILE:null'):
     assert token in qml, token

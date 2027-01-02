@@ -256,11 +256,12 @@ Item {
             width: parent.width
             height: 27
             repeatArtwork: true; label: "REFRESH LOCAL SCHEDULE"
+            repeatLifecycle: ({phase:scheduleStore.readbackPhase,progress:-1})
             labelPixelSize: 9
             accentColor: Colors.cyan
             available: scheduleStore.state!=="pending"
                 && scheduleStore.state!=="loading"
-            onLeftClicked: scheduleStore.refresh()
+            onLeftClicked: scheduleStore.refresh(true)
         }
         GohuText {
             width: parent.width

@@ -1,12 +1,41 @@
 import QtQuick
+import QtTest
+import Quickshell.Io
 import Quickshell
 import "widgets" as Finance
+import "services/finance" as FinanceServices
 
 // Fictional local plan data only; the three real stores run inside an
 // isolated XDG directory and their genuine revisioned helpers are used.
 ShellRoot {
     id: h
+    TestEvent { id: pointer }
     property int phase: 0
+    property bool corruptReady:false
+    FinanceServices.FinanceLocalDraftStore {
+        id:drafts
+        sourceKey:"a".repeat(64)
+        month:"2027-01"
+    }
+    property bool ticking:false
+    Process {
+        id: corrupt
+        command:["/usr/bin/python3","-B","-c",
+            "import os,pathlib; p=pathlib.Path(os.environ['XDG_DATA_HOME'])/'post-apollo/finance/household-plans/mine.json'; assert p.is_file(); p.write_text('synthetic-invalid')"]
+        onExited: code=> { if(code===0) h.corruptReady=true; else Qt.exit(1); }
+    }
+    function repeatButton(label) {
+        return find(view.headerItem,item=>item.visible && item.label===label);
+    }
+    function revealButton(button) {
+        const p=button.mapToItem(view.contentItem,0,0);
+        view.contentY=Math.max(view.originY,Math.min(view.originY+view.contentHeight-view.height,p.y-60));
+    }
+    function realClick(button) {
+        check(button && button.available,"readback control unavailable");
+        revealButton(button);
+        pointer.mouseClick(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);
+    }
     property int ticks: 0
     property string rentId: ""
     property string insuranceId: ""
@@ -47,11 +76,21 @@ ShellRoot {
             onContextRequested: id=>contextId=id
         }
     }
+    Window {
+        width:350;height:500;visible:true
+        Finance.FinanceBankingBackupControlsCandidate {
+            id:backup
+            width:parent.width;height:implicitHeight
+            active:true;reviewEnabled:true
+        }
+    }
     Timer {
         interval: 125
         running: true
         repeat: true
         onTriggered: {
+            if(h.ticking)return;
+            h.ticking=true;
             try {
                 if (++h.ticks>180) throw Error("timeout at phase "+h.phase);
                 if (!h.view || !h.view.headerItem) return;
@@ -142,13 +181,97 @@ ShellRoot {
                 case 15:
                     if (!s.ready || s.scheduleRows.length!==6 || plans.expenses.length!==2) return;
                     h.check(h.row(s.scheduleRows,"bill_skip",h.rentId).id===h.skipId,"same local records after reopening");
+                    plans.setSection("schedule");h.phase=151;break;
+                case 151: {
+                    const button=h.repeatButton("REFRESH LOCAL SCHEDULE");
+                    if(!button?.available)return;
+                    h.realClick(button);
+                    h.check(button.repeatLifecycle.phase==="running","schedule pointer read admitted");
+                    h.phase=152;break;
+                }
+                case 152: {
+                    const button=h.repeatButton("REFRESH LOCAL SCHEDULE");
+                    if(button.repeatLifecycle.phase==="running")return;
+                    h.check(button.repeatLifecycle.phase==="success" && s.scheduleRows.length===6,"schedule exact readback");
+                    plans.setSection("timeline");h.phase=153;break;
+                }
+                case 153: {
+                    const button=h.repeatButton("REFRESH SAVED");
+                    if(!button?.available)return;
+                    h.realClick(button);
+                    h.check(button.repeatLifecycle.phase==="running","reserve preference pointer read admitted");
+                    h.phase=154;break;
+                }
+                case 154: {
+                    const button=h.repeatButton("REFRESH SAVED");
+                    if(button.repeatLifecycle.phase==="running")return;
+                    h.check(button.repeatLifecycle.phase==="success","reserve preference exact readback");
+                    if(drafts.state!=="ready")return;
+                    h.check(drafts.refresh(true) && drafts.readbackPhase==="running","actual local drafts read admitted");
+                    h.check(!drafts.refresh(true),"no duplicate draft read");
+                    h.phase=155;break;
+                }
+                case 155:
+                    if(drafts.readbackPhase==="running")return;
+                    h.check(drafts.readbackPhase==="success" && drafts.state==="ready","actual local drafts exact readback");
+                    plans.setSection("goals");h.phase=16;break;
+                case 16: {
+                    const button=h.repeatButton("REFRESH LOCAL PLANS");
+                    if(!button?.available)return;
+                    h.realClick(button);
+                    h.check(button.repeatLifecycle.phase==="running","actual pointer must admit read before animation");
+                    h.phase++;break;
+                }
+                case 17: {
+                    const button=h.repeatButton("REFRESH LOCAL PLANS");
+                    if(button.repeatLifecycle.phase==="running")return;
+                    h.check(button.repeatLifecycle.phase==="success" && plans.expenses.length===2,"exact successful readback");
+                    h.realClick(button);
+                    h.check(button.repeatLifecycle.phase==="running","second deliberate read admitted");
+                    plans.contextId="mom";plans.contextId="mine";
+                    h.check(button.repeatLifecycle.phase==="cancelled","old context receipt cancels even if original context returns");
+                    h.phase++;break;
+                }
+                case 18: {
+                    const button=h.repeatButton("REFRESH LOCAL PLANS");
+                    if(!button.available || plans.expenses.length!==2)return;
+                    h.check(button.repeatLifecycle.phase==="cancelled","automatic context read cannot settle old manual receipt");
+                    corrupt.running=true;h.phase++;break;
+                }
+                case 19:
+                    if(!h.corruptReady)return;
+                    h.realClick(h.repeatButton("REFRESH LOCAL PLANS"));h.phase++;break;
+                case 20: {
+                    const button=h.repeatButton("REFRESH LOCAL PLANS");
+                    if(button.repeatLifecycle.phase==="running")return;
+                    h.check(button.repeatLifecycle.phase==="failure" && plans.expenses.length===0,"invalid local result must not complete or retain stale private records");
+                    const refresh=h.find(backup,item=>item.label==="REFRESH BACKUPS");
+                    h.check(refresh?.available,"detached read-only metadata refresh available");
+                    pointer.mouseClick(refresh,refresh.width/2,refresh.height/2,Qt.LeftButton,Qt.NoModifier,0);
+                    h.check(backup.readbackPhase==="running","backup metadata pointer admits read");
+                    h.phase=21;break;
+                }
+                case 21: {
+                    if(backup.readbackPhase==="running")return;
+                    h.check(backup.readbackPhase==="success" && backup.rowsLoaded,"exact backup list settled");
+                    const refresh=h.find(backup,item=>item.label==="REFRESH BACKUPS");
+                    pointer.mouseClick(refresh,refresh.width/2,refresh.height/2,Qt.LeftButton,Qt.NoModifier,0);
+                    backup.active=false;backup.active=true;
+                    h.check(backup.readbackPhase==="cancelled","backup context invalidates exact pending read");
+                    h.phase=22;break;
+                }
+                case 22: {
+                    if(backup.requestBusy)return;
+                    h.check(backup.readbackPhase==="cancelled" && !backup.rowsLoaded,"late backup receipt does not settle cancelled request");
+                    console.info("FINANCE_READBACK_LIFECYCLE_NATIVE_PASS");
                     console.info("FINANCE_PLANS_REAL_LOCAL_NATIVE_PASS");
-                    Qt.exit(0); break;
+                    Qt.exit(0);break;
+                }
                 }
             } catch (error) {
                 console.error("FINANCE_PLANS_REAL_LOCAL_NATIVE_FAIL phase="+h.phase+" "+error);
                 Qt.exit(1);
-            }
+            } finally { h.ticking=false; }
         }
     }
 }

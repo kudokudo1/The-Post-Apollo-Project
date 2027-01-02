@@ -18,18 +18,26 @@ Scope {
     property string submittedSource: ""
     property string submittedMonth: ""
     property bool pendingReload: false
+    property string readbackPhase:"idle"
+    property bool manualReadback:false
+    function cancelReadback() {
+        if (manualReadback) readbackPhase="cancelled";
+        else if (readbackPhase!=="cancelled") readbackPhase="idle";
+        manualReadback=false;
+    }
     signal draftSaved()
     signal draftDeleted()
 
-    onSourceKeyChanged: refresh()
-    onMonthChanged: refresh()
+    onSourceKeyChanged: { cancelReadback(); refresh(); }
+    onMonthChanged: { cancelReadback(); refresh(); }
 
     function validContext() {
         return /^[a-f0-9]{64}$/.test(sourceKey)
             && /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
     }
 
-    function refresh() {
+    function refresh(explicitReadback=false) {
+        if (explicitReadback && (activeAction!=="" || worker.running)) return false;
         // No drafts from an old budget may remain visible during source swaps.
         drafts = [];
         revision = 0;
@@ -37,19 +45,23 @@ Scope {
             state = "idle";
             return false;
         }
-        if (worker.running || state === "pending") {
+        if (worker.running || activeAction!=="" || state === "pending") {
+            if (explicitReadback) return false;
             pendingReload = true;
             return false;
         }
-        return invoke({action:"list",sourceKey:sourceKey,month:month});
+        return invoke({action:"list",sourceKey:sourceKey,month:month},explicitReadback);
     }
 
-    function invoke(command) {
-        if (worker.running || state === "pending" || !validContext())
+    function invoke(command,explicitReadback=false) {
+        if (worker.running || activeAction!=="" || state === "pending" || !validContext())
             return false;
         submittedSource = sourceKey;
         submittedMonth = month;
         activeAction = command.action;
+        manualReadback=explicitReadback && command.action==="list";
+        if (manualReadback) readbackPhase="running";
+        else if (command.action!=="list") readbackPhase="idle";
         collected = "";
         inputFrame = JSON.stringify(command) + "\n";
         state = "pending";
@@ -101,7 +113,8 @@ Scope {
         onExited: function(exitCode, exitStatus) {
             Qt.callLater(function() {
                 const sameContext = store.submittedSource === store.sourceKey
-                    && store.submittedMonth === store.month;
+                    && store.submittedMonth === store.month
+                    && !(store.activeAction==="list" && store.pendingReload);
                 let accepted = false;
                 if (exitCode === 0 && store.collected && sameContext) {
                     try {
@@ -130,10 +143,16 @@ Scope {
                     store.state = "failed";
                     store.message = "LOCAL DRAFT STORE ERROR // NO CHANGE CONFIRMED";
                 }
+                if (store.manualReadback) {
+                    store.readbackPhase=sameContext && !store.pendingReload
+                        ? (accepted?"success":"failure") : "cancelled";
+                    store.manualReadback=false;
+                }
                 store.activeAction = "";
                 store.collected = "";
                 if (store.pendingReload || !sameContext) {
                     store.pendingReload = false;
+                    store.state="idle";
                     store.refresh();
                 }
             });

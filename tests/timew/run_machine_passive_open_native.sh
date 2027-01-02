@@ -123,7 +123,7 @@ elif [[ $mode == retention ]]; then
 else
     cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
 fi
-env PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+env PA_CLOCK_PRIVATE_POINTER=HEADLESS_TEST_ONLY PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
 if [[ $mode == notes ]]; then
     grep -q TIMEW_STORED_NOTES_NATIVE_PASS "$work/native.log"
     [[ ! -s "$work/launch.trace" ]]

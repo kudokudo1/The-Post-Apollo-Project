@@ -2,6 +2,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Io
 import "widgets"
 
 ShellRoot {
@@ -12,10 +13,12 @@ ShellRoot {
     property real collapsedHeight: 0
     property var categoryReview: null
     property string namedLabel: ""
+    property bool seatInputDone: false
+    Process { id: seatInput; onExited: code => { if(code!==0) h.check(false,"private seat input failed"); else h.seatInputDone=true; } }
     TestEvent { id: pointer }
     // Two real, disposable xdg windows map only during the selected-save phase.
-    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182; title: "Synthetic selection A"; implicitWidth: 180; implicitHeight: 90 }
-    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182; title: "Synthetic selection B"; implicitWidth: 180; implicitHeight: 90 }
+    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182 || h.stage===183; title: "Synthetic selection A"; implicitWidth: 180; implicitHeight: 90 }
+    FloatingWindow { visible: (h.stage>=18 && h.stage<=23) || h.stage===181 || h.stage===182 || h.stage===183; title: "Synthetic selection B"; implicitWidth: 180; implicitHeight: 90 }
     TimeW {
         id: panel
         menuOpen: false
@@ -53,6 +56,16 @@ ShellRoot {
             }
         }
         return true;
+    }
+    function seatType(item,action) {
+        // OnDemand panels require actual compositor seat focus; QTest alone
+        // does not assign Wayland keyboard focus, especially with test actors.
+        h.reveal(item);
+        const p=item.mapToItem(panel.contentItem,item.width/2,item.height/2);
+        const x=Math.round(panel.screen.width-panel.width-panel.margins.right+p.x);
+        const y=Math.round(panel.margins.top+p.y);
+        h.seatInputDone=false;
+        seatInput.exec(["/usr/bin/python3","-B",Quickshell.shellPath("tests/time/clock_login_private_pointer.py"),String(x),String(y),String(panel.screen.width),String(panel.screen.height),action]);
     }
     function checkMachineGutter() {
         const rail=find(panel.contentItem, i=>i.centeredGutter===true && i.gutterContent===i.flickable);
@@ -367,15 +380,14 @@ ShellRoot {
             }
             case 181: {
                 const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
-                if(!n.activeFocus)return;
-                if(!h.check(pointer.keyClick(Qt.Key_N,Qt.NoModifier,0),"actual named Save keyboard entry"))return;
+                h.seatType(n,"name");
                 h.stage=182;return;
             }
             case 182: {
                 const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
                 const s=h.find(panel.contentItem,i=>i.objectName==="machineSaveButton");
-                if(!s || !s.available)return;
-                if(!h.check(n.text==="n" && panel.machineCheckpointDraft===n.text,"single real named Save draft, not another Mark"))return;
+                if(!s || !s.available || !h.seatInputDone)return;
+                if(!h.check(n.text==="n" && panel.machineCheckpointDraft===n.text,"single real named Save draft, not another Mark: "+JSON.stringify([n.text,panel.machineCheckpointDraft,n.activeFocus])))return;
                 h.namedLabel=n.text;h.reveal(s);
                 if(!h.check(h.click(s),"actual Save icon pointer"))return;
                 h.stage=19;return;
@@ -391,8 +403,13 @@ ShellRoot {
                 console.info("TIMEW_PRIMARY_SAVE_NATIVE_PASS");
                 const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");h.reveal(n);
                 if(!h.check(h.click(n),"actual name field re-entry"))return;
-                n.selectAll();if(!h.check(pointer.keyClick(Qt.Key_Backspace,Qt.NoModifier,0),"clear optional checkpoint name"))return;
-                h.linger=0; h.stage=20;return;
+                h.seatType(n,"clear");h.stage=183;return;
+            }
+            case 183: {
+                if(!h.seatInputDone)return;
+                const n=h.find(panel.contentItem,i=>i.objectName==="machineSaveNameInput");
+                if(!h.check(n.text==="" && panel.machineCheckpointDraft==="","actual cleared optional name"))return;
+                h.linger=0;h.stage=20;return;
             }
             case 20: {
                 if(++h.linger<5)return;

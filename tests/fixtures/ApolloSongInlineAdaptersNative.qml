@@ -150,6 +150,12 @@ ShellRoot {
             case 18:
                 if(!d.endpointA.hasClaim || !d.endpointB.hasClaim)return;
                 h.require(!own.canLift(d.directionAdapterSlot) && !d.directionAdapterSlot.canReturnInlineAdapter && !d.directionModeAllowed('out'), 'both seated direction and clip removal locked');
+                h.clickDir(d,Qt.LeftButton,.75);
+                h.require(h.dir(d).directionRejected && d.endpointA.rejectedSignal && d.endpointB.rejectedSignal
+                    && d.directionMode==='in','actual denied direction click lights both exact seats');
+                h.clickDir(d,Qt.LeftButton,.25);
+                h.require(!h.dir(d).directionRejected && !d.endpointA.rejectedSignal && !d.endpointB.rejectedSignal,
+                    'compatible current setting clears visual refusal');
                 d.requestDirectionMode('out');h.require(d.directionMode==='in' && analogBank.reservations[d.firstId]==='test-out' && analogBank.reservations[d.secondId]==='test-in','no silent direction or seat changes');
                 console.info('APOLLOSONG_INLINE_ADAPTERS_NATIVE_PASS');t.stop();Qt.exit(0);return;
             }

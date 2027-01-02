@@ -12,7 +12,8 @@ Loader {
     property bool gripPressed: false
     property bool gripHovered: false
     property bool mateInHand: false
-    readonly property color seamInk: gripPressed || mateInHand ? Colors.magenta
+    property bool rejectedSignal: false
+    readonly property color seamInk: rejectedSignal ? Colors.red : gripPressed || mateInHand ? Colors.magenta
         : gripHovered ? Colors.orange : "transparent"
     width: frame?.span ?? 0
     height: frame?.length ?? 0

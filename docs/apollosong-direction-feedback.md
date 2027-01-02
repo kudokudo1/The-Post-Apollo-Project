@@ -1,0 +1,10 @@
+# ApolloSong direction feedback
+
+A fitted connector and an authorized signal are different facts. A red direction light is a local visual refusal, not a route receipt.
+
+- Bare 3.5 mm analog cables retain their mechanical fitting behavior. Two fixed inputs or two fixed outputs can look physically seated, but the exact audio-pair publication is withheld and both ends show red.
+- A direction-clipped analog cable, HDMI and channel-keyed RCA still refuse an incompatible fixed-role insertion. A nearby, unoccupied, same-family rejected fitting lights the target's existing socket-seam renderer and the free plug; a seated mate also shows red. The rejected end remains free and its pin stays exposed, with no registry claim. Wrong connector families and occupied targets are not treated as direction errors.
+- A direction clip attempting an incompatible mode lights its engraved label and the implicated seated ends. The previous valid mode, connection, and authorization remain unchanged. Selecting the compatible setting again or withdrawing the implicated fit clears the refusal. Correcting a free rejected end does not automatically insert it.
+- Fixed roles are never changed by the cable. A neutral role is **not** proof that a device can send or receive either way. Existing exact owner rules for neutral physical seats remain in place. If an actual endpoint changes role, exact route publication is withheld whenever the newly observed role conflicts; returning to compatible roles revalidates only the existing exact seats.
+
+Existing clip custody supports analog stereo/mono, optional analog direction, and HDMI direction. RCA, USB-C and Ethernet do not yet have direction clip inventory/ownership contracts. RCA channel identity remains distinct. A future reversible endpoint must explicitly expose supported roles and atomically acknowledge a requested role under its existing route owner; visual neutral alone is not permission to switch. No new playback, device, data, or route authority is introduced here.

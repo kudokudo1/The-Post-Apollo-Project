@@ -20,6 +20,10 @@ for(const role of ["in","out"]) {
     assert.equal(D.admits(rx,null,false,role,"","",false),role==="in");
     assert.equal(D.admits(neutral,null,true,role,"","",false),true);
 }
+for (const a of ["in","out","", "control"]) for(const b of ["in","out","","control"])
+    assert.equal(D.fixedConflict(a,b),a===b && (a==="in" || a==="out"));
+for (const mode of ["in","out"]) for(const role of ["in","out","","control"]) for(const first of [true,false])
+    assert.equal(D.rejectsMode(role,first,mode),(role==="in"||role==="out") && role!==(first?D.opposite(mode):mode));
 assert.equal(D.admits(tx,tx,true,"","",tx.role,false),false);
 assert.equal(D.admits(rx,rx,false,"",rx.role,"",false),false);
 assert.ok(D.admits(tx,rx,false,"",rx.role,"",true),"stock bottom receiver still accepts PX-9 output");

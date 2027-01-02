@@ -25,5 +25,16 @@ assert.doesNotMatch(wheel,/token\.[xy]|discReleased|\b(?:play|seek|load)\s*\(/);
 assert.match(q,/onDiscChanged: \{\s*looseFaceAngle=DiscWheel.angleOf\(disc\)/);
 assert.match(q,/transformOrigin: Item.Center\n[ ]+rotation: layer.photoCarrier \? layer.photoTransportAngle\+layer.photoLiftRoll : layer.looseFaceAngle/);
 assert.match(wheel,/layer.turnPhoto\(amount\)/);assert.match(wheel,/DiscWheel.turn\(receipt,amount\)/);
-assert.match(q,/property real photoTransportAngle:\(upwardMouthY>0\|\|photoMouthPreview\)\?\(landscapePhoto\?90:0\):looseFaceAngle/);
+assert.match(q,/property real photoTransportAngle:upwardMouthY>0\?\(landscapePhoto\?90:0\):looseFaceAngle/);
 console.log("PASS owned parked-disc wheel precision, face center, typed exclusions, exact receipt pose and no transport");
+
+const Photo=vm.runInNewContext(read("components/PhysicalPhotoPrintPolicy.js").replace(".pragma library","")+"\n({slotFit,ejectIntersects})");
+const photo=name=>({name,shelfFile:{photo:{format:name.endsWith("png")?"png":"jpeg",width:192,height:128,sourceWidth:2400,sourceHeight:1600,png:"iVBORw0KGgoAAAAAAAAAAAAAAAAAAAAA"}}});
+const ap=photo("A.png"),bp=photo("B.jpeg"),port={point:{x:640,y:390},visible:true,aperture:258},pose={x:514,y:264,width:252,height:252};
+assert.equal(Photo.slotFit(port,pose,ap.shelfFile.photo,ap.name,40),null);
+assert.equal(Photo.slotFit(port,pose,ap.shelfFile.photo,ap.name,80).guideAngle,90);
+assert.equal(Photo.slotFit(port,pose,bp.shelfFile.photo,bp.name,80).entryAngle,80);
+const home={x:474,y:254},mouth={point:{y:520}};
+assert.equal(Photo.ejectIntersects(bp,home,252,mouth,ap,{x:260,y:20,width:252,height:252},0),false);
+assert.equal(Photo.ejectIntersects(bp,home,252,mouth,ap,{x:480,y:260,width:252,height:252},0),true);
+console.log("PHOTO_MANUAL_GUIDE_SOURCE_PASS skew refusal, slight accepted guide, true footprint overlap");

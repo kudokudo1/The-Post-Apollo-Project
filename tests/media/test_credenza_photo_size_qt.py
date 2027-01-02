@@ -368,13 +368,12 @@ Window {{
         QTest.mouseMove(w,center+QPoint(19,18),40)
         QTest.mouseRelease(w,Qt.LeftButton,pos=center+QPoint(19,18));QTest.qWait(60)
         assert w.property("drops")==before+1 and w.property("moves")>0
-        # Existing slot hover owner may flip this exact print sideways; exit
-        # clears the pose without changing its receipt.
+        # Slot preview is an admission cue only; no automatic turn in hand.
         layer.setProperty("photoMouthPreview",True)
         for _ in range(25):
             QTest.qWait(50)
-            if abs(layer.property("photoTransportAngle")-(90 if wide else 0))<.01:break
-        assert abs(layer.property("photoTransportAngle")-(90 if wide else 0))<.01,(i,layer.property("photoTransportAngle"),layer.property("photoMouthPreview"),layer.property("landscapePhoto"))
+            if abs(layer.property("photoTransportAngle"))<.01:break
+        assert abs(layer.property("photoTransportAngle"))<.01,(i,layer.property("photoTransportAngle"),layer.property("photoMouthPreview"),layer.property("landscapePhoto"))
         layer.setProperty("photoMouthPreview",False)
         for _ in range(25):
             QTest.qWait(50)

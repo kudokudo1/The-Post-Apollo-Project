@@ -5437,7 +5437,7 @@ PanelWindow {
             extension:ext, fileSizeBytes:file.bytes, shelfFile:Object.freeze(file),
             identity:file.identity, diameter:d, artwork:art ? Qt.resolvedUrl("../assets/media/"+art+".svg") : ""});
         return ejectedTakeDisc.issueCredenzaMedia(exact,port,home)
-            ? "FILE SET OUT / ORIGINAL UNCHANGED" : "MOVE THE EXISTING LOOSE MEDIA CLEAR OF THE MOUTH";
+            ? "FILE SET OUT / ORIGINAL UNCHANGED" : Photo.kind(file.name)?ejectedTakeDisc.credenzaIssueFeedback || "PHOTO COULD NOT BE SET OUT":"MOVE THE EXISTING LOOSE MEDIA CLEAR OF THE MOUTH";
     }
     function setOutCredenzaCassette(proof, port) {
         if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
@@ -6605,14 +6605,20 @@ PanelWindow {
             if (port) port.browserSelection="";
             return true;
         }
+        property string credenzaIssueFeedback:""
         function issueCredenzaMedia(receipt,port,position,diameter=receipt?.diameter) {
+            credenzaIssueFeedback="";
             const identity=receipt?.identity ?? receipt?.video?.identity;
-            if (!receipt || !position || !identity || !Number.isFinite(diameter) || windows.length>=limit || port.screen!==deck.screen
-                    || windows.some(surface=>surface.disc && (surface.disc.identity ?? surface.disc.video?.identity)===identity)) return false;
+            if (!receipt || !position || !identity || !Number.isFinite(diameter) || port.screen!==deck.screen) {credenzaIssueFeedback="PHOTO SLOT OR SOURCE UNAVAILABLE";return false;}
+            if(windows.length>=limit){credenzaIssueFeedback="LOOSE MEDIA LIMIT REACHED / SAVE OR RETURN A CARRIER";return false;}
+            if(windows.some(surface=>surface.disc && (surface.disc.identity ?? surface.disc.video?.identity)===identity)){credenzaIssueFeedback="EXACT CARRIER ALREADY OUT";return false;}
             const d=diameter;
             const occupied=windows.concat([ejectedOpticalDisc]).filter(w=>w.disc && w.parkedOutput===deck.screen);
-            if (occupied.some(w=>position.x<w.parkedRect.x+w.parkedRect.width && position.x+d>w.parkedRect.x
-                    && position.y<w.parkedRect.y+w.parkedRect.height && position.y+d>w.parkedRect.y)) return false;
+            const photo=receipt.kind==="shelf-file"&&!!Photo.kind(receipt.name);
+            if (occupied.some(w=>photo&&w.photoCarrier&&w.desktopSaveIdle
+                    ? Photo.ejectIntersects(receipt,position,d,port,w.disc,w.parkedRect,w.photoTransportAngle)
+                    : position.x<w.parkedRect.x+w.parkedRect.width && position.x+d>w.parkedRect.x
+                    && position.y<w.parkedRect.y+w.parkedRect.height && position.y+d>w.parkedRect.y)) {credenzaIssueFeedback="PHOTO PATH BLOCKED / MOVE THE EXISTING CARRIER CLEAR";return false;}
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
             if (!surface.launchUpward(receipt,port.point,position,d)) {surface.destroy();return false;}

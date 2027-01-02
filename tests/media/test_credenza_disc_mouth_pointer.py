@@ -32,6 +32,7 @@ import "MediaDeckLooseDiscWheel.js" as DiscWheel
 import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import "CredenzaMediaSlotPolicy.js" as TopSlot
+import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "MediaDeckSourceReturnPolicy.js" as SourceReturn
 Item {
     id: root

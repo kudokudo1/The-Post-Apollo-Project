@@ -312,7 +312,9 @@ PanelWindow {
             && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object
             && source.parkedOutput===screen && Number.isFinite(pose?.width) && pose.width>=32
             && Math.abs(pose.height-pose.width)<=.5 && Math.abs((source?.parkedRect?.width ?? 0)-pose.width)<=.5
-            && TopSlot.canReceive(topPort,pose,pose.width,true);
+            && (object.kind==="shelf-file" && Photo.kind(object.name)
+                ? !!Photo.slotFit(topPort,pose,object.shelfFile?.photo,object.name,source.looseFaceAngle)
+                : TopSlot.canReceive(topPort,pose,pose.width,true));
     }
     function completeCredenzaDiscAdmission(request,proof) {
         if (!request || !request.source) return false;
@@ -322,14 +324,15 @@ PanelWindow {
             && menuOpen && topPort.visible && Math.hypot(topPort.point.x-request.port.point.x,topPort.point.y-request.port.point.y)<=2
             && exactDiscTarget(source,request.object,source.parkedRect)
             && SourceReturn.matches(request.spec,proof);
+        const photoGuide=source.photoCarrier?Photo.slotFit(topPort,source.parkedRect,request.object.shelfFile?.photo,request.object.name,source.looseFaceAngle):null;
         source.sourceReturnPending=false;
         if(source.photoCarrier)source.photoMouthPreview=false;
         if (!valid || !source.retireExact(request.object)) {
             topMediaFeedback="ORIGINAL FILE UNAVAILABLE OR SLOT CHANGED / CARRIER KEPT";
             return false;
         }
-        topMediaPacket=Object.freeze({kind:"cd",media:request.object,diameter:request.diameter,
-            label:request.object.caption||request.object.name||"FILE",returnable:true});
+        topMediaPacket=Object.freeze(Object.assign({kind:"cd",media:request.object,diameter:request.diameter,
+            label:request.object.caption||request.object.name||"FILE",returnable:true},photoGuide?{photoEntryAngle:photoGuide.entryAngle,photoGuideAngle:photoGuide.guideAngle}:{}));
         topMediaFeedback="FILE CARRIER PRESENTED / MIDDLE TO RETURN / RIGHT TO EJECT";
         return true;
     }

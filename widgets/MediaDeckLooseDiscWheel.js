@@ -1,8 +1,9 @@
 .pragma library
 .import "../components/Px7EncodedDisc.js" as EncodedDisc
+.import "MediaDeckExactObjectLedger.js" as ExactObjects
 
 // Per exact receipt object, not per reusable desktop surface or filename.
-var turns = new WeakMap();
+var turns = ExactObjects.create(128);
 function round(receipt) {
     if (!receipt) return false;
     if (EncodedDisc.profileForKind(receipt.kind) || ["take","voice-o-graph","voice-o-graph-opus","px7-ogg-vorbis","px7-ogg-example","dvd","library","px9-data-cdr-written"].includes(receipt.kind))
@@ -29,6 +30,7 @@ function turnMounted(receipt, amount) {
     if (!receipt || typeof receipt!=="object" || !Number.isFinite(amount) || !amount)
         return mountedAngle(receipt);
     const next=(mountedAngle(receipt)+amount)%360;
-    turns.set(receipt,next);
+    if(next===0) turns.delete(receipt);
+    else turns.set(receipt,next);
     return next;
 }

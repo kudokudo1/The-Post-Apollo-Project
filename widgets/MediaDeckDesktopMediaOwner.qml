@@ -5,6 +5,7 @@ import "MediaDeckDesktopSavePolicy.js" as Saves
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "MediaDeckDesktopMediaGeometry.js" as Geometry
+import "MediaDeckExactObjectLedger.js" as ExactObjects
 
 // Sole session coordinator for explicit Save + restoring committed records.
 // The service verifies and writes exact metadata; the scene never does.
@@ -43,9 +44,9 @@ Scope {
         return store.saveCassette(receipt.folder,receipt.identity,pose,size,id);
     }
     // The previous durable placement belongs to the *same* resumed immutable
-    // media object, not a matching filename or a newly issued copy. Weak keys
-    // release custody bookkeeping when an object is explicitly discarded.
-    property var durableMedia: new WeakMap()
+    // media object, not a matching filename or a newly issued copy. The
+    // bounded session ledger retires exact saved keys and caps inactive receipts.
+    property var durableMedia: ExactObjects.create(128)
     property bool autoScanQueued:false
     onLooseSourcesChanged: scheduleAutoPark()
     onStartupDoneChanged: if (startupDone) {scheduleAutoPark();schedulePhotoPreview();}

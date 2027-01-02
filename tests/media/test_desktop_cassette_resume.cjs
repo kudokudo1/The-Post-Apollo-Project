@@ -1,5 +1,6 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
+const ExactObjects=vm.runInNewContext(read("widgets/MediaDeckExactObjectLedger.js").replace(".pragma library","")+"\n({create})");
 const deck=read("widgets/MediaDeckW.qml"), loose=read("widgets/MediaDeckLooseCassette.qml"), owner=read("widgets/MediaDeckDesktopMediaOwner.qml");
 const cut=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
 const physical=vm.runInNewContext(read("components/MediaCassettePhysical.js").replace(/^\.pragma library/,"")+"\n({issue,valid});");
@@ -46,7 +47,7 @@ let requested, settled, rejected, saved;
 const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:null,drop:null,rows:[row],displayRows:[row],
     lastNotice:"",readbackRetries:0,startRestore:{restart(){}},rejectWork:r=>{rejected=r;},
     store:{forgetCassette(r){requested=r;return 1;},saveCassette(...a){saved=a;return 2;}},
-    prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:new WeakMap(),scheduleAutoPark(){},schedulePhotoPreview(){},Array});
+    prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:ExactObjects.create(128),scheduleAutoPark(){},schedulePhotoPreview(){},Array});
 c.owner=c;
 vm.runInContext(cut(owner,"function discKind","// The previous durable placement")+cut(owner,"function photoReady","function schedulePhotoPreview")+cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
 assert.equal(c.handleDrop(row,output,pointer,pose,pose,false),true,"inactive explicit desktop move");

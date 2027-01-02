@@ -1,7 +1,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),p=require("node:path");
 const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
 const EncodedDisc=vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(".pragma library","")+"\n({profileForKind,profiles})");
-const m=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","").replace(/^\.import.*$/m,"")+"\n({round,delta,faceHit,turn,angleOf})",{EncodedDisc});
+const ExactObjects=vm.runInNewContext(read("widgets/MediaDeckExactObjectLedger.js").replace(".pragma library","")+"\n({create})");
+const m=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","").replace(/^\.import.*$/gm,"")+"\n({round,delta,faceHit,turn,angleOf})",{EncodedDisc,ExactObjects});
 for (const kind of ["take","mini-cdr","data-cdr","voice-o-graph","voice-o-graph-opus","dvd","library"])
  assert.ok(m.round(Object.freeze({kind})));
 for (const p of EncodedDisc.profiles) assert.ok(m.round({kind:p.blank}) && m.round({kind:p.filled}));
@@ -14,6 +15,9 @@ const a=Object.freeze({kind:"take",identity:"same"}), b=Object.freeze({...a});
 assert.equal(m.turn(a,m.delta(0,120)),20);
 assert.equal(m.angleOf(b),0);assert.equal(m.angleOf(a),20);
 assert.equal(m.turn(a,m.delta(0,-120)),0);
+const ledger=ExactObjects.create(4), ks=Array.from({length:5},()=>Object.freeze({kind:"take",identity:"same"}));
+for(let i=0;i<4;i++)ledger.set(ks[i],i);
+assert.equal(ledger.get(ks[0]),0);ledger.set(ks[4],4);assert.equal(ledger.get(ks[1]),undefined);assert.equal(ledger.get(ks[0]),0);assert.equal(ledger.delete(ks[0]),true);assert.equal(ledger.get(ks[0]),undefined);
 const q=read("widgets/MediaDeckEjectedTakeDisc.qml");
 const wheel=q.match(/            onWheel: wheel => \{[^]*?\n            \}/)[0];
 assert.match(wheel,/desktopSaveIdle && !wheel.buttons/);assert.match(wheel,/DiscWheel.faceHit/);

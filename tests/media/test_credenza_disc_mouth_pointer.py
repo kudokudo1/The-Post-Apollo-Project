@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='credenza-disc-mouth-native-') as t:
     directory=Path(t)/'widgets';directory.mkdir()
     (directory.parent/'components').symlink_to(ROOT/'components',target_is_directory=True)
     (directory.parent/'assets').symlink_to(ROOT/'assets',target_is_directory=True)
-    for name in ('CredenzaMediaSlotPolicy.js','MediaDeckOpticalDropGeometry.js','MediaDeckLooseDiscWheel.js','MediaDeckSourceReturnPolicy.js','MediaDeckOpticalSourceCartridge.qml','MediaDeckCartridgeFace.qml'):
+    for name in ('CredenzaMediaSlotPolicy.js','MediaDeckOpticalDropGeometry.js','MediaDeckLooseDiscWheel.js','MediaDeckExactObjectLedger.js','MediaDeckSourceReturnPolicy.js','MediaDeckOpticalSourceCartridge.qml','MediaDeckCartridgeFace.qml'):
         (directory/name).symlink_to(ROOT/'widgets'/name)
     source='''import QtQuick
 import "MediaDeckLooseDiscWheel.js" as DiscWheel

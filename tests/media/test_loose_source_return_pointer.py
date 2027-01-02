@@ -30,7 +30,7 @@ disc=extract("MediaDeckEjectedTakeDisc.qml","discGrip")
 with tempfile.TemporaryDirectory(prefix="native-source-return-") as t:
     d=Path(t)/"widgets";d.mkdir()
     (d.parent/"components").symlink_to(ROOT/"components",target_is_directory=True)
-    for name in ("MediaDeckLooseDiscWheel.js","MediaDeckOpticalDropGeometry.js"):
+    for name in ("MediaDeckLooseDiscWheel.js","MediaDeckExactObjectLedger.js","MediaDeckOpticalDropGeometry.js"):
         (d/name).write_text((ROOT/"widgets"/name).read_text())
     source='''import QtQuick
 import "MediaDeckLooseDiscWheel.js" as DiscWheel

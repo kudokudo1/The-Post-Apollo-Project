@@ -1,5 +1,6 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
+const ExactObjects=vm.runInNewContext(read("widgets/MediaDeckExactObjectLedger.js").replace(".pragma library","")+"\n({create})");
 const owner=read("widgets/MediaDeckDesktopMediaOwner.qml"),deck=read("widgets/MediaDeckW.qml");
 const saves=vm.runInNewContext(read("widgets/MediaDeckDesktopSavePolicy.js").replace(/^\.pragma library/,"")+"\n({offer,sameSource,sameReceipt});");
 const cut=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
@@ -19,7 +20,7 @@ function saved(kind,s,media) {
 }
 let writes=[],ticket=0,queued=0,done=[];
 const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:null,drop:null,readyRows:[],
-    durableMedia:new WeakMap(),looseSources:[],autoScanQueued:false,lastNotice:"",opticalCueSlotsFor:()=>[900,400,-1],
+    durableMedia:ExactObjects.create(128),looseSources:[],autoScanQueued:false,lastNotice:"",opticalCueSlotsFor:()=>[900,400,-1],
     store:{busy:false,saveTake(...args){writes.push(["take",...args]);return ++ticket;},
         saveCassette(...args){writes.push(["cassette",...args]);return ++ticket;},
         saveOpticalWritten(...args){writes.push(["optical-written",...args]);return ++ticket;}},

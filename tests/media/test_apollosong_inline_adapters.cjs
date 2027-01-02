@@ -32,3 +32,12 @@ state=ctx.lift(state,'a','stereo',pose);state=ctx.seat(state,'bare');
 assert.equal(ctx.at(state,'bare').kind,'analog-mode');assert.equal(ctx.at(state,'bare:direction').kind,'analog-direction');
 assert(!ctx.at(state,'a'));assert(!ctx.at(state,'a:direction'));
 console.log('PASS independent empty clip slots, exact explicit issuance, compatibility, transfer, and no duplicate');
+
+let r=ctx.initial();
+r=ctx.register(r,"rca-a","rca-direction",true);r=ctx.register(r,"rca-b","rca-direction",false);
+r=ctx.register(r,"hdmi-now","hdmi-direction",true);
+r=ctx.setMode(r,"rca-a","out");r=ctx.lift(r,"rca-a","out",pose);
+assert.equal(ctx.canSeat(r,"rca-b"),true);assert.equal(ctx.canSeat(r,"hdmi-now"),false);
+r=ctx.seat(r,"rca-b","in");assert.equal(ctx.at(r,"rca-a"),null);
+assert.equal(ctx.at(r,"rca-b").id,"rca-a:inline-adapter");assert.equal(ctx.at(r,"rca-b").mode,"out");
+console.log("PASS RCA clip exact transferable direction receipt, wrong family refused");

@@ -383,7 +383,7 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
-        ActionButton {
+        ResetButton {
             id: retrySource
             visible: cosmosModePane.selectedProvider !== null
                 && cosmosModePane.sourceConfigured

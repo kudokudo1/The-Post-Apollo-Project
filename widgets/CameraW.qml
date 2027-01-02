@@ -2458,7 +2458,7 @@ PanelWindow {
                               : ""
                     }
 
-                    ActionButton {
+                    ResetButton {
                         width: parent.width
                         height: 38
                         label: "RETRY ZOOM WEB HOST"

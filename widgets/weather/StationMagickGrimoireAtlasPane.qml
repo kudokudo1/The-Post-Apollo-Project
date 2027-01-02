@@ -67,7 +67,7 @@ Rectangle {
                 text: "GRIMOIRE // SOURCE ATLAS"
                 elide: Text.ElideRight
             }
-            ActionButton {
+            ResetButton {
                 width: 70
                 height: 22
                 label: "RESET"

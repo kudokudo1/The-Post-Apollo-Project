@@ -15,14 +15,19 @@ ActionButton {
 
     property color semanticColor: Colors.yellow
     property color hoverSurfaceColor: Colors.orange
-    // Only an owner with explicit operation evidence may opt into the
-    // loading snake. Other ReloadButton consumers retain the original glyph.
+    // Ordinary reload/refresh is an actual rerun. Static C10 is the default;
+    // a separate legacy symbol remains for specialized navigation/restart.
+    // Only an owner with explicit evidence may opt into a loading snake.
+    property bool rerunArtworkEnabled: true
     property bool loadingArtworkEnabled: false
     property string loadingPhase: "idle"
     property real loadingProgress: -1
-    showLabel: !loadingArtworkEnabled && label.length>0
+    showLabel: !loadingArtworkEnabled && !rerunArtworkEnabled && label.length>0
+    contentGlowSource: loadingArtworkEnabled ? contentItem
+        : rerunArtworkEnabled ? staticSnake.item : labelItem
+    trackCustomGlowLocally: rerunArtworkEnabled && !loadingArtworkEnabled
 
-    // Preserve the existing TimeW header footprint and reload glyph.
+    // Preserve the existing header footprint and specialized legacy glyph.
     implicitWidth: 35
     implicitHeight: 32
     width: implicitWidth
@@ -63,7 +68,7 @@ ActionButton {
     radius: 0
     clip: false
 
-    // Use ActionButton's original rendered glyph as the shadow source.
+    // Use the actual rendered artwork as the shadow source.
     // No second glyph, unguarded shadow, or independent pointer handler.
     trackLabelGlowLocally: true
     contentGlowEnabled: true
@@ -111,6 +116,18 @@ ActionButton {
     wideGlowKeyboardSelectedOpacity: 0.32
 
     Loader {
+        id: staticSnake
+        objectName: "managedReloadStaticArtwork"
+        anchors.centerIn: parent
+        width: Math.max(0,Math.min(parent.width-4,parent.height-4,24))
+        height: width
+        active: reloadButton.rerunArtworkEnabled && !reloadButton.loadingArtworkEnabled
+        sourceComponent: ResetOuroborosArtwork {
+            objectName: "resetOuroborosArtwork"
+            ink: reloadButton.foregroundColor
+        }
+    }
+    Loader {
         anchors.centerIn: parent
         width: Math.max(0,Math.min(parent.width-4,parent.height-4,24))
         height: width
@@ -124,7 +141,7 @@ ActionButton {
                 ? reloadButton.foregroundColor : Colors.red
         }
     }
-    Controls.ToolTip.visible:loadingArtworkEnabled&&hovered&&visible&&available
+    Controls.ToolTip.visible:(loadingArtworkEnabled||rerunArtworkEnabled)&&hovered&&visible&&available
     Controls.ToolTip.text:reloadButton.Accessible.name
     Controls.ToolTip.delay:500
     signal reloadRequested()

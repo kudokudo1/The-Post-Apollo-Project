@@ -319,6 +319,7 @@ Item {
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
+                repeatArtwork: true
                 label: "RELOAD"; accentColor: Colors.yellow
                 // Explicit recovery; never discard an in-flight save.
                 available: todoMini.todoStore !== null

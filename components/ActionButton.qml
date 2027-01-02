@@ -52,7 +52,11 @@ Rectangle {
     // Format only the rendered label, leaving actions and accessible values
     // bound to the original text. Existing label glow owns the same ink.
     property var labelTextFormatter: WidgetTypography.plain
-    property bool showLabel: label.length > 0
+    // Explicit opt-in only: rerun the actual existing operation. No label
+    // matching, action inference, or owner progress invented here.
+    property bool repeatArtwork: false
+    property bool showLabel: !repeatArtwork && label.length > 0
+    Accessible.name: repeatArtwork ? label : ""
     property int labelPixelSize: 10
     property int labelMinimumPixelSize: 8
     property int labelFontSizeMode: Text.FixedSize
@@ -241,7 +245,7 @@ Rectangle {
     // temporarily locks interaction. Other unavailable molded keys stay dark.
     property bool keepVerifiedMoldedGlow: false
     property Item contentGlowSource:
-        showLabel ? labelText : contentHost
+        repeatArtwork ? repeatContent.item ?? null : showLabel ? labelText : contentHost
     // Normal labels track their source geometry by default, so changing
     // text, layout, or label width cannot leave the sampled glow behind.
     // Custom effect sources retain their existing cross-parent fallback.
@@ -250,7 +254,7 @@ Rectangle {
     // Opt-in for audited, translation-only custom artwork in this content host.
     // Track each ancestor's actual x/y rather than relying on mapToItem's
     // implicit dependency tracking. Unreviewed sources keep the legacy path.
-    property bool trackCustomGlowLocally: false
+    property bool trackCustomGlowLocally: repeatArtwork
 
     property color idleContentGlowColor: mediaBackHardware ? Colors.red : accentColor
     property color hoverContentGlowColor: redActionFace ? Colors.red : Colors.orange
@@ -956,6 +960,22 @@ Rectangle {
                 elide: actionButton.labelElide
 
                 color: actionButton.foregroundColor
+            }
+            Loader {
+                id: repeatContent
+                objectName: "sharedRepeatArtwork"
+                anchors.fill: parent
+                active: actionButton.repeatArtwork
+                sourceComponent: ResetActionContent {
+                    caption: actionButton.label
+                    captionPixelSize: actionButton.labelPixelSize
+                    ink: actionButton.foregroundColor
+                    // The original ActionButton state recipe samples the
+                    // actual replacement content, rather than a second glow.
+                    glowEnabled: false
+                    showToolTip: actionButton.hovered && !actionButton.pressed
+                    tooltipText: actionButton.Accessible.name
+                }
             }
         }
 

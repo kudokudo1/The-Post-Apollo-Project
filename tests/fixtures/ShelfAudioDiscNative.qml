@@ -24,6 +24,15 @@ ShellRoot {
         }
         return null;
     }
+    function checkPrint(surface) {
+        const exact=surface.disc;
+        const print=witness.find(surface.contentItem,"mediaGalleryPrintOwner")?.item;
+        if (!print) return false;
+        if (print.fileName!==exact.name || print.fileSizeBytes!==exact.shelfSource.bytes
+                || print.printMetadata!==Formats.extension(exact.name).toUpperCase()+" / "+Formats.fileSizeLabel(exact.shelfSource.bytes))
+            throw Error("exact physical carrier print mismatch "+print.fileName+" "+print.printMetadata);
+        return true;
+    }
     Timer {
         id: timer; interval:250; running:true; repeat:true
         onTriggered:try {
@@ -53,10 +62,10 @@ ShellRoot {
                 if(exact.shelfSource.format!==format || !String(exact.artwork).endsWith(Formats.artworkName(format)+".svg") || exact.identity!==exact.shelfSource.identity
                         || Math.abs(exact.diameter-deck.physicalDiscFullDiameter*(format==="wav"?2/3:1))>.01
                         || !deck.shelfFileRefValid(exact) || deck.setOutCredenzaCd(exact.shelfSource,shelf.topPort))throw Error("format/identity/duplicate contract failed");
-                if (!surface.loosePlacementIdle) return;
+                if (!surface.loosePlacementIdle || !witness.checkPrint(surface)) return;
                 if (owner.pileTop("credenza", shelf.topPort.point)!==surface || !surface.pilePickable)
                     throw Error("newest exact surface is not the top");
-                if (witness.issued.some(w=>w.pilePickable || w.disc===exact || !w.disc))
+                if (witness.issued.some(w=>w.pilePickable || w.disc===exact || !w.disc || !witness.checkPrint(w)))
                     throw Error("underlying pile custody/pointer changed");
                 if (witness.issued.length && Math.abs(witness.issued[0].parkedRect.x+witness.issued[0].parkedRect.width/2-surface.parkedRect.x-surface.parkedRect.width/2)>.1)
                     throw Error("pile moved horizontally");
@@ -90,7 +99,7 @@ ShellRoot {
             }
             if (witness.phase===5) {
                 const top=owner.pileTop("credenza",shelf.topPort.point);
-                if (!top?.loosePlacementIdle) return;
+                if (!top?.loosePlacementIdle || !witness.checkPrint(top)) return;
                 if (top.disc.name!==witness.names[witness.names.length-1] || !top.pilePickable || owner.liveLoose.length!==witness.names.length)
                     throw Error("exact re-ejection or duplicate custody failure");
                 timer.running=false;console.info("SHELF_AUDIO_NATIVE_PASS");Qt.exit(0);return;

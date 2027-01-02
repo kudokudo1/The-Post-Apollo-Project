@@ -138,3 +138,16 @@ function galleryDiscRim(format) {
         return {view:121,radius:60,depth:1,stroke:.7};
     return null;
 }
+
+
+// Exact source-backed carrier print. A catalog receipt may know only its
+// filename; unknown bytes remain unknown rather than becoming blank stock.
+function carrierFilePrint(receipt) {
+    if (!receipt || !["library","shelf-file","dvd"].includes(receipt.kind)
+            || typeof receipt.name!=="string" || !receipt.name) return null;
+    const name=receipt.name.split("/").pop();
+    if (!name) return null;
+    const size=[receipt.fileSizeBytes,receipt.shelfSource?.bytes,receipt.shelfFile?.bytes,
+        receipt.video?.fileSizeBytes].find(value=>Number.isSafeInteger(value)&&value>=0);
+    return {name,format:formatFor(name),bytes:size===undefined?-1:size};
+}

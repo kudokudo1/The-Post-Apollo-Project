@@ -5415,7 +5415,7 @@ PanelWindow {
                 || !Number.isFinite(d)) return false;
         const exact=Object.freeze({kind:"library",name:file.name,title:file.name,caption:file.name,
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
-            shelfSource:Object.freeze(file),identity:file.identity,
+            shelfSource:Object.freeze(file),identity:file.identity,fileSizeBytes:file.bytes,
             artwork:Qt.resolvedUrl("../assets/media/"+MediaFormats.artworkName(format)+".svg"),diameter:d,coverPng:file.coverPng||""});
         return ejectedTakeDisc.issueCredenzaMedia(exact,port,ShelfTop.ejectPosition(port,d,d),d,true);
     }
@@ -5929,7 +5929,8 @@ PanelWindow {
                 fileSizeBytes:current.fileSizeBytes, coverPng:current.coverPng, video:current})
             : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
                 ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng, shelfSource:current.shelfSource,
-                folder:managedOptical.musicFolder});
+                folder:managedOptical.musicFolder,identity:current.shelfSource?.identity,
+                fileSizeBytes:current.shelfSource?.bytes ?? -1});
         opticalEjectStage = {current, disc, lift, liftSource, mouth, position:{output:screen, diameter:d,
             fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
         if (MediaFormats.isBlankDiscKind(disc.kind) || disc===opticalWrittenDisc) {
@@ -16298,8 +16299,12 @@ PanelWindow {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {
                             detailed: true
-                            fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
-                            fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
+                            readonly property var sourcePrint: MediaFormats.carrierFilePrint(tinyVideo.selected
+                                ? {kind:"dvd",name:tinyVideo.media?.name,video:tinyVideo.media}
+                                : {kind:"library",name:opticalTransport.seat?.ref.id,shelfSource:opticalTransport.seat?.shelfSource})
+                            galleryPrintEnabled:!!sourcePrint
+                            fileName:sourcePrint?.name ?? ""
+                            fileSizeBytes:sourcePrint?.bytes ?? -1
                             coverPng: tinyVideo.selected ? tinyVideo.media?.coverPng ?? ""
                                 : opticalTransport.seat?.coverPng ?? ""
                         }

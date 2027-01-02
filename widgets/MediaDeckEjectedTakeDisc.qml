@@ -490,8 +490,14 @@ PanelWindow {
                     transformOrigin: Item.Center
                     rotation: layer.photoCarrier ? layer.photoTransportAngle+layer.photoLiftRoll : layer.looseFaceAngle
                     transform:Rotation{origin.x:token.width/2;origin.y:token.height/2;axis.x:1;axis.y:0;axis.z:0;angle:layer.photoCarrier?layer.photoLiftPitch:0}
-                    Image {
+                    MediaFormatIcon {
                         id: stockFace
+                        readonly property var filePrint: MediaFormats.carrierFilePrint(layer.disc)
+                        fileName: filePrint?.name ?? ""
+                        fileSizeBytes: filePrint?.bytes ?? -1
+                        detailed: true
+                        undersideLipEnabled: false
+                        galleryPrintEnabled: !!filePrint && String(source).endsWith("/"+MediaFormats.artworkName(filePrint.format)+".svg")
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
                         readonly property int printPixels: ["data-cdr","px9-data-cdr-written","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
                         visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
@@ -525,6 +531,7 @@ PanelWindow {
                         visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
                         fileName:layer.disc?.name ?? ""
                         extension:layer.disc?.extension ?? ""
+                        fileSizeBytes:MediaFormats.carrierFilePrint(layer.disc)?.bytes ?? -1
                         photoPrintEnabled:layer.photoCarrier
                         photo:layer.disc?.shelfFile?.photo ?? null
                         photoElevation:discGrip.draggedDisc || !!layer.liftRequested || discFall.running ? .55 : 0
@@ -533,8 +540,10 @@ PanelWindow {
                         anchors.fill: parent
                         visible: !!layer.disc?.name && !layer.disc?.artwork && layer.disc.kind!=="shelf-file"
                         detailed: true
-                        fileName: layer.disc?.name ?? ""
-                        fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
+                        readonly property var filePrint: MediaFormats.carrierFilePrint(layer.disc)
+                        galleryPrintEnabled: !!filePrint
+                        fileName: filePrint?.name ?? layer.disc?.name ?? ""
+                        fileSizeBytes: filePrint?.bytes ?? layer.disc?.fileSizeBytes ?? -1
                         coverPng: layer.disc?.coverPng ?? ""
                     }
                     MediaDeckRecordedDiscFace {

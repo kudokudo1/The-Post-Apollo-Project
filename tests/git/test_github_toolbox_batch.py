@@ -109,7 +109,8 @@ class BatchTests(unittest.TestCase):
         self.assertIn('pulls/$number/reviews?per_page=100', work)
         self.assertIn('&& root.githubView === "control"', widget)
         self.assertIn('root.ensureGithubSnapshot();', widget)
-        self.assertRegex(service, r'if \(refreshing\)\s+return;\s+refreshPxRuntime\(\);')
+        self.assertRegex(service, r'if \(!refreshAvailable\)\s+return;\s+refreshPxRuntime\(\);')
+        self.assertIn('refreshAvailable: !refreshing && !workflowRetiring && !workflowsProcess.running && !runsProcess.running', service)
 
 
 if __name__ == "__main__":

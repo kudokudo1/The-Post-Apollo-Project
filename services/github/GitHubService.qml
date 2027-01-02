@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: githubService
@@ -46,6 +47,11 @@ Scope {
 
     property bool available: false
     property bool refreshing: false
+    property bool workflowRetiring: false
+    readonly property bool refreshAvailable: !refreshing && !workflowRetiring && !workflowsProcess.running && !runsProcess.running
+    readonly property alias refreshLifecycle: refreshLife
+    property string refreshScope: ""
+    RepeatOperationLifecycle { id: refreshLife }
     property bool workflowDone: false
     property bool runsDone: false
 
@@ -88,6 +94,11 @@ Scope {
     signal evidenceRunsReady(string sha, var runs, string error)
 
     property bool inspectorBusy: false
+    property bool inspectorRetiring: false
+    readonly property bool inspectorAvailable: !inspectorBusy && !inspectorRetiring && !inspectorProcess.running && !inspectorLogsProcess.running
+    readonly property alias inspectorLifecycle: inspectorLife
+    property string inspectorScope: ""
+    RepeatOperationLifecycle { id: inspectorLife }
     property string inspectorRunId: ""
     property var inspectedRun: ({})
     property var inspectorJobs: []
@@ -272,7 +283,7 @@ Scope {
     function refresh() {
         // An in-flight refresh already owns the snapshot. Avoid launching
         // another installed-PX probe while it is still gathering data.
-        if (refreshing)
+        if (!refreshAvailable)
             return;
 
         refreshPxRuntime();
@@ -283,6 +294,8 @@ Scope {
             return;
         }
 
+        refreshScope = repoSlug;
+        refreshLife.begin(repoSlug);
         available = false;
         refreshing = true;
         workflowDone = false;
@@ -476,9 +489,11 @@ Scope {
     function inspectRun(runId) {
         const cleanRunId = String(runId || "").trim();
 
-        if (!repoSlug || !cleanRunId)
+        if (!repoSlug || !cleanRunId || !inspectorAvailable)
             return;
 
+        inspectorScope = repoSlug + "|" + cleanRunId;
+        inspectorLife.begin(inspectorScope);
         inspectorBusy = true;
         inspectorRunId = cleanRunId;
         inspectedRun = ({});
@@ -528,8 +543,9 @@ Scope {
             throw new Error("PX INSPECT RETURNED NO JSON");
 
         const data = JSON.parse(raw);
-
-        inspectedRun = data || ({});
+        if (!data || String(data.databaseId || "") !== inspectorRunId || !Array.isArray(data.jobs))
+            throw new Error("RUN INSPECTOR RECEIPT MISMATCH");
+        inspectedRun = data;
         inspectorJobs =
             data && Array.isArray(data.jobs)
             ? data.jobs
@@ -537,9 +553,6 @@ Scope {
     }
 
     function maybeFinishInspector() {
-        if (!inspectorBusy)
-            return;
-
         const metaDone =
             inspectorMetaExitSeen
             && inspectorMetaStdoutSeen
@@ -552,8 +565,18 @@ Scope {
 
         if (!metaDone || !logsDone)
             return;
+        if (inspectorRetiring) { inspectorRetiring=false; return; }
+        if (!inspectorBusy) return;
+        const exact = inspectorLife.ticket;
+        if (!exact) return;
+        if (exact.scope !== repoSlug + "|" + inspectorRunId) {
+            inspectorLife.invalidate(exact);
+            inspectorBusy=false;
+            inspectorWatchdog.stop();
+            return;
+        }
 
-        if (inspectorMetaExitCode === 0) {
+        if (inspectorMetaExitCode === 0 && !String(inspectorMetaStderrText).trim()) {
             try {
                 parseInspectorMetadata(inspectorMetaStdoutText);
             } catch (error) {
@@ -568,7 +591,7 @@ Scope {
                 ).trim();
         }
 
-        if (inspectorLogsExitCode === 0) {
+        if (inspectorLogsExitCode === 0 && !String(inspectorLogsStderrText).trim()) {
             inspectorLogText = String(inspectorLogsStdoutText || "");
         } else {
             const logError =
@@ -583,6 +606,8 @@ Scope {
                 + logError;
         }
 
+        inspectorLife.complete(exact, inspectorError || inspectorLogsExitCode !== 0
+            || String(inspectorLogsStderrText).trim() ? "failure" : "success");
         inspectorBusy = false;
         inspectorWatchdog.stop();
     }
@@ -1040,19 +1065,24 @@ Scope {
     }
 
     function maybeFinishWorkflow() {
-        if (!refreshing || workflowDone)
-            return;
-
         if (!workflowExitSeen || !workflowStdoutSeen || !workflowStderrSeen)
             return;
+        if (workflowRetiring) { finishRetirement(); return; }
+        if (!refreshing || workflowDone) return;
+        if (refreshScope !== repoSlug) {
+            workflowDone=true;
+            finishIfComplete();
+            return;
+        }
 
-        if (workflowExitCode !== 0) {
+        if (workflowExitCode !== 0 || String(workflowStderrText).trim()) {
             recordError(
                 "WORKFLOWS EXIT " + String(workflowExitCode) + " // ",
                 workflowStderrText || "NO STDERR"
             );
         } else {
             try {
+                if (!String(workflowStdoutText).trim()) throw new Error("EMPTY PX RECEIPT");
                 parseWorkflows(workflowStdoutText);
             } catch (error) {
                 recordError("WORKFLOW PARSE // ", String(error));
@@ -1064,19 +1094,24 @@ Scope {
     }
 
     function maybeFinishRuns() {
-        if (!refreshing || runsDone)
-            return;
-
         if (!runsExitSeen || !runsStdoutSeen || !runsStderrSeen)
             return;
+        if (workflowRetiring) { finishRetirement(); return; }
+        if (!refreshing || runsDone) return;
+        if (refreshScope !== repoSlug) {
+            runsDone=true;
+            finishIfComplete();
+            return;
+        }
 
-        if (runsExitCode !== 0) {
+        if (runsExitCode !== 0 || String(runsStderrText).trim()) {
             recordError(
                 "RUNS EXIT " + String(runsExitCode) + " // ",
                 runsStderrText || "NO STDERR"
             );
         } else {
             try {
+                if (!String(runsStdoutText).trim()) throw new Error("EMPTY PX RECEIPT");
                 parseRuns(runsStdoutText);
             } catch (error) {
                 recordError("RUN PARSE // ", String(error));
@@ -1087,11 +1122,20 @@ Scope {
         finishIfComplete();
     }
 
+    function finishRetirement() {
+        if (workflowExitSeen && workflowStdoutSeen && workflowStderrSeen
+                && runsExitSeen && runsStdoutSeen && runsStderrSeen)
+            workflowRetiring=false;
+    }
+
     function finishIfComplete() {
         if (!workflowDone || !runsDone)
             return;
 
-        available = !lastError;
+        const exact = refreshLife.ticket;
+        if (exact) refreshLife.complete(exact, exact.scope !== repoSlug
+            ? "cancelled" : lastError ? "failure" : "success");
+        available = refreshScope === repoSlug && !lastError;
         watchdog.stop();
         refreshing = false;
     }
@@ -1153,7 +1197,7 @@ Scope {
 
         onExited: function(exitCode, exitStatus) {
             githubService.traceSubprocessLag("inspectorProcess:exit:begin", 0);
-            githubService.inspectorMetaExitCode = Number(exitCode);
+            githubService.inspectorMetaExitCode = Number(exitStatus) === 0 ? Number(exitCode) : -1;
             githubService.inspectorMetaExitSeen = true;
             githubService.maybeFinishInspector();
             githubService.traceSubprocessLag("inspectorProcess:exit:end", 0);
@@ -1185,7 +1229,7 @@ Scope {
 
         onExited: function(exitCode, exitStatus) {
             githubService.traceSubprocessLag("inspectorLogsProcess:exit:begin", 0);
-            githubService.inspectorLogsExitCode = Number(exitCode);
+            githubService.inspectorLogsExitCode = Number(exitStatus) === 0 ? Number(exitCode) : -1;
             githubService.inspectorLogsExitSeen = true;
             githubService.maybeFinishInspector();
             githubService.traceSubprocessLag("inspectorLogsProcess:exit:end", 0);
@@ -1320,7 +1364,7 @@ Scope {
 
         onExited: function(exitCode, exitStatus) {
             githubService.traceSubprocessLag("workflowsProcess:exit:begin", 0);
-            githubService.workflowExitCode = Number(exitCode);
+            githubService.workflowExitCode = Number(exitStatus) === 0 ? Number(exitCode) : -1;
             githubService.workflowExitSeen = true;
             githubService.maybeFinishWorkflow();
             githubService.traceSubprocessLag("workflowsProcess:exit:end", 0);
@@ -1352,7 +1396,7 @@ Scope {
 
         onExited: function(exitCode, exitStatus) {
             githubService.traceSubprocessLag("runsProcess:exit:begin", 0);
-            githubService.runsExitCode = Number(exitCode);
+            githubService.runsExitCode = Number(exitStatus) === 0 ? Number(exitCode) : -1;
             githubService.runsExitSeen = true;
             githubService.maybeFinishRuns();
             githubService.traceSubprocessLag("runsProcess:exit:end", 0);
@@ -1393,6 +1437,9 @@ Scope {
             if (!githubService.inspectorBusy)
                 return;
 
+            githubService.inspectorRetiring = inspectorProcess.running || inspectorLogsProcess.running
+                || githubService.inspectorMetaExitSeen || githubService.inspectorLogsExitSeen;
+            inspectorLife.complete(inspectorLife.ticket, "failure");
             githubService.inspectorBusy = false;
             githubService.inspectorError = "PX RUN INSPECTOR TIMEOUT";
 
@@ -1448,6 +1495,9 @@ Scope {
             if (!githubService.refreshing)
                 return;
 
+            githubService.workflowRetiring = workflowsProcess.running || runsProcess.running
+                || githubService.workflowExitSeen || githubService.runsExitSeen;
+            refreshLife.complete(refreshLife.ticket, "failure");
             githubService.refreshing = false;
             githubService.available = false;
             githubService.lastError = "PX GITHUB BRIDGE TIMEOUT";

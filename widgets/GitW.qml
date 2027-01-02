@@ -3887,7 +3887,8 @@ PanelWindow {
 
         property string label: ""
         property bool repeatArtwork: false
-        readonly property bool showRepeatArtwork: repeatArtwork && !loading && !loadingComplete
+        property var repeatLifecycle: null
+        readonly property bool showRepeatArtwork: repeatArtwork && (!!repeatLifecycle || (!loading && !loadingComplete))
         Accessible.name: repeatArtwork ? label : ""
         property bool enabledAction: false
         property bool selectedAction: false
@@ -4180,6 +4181,8 @@ PanelWindow {
             active:actionButton.showRepeatArtwork
             anchors.fill:parent; z:2; opacity:actionButton.contentOpacity
             sourceComponent:ResetActionContent {
+                repeatLifecycle: actionButton.repeatLifecycle
+                failureInk: actionButton.hovered || actionButton.pressed || actionButton.selectedAction ? actionButton.contentColor : Colors.red
                 caption:actionButton.label; captionPixelSize:11; ink:actionButton.contentColor
                 glowEnabled:actionButton.enabledAction && !actionButton.pressed
                 showToolTip:actionButton.hovered
@@ -8151,7 +8154,8 @@ PanelWindow {
                                                                             width: 100
                                                                             height: 30
                                                                             repeatArtwork: true; label: "REFRESH"
-                                                                            enabledAction: !githubService.refreshing
+                                                                            repeatLifecycle: githubService.refreshScope === githubService.repoSlug ? githubService.refreshLifecycle : ({phase:"idle",progress:-1})
+                                                                            enabledAction: githubService.refreshAvailable
                                                                                            && !githubService.actionBusy
                                                                                            && !githubService.factoryBusy
                                                                             onTriggered: githubService.refresh()

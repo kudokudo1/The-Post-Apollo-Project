@@ -75,7 +75,7 @@ Item {
             ActionButton {
                 width: Math.min(parent.width, 186)
                 height: 30
-                label: "RELOAD SOCIAL STATUS"
+                repeatArtwork: true; label: "RELOAD SOCIAL STATUS"
                 labelPixelSize: 10
                 accentColor: Colors.yellow
                 onClicked: {

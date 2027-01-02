@@ -16,6 +16,8 @@ ActionButton {
     property string compactIcon: "·"
     property string miniIcon: compactIcon
     property string actionDescription: label
+    // The established reverse arrow is a readback fallback; preserve busy/status and open labels.
+    repeatArtwork: !openKey && compactIcon === "↻" && label.startsWith("REFRESH")
 
     readonly property real textBudget: Math.max(0, width - 12)
     readonly property bool fullLabelFits:
@@ -64,7 +66,7 @@ ActionButton {
     keyboardSelectedBorderWidth: 1
     pressedBorderWidth: 1
 
-    contentGlowSource: actionText
+    contentGlowSource: repeatArtwork ? contentItem : actionText
     contentGlowEnabled: !openKey
     idleContentGlowColor: accent
     hoverContentGlowColor: activeSemanticColor
@@ -121,7 +123,7 @@ ActionButton {
         anchors.centerIn: parent
         width: action.textBudget
         height: Math.max(0, action.height - 8)
-        visible: width > 0 && !action.openKey
+        visible: width > 0 && !action.openKey && !action.repeatArtwork
         text: action.fullLabelFits ? action.label
               : action.compactIconFits ? action.compactIcon
               : action.miniIcon

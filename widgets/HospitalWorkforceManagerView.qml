@@ -2165,7 +2165,7 @@ Column {
             HospitalActionButton {
                 width: (parent.width - 12) / 3
                 height: 30
-                label: "REFRESH"
+                repeatArtwork: true; label: "REFRESH"
                 accent: Colors.cyan
                 contentGlowEnabled: false
                 enabledAction: root.active && !root.registryBusy

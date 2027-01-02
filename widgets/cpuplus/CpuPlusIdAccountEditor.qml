@@ -344,7 +344,7 @@ Item {
             width: parent.width
             height: 30
             visible: SocialAccountDetailsStore.state === "error"
-            label: "RELOAD ACCOUNT NAMES"
+            repeatArtwork: true; label: "RELOAD ACCOUNT NAMES"
             labelPixelSize: 9
             accentColor: Colors.yellow
             onClicked: SocialAccountDetailsStore.refresh()

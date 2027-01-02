@@ -488,7 +488,7 @@ Item {
                         height: 30
                         visible: pane.snapshot && (pane.snapshot.state === "error"
                                                   || pane.snapshot.state === "unsupported")
-                        label: "RELOAD LOCAL IDS"
+                        repeatArtwork: true; label: "RELOAD LOCAL IDS"
                         labelPixelSize: 9
                         accentColor: Colors.yellow
                         onClicked: SocialIdentityStore.reloadFromDisk()

@@ -527,7 +527,7 @@ Item {
                 width: parent.width
                 height: 30
                 visible: !editor.directoryReady
-                label: "RELOAD ORGANIZATIONS"
+                repeatArtwork: true; label: "RELOAD ORGANIZATIONS"
                 labelPixelSize: 9
                 accentColor: Colors.yellow
                 interactive: SocialOrganizationDirectoryStore.state !== "saving"
@@ -537,7 +537,7 @@ Item {
                 width: parent.width
                 height: 30
                 visible: !editor.linksReady
-                label: "RELOAD ASSOCIATIONS"
+                repeatArtwork: true; label: "RELOAD ASSOCIATIONS"
                 labelPixelSize: 9
                 accentColor: Colors.yellow
                 interactive: SocialOrganizationLinksStore.state !== "saving"

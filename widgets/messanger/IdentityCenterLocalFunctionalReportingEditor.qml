@@ -144,7 +144,7 @@ Column {
     ActionButton {
         width: 155
         height: 28
-        label: "RELOAD MAP"
+        repeatArtwork: true; label: "RELOAD MAP"
         labelPixelSize: 9
         interactive: reportingStore !== null
                      && reportingStore.state !== "saving"

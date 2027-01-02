@@ -289,7 +289,7 @@ Item {
                 ActionButton {
                     width: parent.width
                     height: 32
-                    label: "REFRESH CONFIG STATUS"
+                    repeatArtwork: true; label: "REFRESH CONFIG STATUS"
                     labelPixelSize: 10
                     accentColor: Colors.magenta
                     available: !KeyboardLockSettings.inspecting && !KeyboardLockSettings.applying

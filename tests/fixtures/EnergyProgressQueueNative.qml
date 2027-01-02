@@ -178,9 +178,11 @@ ShellRoot {
                     if(!lab.require(lab.refreshButton && lab.previewButton && lab.executeButton &&
                         lab.dequeuePreview && lab.dequeueButton && !lab.previewButton.enabledAction,
                         "all five controls mounted; unavailable queue protected")) return;
-                    lab.refreshButton.triggered();
+                    if(!lab.require(lab.refreshButton.repeatArtwork && lab.named(lab.refreshButton,"resetOuroborosArtwork") &&
+                        !lab.previewButton.repeatArtwork && pointer.mouseClick(lab.refreshButton,lab.refreshButton.width/2,lab.refreshButton.height/2,Qt.LeftButton,Qt.NoModifier,0),
+                        "actual C10 queue-refresh pointer; mutation preview unchanged")) return;
                 } else if(lab.stage===2) {
-                    if(!lab.require(lab.refreshButton.loading && !lab.previewButton.loading && queue.busy,
+                    if(!lab.require(lab.refreshButton.loading && !lab.refreshButton.showRepeatArtwork && !lab.previewButton.loading && queue.busy,
                         "refresh owns only its own bar")) return;
                     queue.finish(true,[]);
                 } else if(lab.stage===3) {

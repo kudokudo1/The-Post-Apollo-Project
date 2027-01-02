@@ -488,7 +488,7 @@ Item {
                 visible: details.selectedId === "social"
                 width: Math.min(parent.width, 160)
                 height: 30
-                label: "RELOAD SOCIAL"
+                repeatArtwork: true; label: "RELOAD SOCIAL"
                 labelPixelSize: 10
                 accentColor: Colors.yellow
                 onClicked: ConnectionsRegistry.refreshSocial()

@@ -787,10 +787,13 @@ Rectangle {
 
     Text {
         id: loadingText
+        objectName: "conversationLoadingText"
 
         anchors.centerIn: messageViewport
+        // Center the whole icon + caption, not just the caption.
+        anchors.horizontalCenterOffset: 13
 
-        visible: !chatFeed.discordMode && chatFeed.conversation && chatFeed.loading && chatFeed.messages.length === 0
+        visible: !chatFeed.discordMode && chatFeed.conversation && chatFeed.loading && chatFeed.messages.length === 0 && chatFeed.error === ""
 
         z: 3
 
@@ -801,6 +804,22 @@ Rectangle {
         font.pixelSize: 16
 
         color: Colors.orange
+    }
+
+    // Passive unknown-progress readout: the existing history owner supplies
+    // loading, and the same placeholder disappears on settled data or error.
+    // No percentage or successful receipt is inferred by the shared feed.
+    LoadingOuroboros {
+        objectName: "conversationLoadingArtwork"
+        anchors.right: loadingText.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: loadingText.verticalCenter
+        width: 20
+        height: width
+        z: 3
+        ink: Colors.orange
+        phase: loadingText.visible ? "running" : "idle"
+        visible: loadingText.visible
     }
 
     SafeDropShadow {
@@ -826,6 +845,7 @@ Rectangle {
 
     Text {
         id: errorText
+        objectName: "conversationErrorText"
 
         anchors.centerIn: messageViewport
 

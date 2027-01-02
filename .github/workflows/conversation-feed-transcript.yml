@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'components/ConversationFeed.qml'
+      - 'components/LoadingOuroboros.qml'
+      - 'tests/components/conversation_loading_ouroboros/**'
+      - 'tests/components/run_conversation_loading_ouroboros_native.sh'
       - 'components/NeonScrollBar.qml'
       - "components/SurfaceContourGeometry.js"
       - 'components/SafeDropShadow.qml'
@@ -50,12 +53,12 @@ jobs:
           mkdir -p "$work/config/feed/components"
           scene="$work/config/feed"
           cp "$GITHUB_WORKSPACE/tests/components/conversation_feed_transcript/shell.qml" "$scene/shell.qml"
-          for file in ConversationFeed.qml OpenActionContent.qml OpenControlArtwork.qml OpenArtwork.qml SafeGaussianBlur.qml VisualLanguage.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml GohuText.qml DocumentSelectionScope.qml DocumentSelectionFragment.qml TextInteractionMenu.qml SpacedReadonlyText.qml; do
+          for file in ConversationFeed.qml LoadingOuroboros.qml OpenPresentationPolicy.js OpenActionContent.qml OpenControlArtwork.qml OpenArtwork.qml SafeGaussianBlur.qml VisualLanguage.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml GohuText.qml DocumentSelectionScope.qml DocumentSelectionFragment.qml TextInteractionMenu.qml SpacedReadonlyText.qml; do
             cp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
             cmp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
           done
-          grep -E '^(singleton Colors|singleton VisualLanguage|OpenActionContent|OpenControlArtwork|OpenArtwork|SafeGaussianBlur|ConversationFeed|NeonScrollBar|SafeDropShadow|GohuText|DocumentSelectionScope|DocumentSelectionFragment|TextInteractionMenu|SpacedReadonlyText) ' "$GITHUB_WORKSPACE/components/qmldir" > "$scene/components/qmldir"
-          test "$(wc -l < "$scene/components/qmldir")" -eq 14
+          grep -E '^(singleton Colors|singleton VisualLanguage|OpenActionContent|OpenControlArtwork|OpenArtwork|SafeGaussianBlur|ConversationFeed|LoadingOuroboros|NeonScrollBar|SafeDropShadow|GohuText|DocumentSelectionScope|DocumentSelectionFragment|TextInteractionMenu|SpacedReadonlyText) ' "$GITHUB_WORKSPACE/components/qmldir" > "$scene/components/qmldir"
+          test "$(wc -l < "$scene/components/qmldir")" -eq 15
           mkdir -p "$scene/assets/icons"
           cp "$GITHUB_WORKSPACE"/assets/icons/open-key-*.svg "$scene/assets/icons/"
           # Quickshell filters QML console output by default. Explicitly
@@ -79,3 +82,7 @@ jobs:
             echo "Missing final native completion witness" >&2
             exit 1
           fi
+          cp "$GITHUB_WORKSPACE/tests/components/conversation_loading_ouroboros/shell.qml" "$scene/shell.qml"
+          timeout --signal=TERM --kill-after=3s 30s quickshell --path "$scene/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" 2>&1 | tee "$work/loading-output"
+          grep -q CONVERSATION_LOADING_PASS "$work/loading-output"
+          ! grep -q CONVERSATION_LOADING_FAIL "$work/loading-output"

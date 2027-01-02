@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components" as Shared
 import "TimeSettingsPolicy.js" as Policy
 import "TimeAutoCheckPolicy.js" as AutoCheck
 import "WorldZoneSearch.js" as ZoneSearch
@@ -441,6 +442,13 @@ Scope {
                                ntpSynchronized: "unknown",
                                rtcLocal: "unknown" })
     property bool hostRefreshing: false
+    Shared.RepeatOperationLifecycle { id: hostRead }
+    readonly property var hostReadLifecycle: hostRead
+    property var hostReadTicket: null
+    property var hostReadReceived: null
+    property bool hostReadOutputSeen: false
+    property bool hostReadExitSeen: false
+    property bool hostReadExitOk: false
     property string hostError: ""
     property string resyncStatus: "idle"
     property bool resyncConfirmRequired: false
@@ -610,14 +618,62 @@ Scope {
     }
 
     function refreshHostStatus() {
-        if (hostRefreshing)
+        if (hostRefreshing || hostStatusProcess.running)
             return;
+        const ticket = hostRead.begin("host-status");
+        if (!ticket)
+            return;
+        hostReadTicket = ticket;
+        hostReadReceived = null;
+        hostReadOutputSeen = false;
+        hostReadExitSeen = false;
+        hostReadExitOk = false;
         hostRefreshing = true;
         hostError = "";
         hostStatusProcess.exec([
             "python3", "-B", "-I",
             Quickshell.shellPath("services/time/TimeHostControl.py"), "status"
         ]);
+    }
+
+    function acceptHostReadOutput(raw) {
+        if (!hostReadTicket || hostReadOutputSeen)
+            return;
+        hostReadOutputSeen = true;
+        try {
+            const value = JSON.parse(raw);
+            if (value.status === "ready" && typeof value.timezone === "string"
+                    && typeof value.utcOffset === "string" && typeof value.dstActive === "boolean"
+                    && typeof value.ntpEnabled === "string" && typeof value.ntpSynchronized === "string"
+                    && typeof value.rtcLocal === "string")
+                hostReadReceived = value;
+        } catch (error) { /* malformed output cannot confirm a read */ }
+        completeHostReadIfReady();
+    }
+
+    function acceptHostReadExit(code, exitStatus) {
+        if (!hostReadTicket || hostReadExitSeen)
+            return;
+        hostReadExitSeen = true;
+        hostReadExitOk = code === 0 && exitStatus === 0;
+        completeHostReadIfReady();
+    }
+
+    function completeHostReadIfReady() {
+        if (!hostReadTicket || !hostReadOutputSeen || !hostReadExitSeen)
+            return;
+        const ticket = hostReadTicket;
+        const success = hostReadExitOk && hostReadReceived !== null;
+        if (success) {
+            hostInfo = hostReadReceived;
+            hostError = "";
+        } else {
+            hostError = hostReadExitOk ? "HOST STATUS UNAVAILABLE" : "HOST STATUS READ FAILED";
+        }
+        hostReadTicket = null;
+        hostReadReceived = null;
+        hostRead.complete(ticket, success ? "success" : "failure");
+        hostRefreshing = false;
     }
 
     function diagnoseResync() {
@@ -1089,22 +1145,10 @@ Scope {
         id: hostStatusProcess
         running: false
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const value = JSON.parse(this.text);
-                    if (value.status !== "ready")
-                        throw new Error("host status unavailable");
-                    timeSettings.hostInfo = value;
-                    timeSettings.hostError = "";
-                } catch (error) {
-                    timeSettings.hostError = "HOST STATUS UNAVAILABLE";
-                }
-            }
+            onStreamFinished: timeSettings.acceptHostReadOutput(this.text)
         }
         onExited: function(code, exitStatus) {
-            timeSettings.hostRefreshing = false;
-            if (code !== 0)
-                timeSettings.hostError = "HOST STATUS READ FAILED";
+            timeSettings.acceptHostReadExit(code, exitStatus);
         }
     }
 

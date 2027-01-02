@@ -182,6 +182,8 @@ Item {
                 resetArtwork: true; label: "REFRESH"
                 actionRole: "sync"
                 labelPixelSize: 10
+                objectName: "timeHostRefreshCompact"
+                repeatLifecycle: TimeSettings.hostReadLifecycle
                 available: !TimeSettings.hostRefreshing
                 onLeftClicked: TimeSettings.refreshHostStatus()
             }

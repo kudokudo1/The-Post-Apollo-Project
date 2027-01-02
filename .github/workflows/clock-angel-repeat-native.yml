@@ -1,0 +1,42 @@
+name: Clock and Angel actual repeat lifecycles
+on:
+  pull_request:
+    paths:
+      - 'services/time/TimeSettings.qml'
+      - 'services/time/AngelObservationsStore.qml'
+      - 'widgets/TimeSettingsPane.qml'
+      - 'widgets/TimeSettingsCompact.qml'
+      - 'widgets/AngelPane.qml'
+      - 'tests/fixtures/ClockHostRepeatNative.qml'
+      - 'tests/fixtures/AngelRecoveryRetryNative.qml'
+      - 'tests/time/clock_host_repeat_fixture.py'
+      - 'tests/time/test_clock_angel_repeat_policy.cjs'
+      - 'tests/time/run_clock_angel_repeat_native.sh'
+      - '.github/workflows/clock-angel-repeat-native.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/time/test_clock_angel_repeat_policy.cjs
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: fedora:44
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [software, rhi]
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tests/time/run_clock_angel_repeat_native.sh ${{ matrix.backend }}

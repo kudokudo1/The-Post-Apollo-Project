@@ -15,6 +15,8 @@ Item {
     property var repeatLifecycle: null
     property color failureInk: Colors.red
     property bool reducedMotion: false
+    property var activationTarget: null
+    property string activationMode: "triggered"
     property bool showToolTip: false
     property string tooltipText: caption
     Controls.ToolTip.visible: showToolTip && visible
@@ -34,6 +36,9 @@ Item {
         width:root.artworkSize
         height:width
         ink:root.ink
+        activationTarget: root.repeatLifecycle ? null : root.activationTarget
+        activationMode: root.activationMode
+        reducedMotion: root.reducedMotion
     }
     Loader {
         id:loadingGlyph

@@ -520,6 +520,8 @@ Rectangle {
         Loader {
             active:button.showRepeatArtwork; anchors.fill:parent; z:2
             sourceComponent:ResetActionContent {
+                activationTarget: button
+                activationMode: "triggered"
                 caption:button.label; captionPixelSize:9; ink:actionText.color
                 glowEnabled:button.glowLabel&&button.enabledAction
                 showToolTip:mouse.containsMouse

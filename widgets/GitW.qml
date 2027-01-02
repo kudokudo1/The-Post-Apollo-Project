@@ -4181,6 +4181,8 @@ PanelWindow {
             active:actionButton.showRepeatArtwork
             anchors.fill:parent; z:2; opacity:actionButton.contentOpacity
             sourceComponent:ResetActionContent {
+                activationTarget: actionButton
+                activationMode: "triggered"
                 repeatLifecycle: actionButton.repeatLifecycle
                 failureInk: actionButton.hovered || actionButton.pressed || actionButton.selectedAction ? actionButton.contentColor : Colors.red
                 caption:actionButton.label; captionPixelSize:11; ink:actionButton.contentColor

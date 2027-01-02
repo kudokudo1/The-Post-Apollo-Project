@@ -363,6 +363,8 @@ Rectangle {
             anchors.fill: parent
             active: modeButton.resetArtwork && !modeButton.customArtwork
             sourceComponent: ResetActionContent {
+                activationTarget: modeButton
+                activationMode: "triggered"
                 caption: modeButton.labelText
                 repeatLifecycle: modeButton.repeatLifecycle
                 failureInk: modeButton.hovered || modeButton.pressed || modeButton.selected || modeButton.keyboardSelected

@@ -19,6 +19,8 @@ ActionButton {
         anchors.fill:parent
         active:button.resetArtworkEnabled
         sourceComponent:ResetActionContent {
+            activationTarget: button
+            activationMode: "action"
             caption:button.label
             repeatLifecycle:button.repeatLifecycle
             failureInk:button.hovered || button.pressed || button.effectiveSelected

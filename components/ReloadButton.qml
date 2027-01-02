@@ -124,6 +124,8 @@ ActionButton {
         active: reloadButton.rerunArtworkEnabled && !reloadButton.loadingArtworkEnabled
         sourceComponent: ResetOuroborosArtwork {
             objectName: "resetOuroborosArtwork"
+            activationTarget: reloadButton
+            activationMode: "action"
             ink: reloadButton.foregroundColor
         }
     }

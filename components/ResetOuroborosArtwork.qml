@@ -6,7 +6,70 @@ import QtQuick.Shapes
 Item {
     id: root
     property color ink: Colors.white
+    // A filled glyph is presentation only. Existing owners opt into the
+    // exact action signal, never a hover/pressed/busy-state inference.
+    property var activationTarget: null
+    property string activationMode: "triggered" // action | triggered
+    property bool reducedMotion: false
+    readonly property bool motionSuppressed: reducedMotion || !!activationTarget?.reducedMotion
+    readonly property bool animationActive: turn.running
+    readonly property real rotationAngle: rotor.rotation
+    property int queuedTurns: 0
+    signal revolutionFinished()
+
+    function ownerAvailable() {
+        return activationTarget && activationTarget.enabled !== false
+            && activationTarget.available !== false
+            && activationTarget.interactive !== false
+            && activationTarget.enabledAction !== false;
+    }
+    function spinOnce() {
+        if(!visible || motionSuppressed)return;
+        if(turn.running){queuedTurns++;return;}
+        rotor.rotation=0;turn.start();
+    }
+    function stopTurns() {
+        queuedTurns=0;turn.stop();rotor.rotation=0;
+    }
+    onVisibleChanged: if(!visible)stopTurns()
+    onMotionSuppressedChanged: if(motionSuppressed)stopTurns()
+    onActivationTargetChanged: stopTurns()
+    NumberAnimation {
+        id:turn
+        target:rotor;property:"rotation";from:0;to:360
+        duration:500;easing.type:Easing.InOutCubic
+        onFinished:{
+            rotor.rotation=0;
+            root.revolutionFinished();
+            if(root.queuedTurns>0&&root.visible&&!root.motionSuppressed){
+                root.queuedTurns--;turn.start();
+            }
+        }
+    }
+    Connections {
+        target:root.activationTarget
+        ignoreUnknownSignals:true
+        // ActionButton emits clicked, leftClicked and triggered for one
+        // pointer event. Use exactly its accepted LEFT activation; the
+        // null-event alternatives cover existing keyboard/accessibility
+        // routes, which dispatch precisely one of these signals directly.
+        function onLeftClicked(event){
+            if(root.activationMode==="action" && (event || root.ownerAvailable()))root.spinOnce();
+        }
+        function onClicked(event){
+            if(root.activationMode==="action" && !event && root.ownerAvailable())root.spinOnce();
+        }
+        function onTriggered(event){
+            if(root.activationMode==="triggered"){
+                // The custom/ModeButton owner emits this only after its
+                // own pointer/keyboard gate, even if the callback hides
+                // or disables that owner synchronously.
+                root.spinOnce();
+            }else if(!event && root.ownerAvailable())root.spinOnce();
+        }
+    }
     Shape {
+        id:rotor
         width:64
         height:64
         anchors.centerIn:parent

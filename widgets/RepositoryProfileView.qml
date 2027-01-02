@@ -220,6 +220,8 @@ Item {
             anchors.fill:parent
             active:button.resetArtwork
             sourceComponent:ResetActionContent {
+                activationTarget: button
+                activationMode: "triggered"
                 caption:button.label
                 captionPixelSize:8
                 ink:managerLabel.color

@@ -38,6 +38,8 @@ ActionButton {
         anchors.fill:parent
         active:root.retryArtwork
         sourceComponent:ResetActionContent {
+            activationTarget: root
+            activationMode: "action"
             caption:root.caption
             captionPixelSize:11
             ink:captionText.color

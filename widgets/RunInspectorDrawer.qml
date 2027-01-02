@@ -254,6 +254,8 @@ Item {
         Loader {
             active:button.repeatArtwork; anchors.fill:parent; opacity:actionText.opacity
             sourceComponent:ResetActionContent {
+                activationTarget: button
+                activationMode: "triggered"
                 caption:button.label; captionPixelSize:10; ink:actionText.color
                 glowEnabled:false; showToolTip:mouse.containsMouse
                 repeatLifecycle:button.repeatLifecycle

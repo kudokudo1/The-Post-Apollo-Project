@@ -622,6 +622,8 @@ Item {
                         anchors.fill: parent
                         active: recoveryRetryButton.retryArtwork
                         sourceComponent: ResetActionContent {
+                            activationTarget: recoveryRetryButton
+                            activationMode: "action"
                             caption: recoveryRetryButton.label
                             repeatLifecycle: AngelObservationsStore.noteRetryPresentation
                             captionPixelSize: recoveryRetryButton.labelPixelSize

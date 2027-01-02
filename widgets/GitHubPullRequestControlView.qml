@@ -340,7 +340,8 @@ Rectangle {
 
         property string label: ""
         property bool repeatArtwork: false
-        readonly property bool showRepeatArtwork: repeatArtwork && visualPhase === "idle"
+        property var repeatLifecycle: null
+        readonly property bool showRepeatArtwork: repeatArtwork && (!!repeatLifecycle || visualPhase === "idle")
         Accessible.name: repeatArtwork ? label : ""
         property color accent: Colors.cyan
         property bool glowLabel: false
@@ -367,6 +368,7 @@ Rectangle {
         signal triggered()
 
         onLoadingChanged: {
+            if (repeatLifecycle) return;
             if (loading) {
                 loadingComplete = false;
                 loadingProgress = 0.0;
@@ -414,7 +416,7 @@ Rectangle {
         Timer {
             interval: 400
             repeat: true
-            running: button.loading && button.visible
+            running: !button.repeatLifecycle && button.loading && button.visible
             onTriggered: button.visualClock = Date.now()
         }
 
@@ -466,7 +468,7 @@ Rectangle {
             anchors.margins: 1
             clip: true
             z: 1
-            visible: button.visualPhase !== "idle"
+            visible: !button.repeatLifecycle && button.visualPhase !== "idle"
             EnergyProgressFace {
                 anchors.fill: parent
                 variant: "omnitrix"
@@ -487,7 +489,7 @@ Rectangle {
             font.pixelSize: 6
             color: button.accent
             text: "NO NEW PHASE"
-            visible: button.quietOperation
+            visible: !button.repeatLifecycle && button.quietOperation
             z: 2
         }
 
@@ -500,7 +502,7 @@ Rectangle {
             text: button.label
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: 9
-            color: button.loading || button.loadingComplete
+            color: !button.repeatLifecycle && (button.loading || button.loadingComplete)
                    ? Colors.black : button.accent
             elide: Text.ElideRight
             layer.enabled: visible && button.glowLabel && button.enabledAction
@@ -521,6 +523,8 @@ Rectangle {
                 caption:button.label; captionPixelSize:9; ink:actionText.color
                 glowEnabled:button.glowLabel&&button.enabledAction
                 showToolTip:mouse.containsMouse
+                repeatLifecycle: button.repeatLifecycle
+                failureInk: mouse.containsMouse || mouse.pressed || button.selectedAction ? actionText.color : Colors.red
             }
         }
 
@@ -1616,9 +1620,10 @@ Rectangle {
                         ActionButton {
                             width: 118
                             repeatArtwork: true; label: "REFRESH QUEUE"
+                            repeatLifecycle: root.queueScopeCurrent ? root.queueProvider.refreshLifecycle : ({phase:"idle",progress:-1})
                             accent: Colors.blue
                             queueActionToken: "queue-refresh"
-                            enabledAction: root.hasTarget && !root.queueProvider.busy
+                            enabledAction: root.hasTarget && root.queueProvider.refreshAvailable
                                 && root.activeQueueAction === ""
                             onTriggered: {
                                 root.clearArm();
@@ -1879,10 +1884,11 @@ Rectangle {
                         ActionButton {
                             width: 106
                             repeatArtwork: true; label: "REFRESH"
+                            repeatLifecycle: root.threadProvider.repositorySlug === root.repositorySlug && root.threadProvider.pullRequestNumber === root.pullRequestNumber ? root.threadProvider.refreshLifecycle : ({phase:"idle",progress:-1})
                             accent: Colors.magenta
                             enabledAction:
                                 root.hasTarget
-                                && !root.threadProvider.busy
+                                && root.threadProvider.refreshAvailable
                             onTriggered: root.threadProvider.refresh(
                                 root.repositorySlug,
                                 root.pullRequestNumber

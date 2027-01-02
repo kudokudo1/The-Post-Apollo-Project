@@ -24,6 +24,11 @@ assert "mutationSucceeded && evidenceVerified" in source
 assert "root.completedLifecycleAction = root.activeLifecycleAction;" in source
 assert 'root.activeLifecycleAction = "";' in source
 
+# Non-repeat mutations retain timed feedback; repeat reads use exact owner receipt.
+assert "repeatLifecycle: button.repeatLifecycle" in source
+assert "if (repeatLifecycle) return;" in source
+assert "root.queueProvider.refreshLifecycle" in source
+assert "root.threadProvider.refreshLifecycle" in source
 # This follows GitW's Save Workflow loading contract: approach 90% while
 # waiting, never show 100% until the backend also verifies the result.
 for needle in (
@@ -38,7 +43,7 @@ for needle in (
     "chassisColor: button.accent",
     'progressMode: "timed"',
     "progress: button.loadingProgress",
-    'visible: button.visualPhase !== "idle"',
+    'visible: !button.repeatLifecycle && button.visualPhase !== "idle"',
     "activityMotionEnabled: !button.quietOperation",
     'visualClock - lastPhaseEvidenceAt >= 8000',
     'text: "NO NEW PHASE"',

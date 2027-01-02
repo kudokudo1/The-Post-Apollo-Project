@@ -24,11 +24,13 @@ check('"hospital", "assignments"' in reader
       and '"--room-id", id' in reader
       and '"--status", "ALL"' in reader,
       "Read only existing Assignments scoped by durable Room ID")
-check('String((row || {}).roomId || "") === requested' in reader,
+check('validateRows:function(rows,scope)' in reader
+      and 'String((row||{}).roomId||"")!==scope' in reader
+      and 'PX returned foreign Room Assignments' in reader,
       "Reader must discard foreign Room Assignments")
-check('requested === String(root.roomId || "").trim()' in reader,
+check('requested===String(root.roomId||"").trim()' in reader,
       "Reader must not display asynchronous results for the previous Room")
-check('lastError = "PX ASSIGNMENTS //' in reader,
+check('root.lastError=success?"":"PX ASSIGNMENTS //' in reader,
       "PX read/parse errors must remain visible")
 for command in ('"room-bind"', '"session-put"', '"assignment-activate"',
                 '"doctor-put"', '"session-create"', '"agent"'):

@@ -20,6 +20,18 @@ Item {
     property bool roomsLoaded: false
     property string sourceError: ""
     property bool recoveryOpen: false
+    property var registryReloadRoutes:null
+    readonly property alias readLifecycle: continuity.readLifecycle
+    HospitalReadAggregate{
+        id:continuityReload
+        currentScope:root.active&&!root.recoveryOpen?root.roomId:""
+    }
+    function continuityReloadRoutes() {
+        const routes=[{life:continuity.readLifecycle,invoke:function(){return root.refresh();}}];
+        if(Array.isArray(registryReloadRoutes))routes.push(...registryReloadRoutes);
+        else routes.push({life:null,invoke:function(){root.registryRefreshRequested();}});
+        return routes;
+    }
 
     signal registryRefreshRequested()
 
@@ -92,12 +104,12 @@ Item {
                     height: 27
                     label: continuity.loading ? "READING" : "REFRESH"
                     compactIcon: "↻"
+                    objectName:"hospitalContinuityReload"
+                    repeatLifecycle:continuityReload.lifecycle
                     accent: Colors.cyan
-                    enabledAction: !continuity.loading
-                    onTriggered: {
-                        root.refresh();
-                        root.registryRefreshRequested();
-                    }
+                    enabledAction: !continuity.loading && !continuityReload.busy
+                        && (!Array.isArray(root.registryReloadRoutes)||!root.registryReloadRoutes.some(route=>route.life&&route.life.busy))
+                    onTriggered: continuityReload.invoke(root.continuityReloadRoutes())
                 }
             }
             GohuText {
@@ -402,6 +414,7 @@ Item {
     }
 
     HospitalRoomSuccessorView {
+        reloadRoutes: root.continuityReloadRoutes()
         id: successorView
         anchors.fill: parent
         active: root.active && root.recoveryOpen

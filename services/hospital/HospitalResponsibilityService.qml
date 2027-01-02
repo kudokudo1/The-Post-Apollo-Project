@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -13,6 +14,10 @@ Scope {
     property var durableRooms: []
     property var durableSessions: []
     property bool graphLoading: false
+    readonly property alias readLifecycle: graphLife
+    RepeatOperationLifecycle{id:graphLife}
+    property int graphPending:0
+    property int graphVerified:0
     property string graphError: ""
     property bool roomsLoaded: false
     property bool sessionsLoaded: false
@@ -20,22 +25,24 @@ Scope {
     signal graphRefreshed()
 
     function refreshDurableGraph() {
-        if (graphLoading || roomsProcess.running || sessionsProcess.running)
+        if (graphLoading || !roomsRead.available || !sessionsRead.available)
             return false;
 
+        graphLife.begin("durable-graph");graphLife.advance(graphLife.ticket,0);
+        graphPending=2;graphVerified=0;
         graphLoading = true;
         graphError = "";
         roomsLoaded = false;
         sessionsLoaded = false;
 
-        roomsProcess.exec([
+        roomsRead.read("ROOMS",[
             "bash",
             "-lc",
             'px="$HOME/.local/share/post-apollo-dev-runtime/bin/px"; '
                 + '[ -x "$px" ] || px="$HOME/.local/bin/px"; '
                 + 'exec "$px" hospital rooms --json'
         ]);
-        sessionsProcess.exec([
+        sessionsRead.read("SESSIONS",[
             "bash",
             "-lc",
             'px="$HOME/.local/share/post-apollo-dev-runtime/bin/px"; '
@@ -45,69 +52,33 @@ Scope {
         return true;
     }
 
-    function finishGraphPart(kind, textValue, exitCode) {
-        const kindName = String(kind || "").toUpperCase();
-        const body = String(textValue || "").trim();
-
-        if (Number(exitCode || 0) !== 0) {
-            graphError =
-                "RESPONSIBILITY " + kindName
-                + " // PX EXIT " + String(exitCode);
-        } else {
-            try {
-                const parsed = body ? JSON.parse(body) : [];
-                if (!Array.isArray(parsed))
-                    throw new Error("expected array");
-
-                if (kindName === "ROOMS")
-                    durableRooms = parsed;
-                else
-                    durableSessions = parsed;
-            } catch (error) {
-                graphError =
-                    "RESPONSIBILITY " + kindName
-                    + " // " + String(error);
-            }
+    function finishGraphPart(kind, rows, success, error) {
+        if(!graphLife.busy)return;
+        if(success){
+            graphVerified++;
+            if(kind==="ROOMS"){durableRooms=rows;roomsLoaded=true;}
+            else {durableSessions=rows;sessionsLoaded=true;}
+        }else{
+            graphError="RESPONSIBILITY "+kind+" // "+String(error);
+            if(kind==="ROOMS"){durableRooms=[];roomsLoaded=false;}
+            else {durableSessions=[];sessionsLoaded=false;}
         }
-
-        if (kindName === "ROOMS")
-            roomsLoaded = true;
-        else
-            sessionsLoaded = true;
-
-        if (roomsLoaded && sessionsLoaded) {
-            graphLoading = false;
-            graphRefreshed();
+        graphPending--;
+        graphLife.advance(graphLife.ticket,graphVerified/2);
+        if(graphPending===0){
+            graphLife.complete(graphLife.ticket,graphVerified===2?"success":"failure");
+            graphLoading=false;graphRefreshed();
         }
     }
-
-    Process {
-        id: roomsProcess
-
-        property string outputText: ""
-
-        stdout: StdioCollector {
-            onStreamFinished: roomsProcess.outputText = this.text
-        }
-
-        onExited: function(code, exitStatus) {
-            root.finishGraphPart("ROOMS", outputText, code);
-        }
+    function validateGraphRows(rows,kind){
+        const ids=rows.map(row=>String((row||{}).id||"").trim());
+        if(ids.some(id=>!id)||new Set(ids).size!==ids.length
+                || (kind==="SESSIONS"&&rows.some(row=>!String((row||{}).roomId||"").trim())))
+            throw Error("INVALID "+kind+" DIRECTORY IDENTITY");
+        return rows;
     }
-
-    Process {
-        id: sessionsProcess
-
-        property string outputText: ""
-
-        stdout: StdioCollector {
-            onStreamFinished: sessionsProcess.outputText = this.text
-        }
-
-        onExited: function(code, exitStatus) {
-            root.finishGraphPart("SESSIONS", outputText, code);
-        }
-    }
+    HospitalRoomListRead{id:roomsRead;validateRows:root.validateGraphRows;onSettled:function(scope,success,rows,error){root.finishGraphPart(scope,rows,success,error);}}
+    HospitalRoomListRead{id:sessionsRead;validateRows:root.validateGraphRows;onSettled:function(scope,success,rows,error){root.finishGraphPart(scope,rows,success,error);}}
 
     Connections {
         target: roundsService

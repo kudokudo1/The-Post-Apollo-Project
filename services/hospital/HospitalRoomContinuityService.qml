@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 // ROOM CONTINUITY // read-only, exact-Room PX snapshot.
 // One scoped read runs at a time, only while its Room view is open.
@@ -12,6 +13,12 @@ Scope {
     property bool enabled: false
     property var snapshot: ({})
     property bool loading: false
+    readonly property alias readLifecycle: readLife
+    RepeatOperationLifecycle{id:readLife}
+    property bool stageStdoutSeen:false
+    property bool stageStderrSeen:false
+    property bool stageExitSeen:false
+    property int stageExitCode:-1
     property bool loaded: false
     property string lastError: ""
     property string requestedRoomId: ""
@@ -69,6 +76,7 @@ Scope {
         root.stageIndex = 0;
         root.pendingSnapshot = ({});
         root.readStage = "";
+        readLife.begin(id);readLife.advance(readLife.ticket,0);
         root.loading = true;
         clearVisible();
         Qt.callLater(root.readNext);
@@ -79,7 +87,8 @@ Scope {
         if (!root.loading)
             return;
         const id = String(root.roomId || "").trim();
-        if (!root.enabled || !id || id !== root.requestedRoomId) {
+        if (!root.enabled || !id || id !== root.requestedRoomId || !readLife.busy) {
+            if(readLife.busy)readLife.invalidate(readLife.ticket);
             root.loading = false;
             if (root.enabled && id)
                 Qt.callLater(root.refresh);
@@ -88,6 +97,7 @@ Scope {
         if (root.stageIndex >= root.stages.length) {
             root.snapshot = root.pendingSnapshot;
             root.loaded = true;
+            readLife.complete(readLife.ticket,"success");
             root.loading = false;
             root.readStage = "";
             root.snapshotRefreshed();
@@ -101,6 +111,7 @@ Scope {
         if (stage === "patientChart" && !patientId) {
             root.pendingSnapshot.patientChart = [];
             root.stageIndex++;
+            readLife.advance(readLife.ticket,root.stageIndex/root.stages.length);
             Qt.callLater(root.readNext);
             return;
         }
@@ -118,9 +129,14 @@ Scope {
                            "--limit", "60", "--json"]
         };
         root.readStage = stage;
+        stageStdoutSeen=false;stageStderrSeen=false;stageExitSeen=false;stageExitCode=-1;
         reader.outputText = "";
         reader.errorText = "";
-        reader.exec(root.pxArgs(commands[stage]));
+        try{reader.exec(root.pxArgs(commands[stage]));}
+        catch(e){
+            reader.errorText=String(e);stageExitCode=-1;
+            stageStdoutSeen=true;stageStderrSeen=true;stageExitSeen=true;finishStage();
+        }
     }
 
     function validate(stage, payload) {
@@ -155,58 +171,53 @@ Scope {
     }
 
     onRoomIdChanged: {
+        if(readLife.busy)readLife.invalidate(readLife.ticket);
         clearVisible();
         if (enabled && roomId)
             root.scheduleRefresh();
     }
     onEnabledChanged: {
-        if (!enabled)
+        if (!enabled) {
+            if(readLife.busy)readLife.invalidate(readLife.ticket);
             clearVisible();
+        }
         else if (roomId)
             root.scheduleRefresh();
     }
 
+    function finishStage() {
+        if(!loading || !stageStdoutSeen || !stageStderrSeen || !stageExitSeen)return;
+        const id = String(root.roomId || "").trim();
+        if (!root.enabled || id !== root.requestedRoomId) {
+            if(readLife.busy)readLife.invalidate(readLife.ticket);
+            root.loading=false;root.readStage="";
+            if(root.enabled && id)Qt.callLater(root.refresh);
+            return;
+        }
+        if(!readLife.busy){root.loading=false;root.readStage="";if(root.enabled&&id)Qt.callLater(root.refresh);return;}
+        try {
+            if(stageExitCode!==0 || String(reader.errorText).trim())
+                throw Error(String(reader.errorText || "PX EXIT " + stageExitCode).trim().slice(0,200));
+            const value=JSON.parse(String(reader.outputText));
+            root.pendingSnapshot[root.readStage]=root.validate(root.readStage,value);
+            root.stageIndex++;
+            readLife.advance(readLife.ticket,root.stageIndex/root.stages.length);
+            Qt.callLater(root.readNext);
+        }catch(error){
+            root.loading=false;root.loaded=false;root.pendingSnapshot=({});root.snapshot=({});
+            root.lastError="ROOM CONTINUITY // "+root.readStage.toUpperCase()+" // "+String(error).slice(0,210);
+            root.readStage="";
+            readLife.complete(readLife.ticket,"failure");
+            root.snapshotRefreshed();
+            if(root.refreshPending)Qt.callLater(root.refresh);
+        }
+    }
     Process {
-        id: reader
-        property string outputText: ""
-        property string errorText: ""
-        stdout: StdioCollector {
-            onStreamFinished: reader.outputText = String(this.text || "")
-        }
-        stderr: StdioCollector {
-            onStreamFinished: reader.errorText = String(this.text || "")
-        }
-        onExited: function(code, exitStatus) {
-            const id = String(root.roomId || "").trim();
-            if (!root.enabled || id !== root.requestedRoomId) {
-                root.loading = false;
-                root.readStage = "";
-                if (root.enabled && id)
-                    Qt.callLater(root.refresh);
-                return;
-            }
-            try {
-                if (Number(code) !== 0)
-                    throw new Error(String(reader.errorText || reader.outputText
-                        || "PX EXIT " + String(code)).trim().slice(0,200));
-                const value = JSON.parse(String(reader.outputText || "null"));
-                root.pendingSnapshot[root.readStage] =
-                    root.validate(root.readStage, value);
-                root.stageIndex++;
-                Qt.callLater(root.readNext);
-            } catch (error) {
-                root.loading = false;
-                root.loaded = false;
-                root.pendingSnapshot = ({});
-                root.snapshot = ({});
-                root.lastError = "ROOM CONTINUITY // "
-                    + root.readStage.toUpperCase() + " // "
-                    + String(error).slice(0,210);
-                root.readStage = "";
-                root.snapshotRefreshed();
-                if (root.refreshPending)
-                    Qt.callLater(root.refresh);
-            }
-        }
+        id:reader
+        property string outputText:""
+        property string errorText:""
+        stdout:StdioCollector{onStreamFinished:{reader.outputText=String(text||"");root.stageStdoutSeen=true;root.finishStage();}}
+        stderr:StdioCollector{onStreamFinished:{reader.errorText=String(text||"");root.stageStderrSeen=true;root.finishStage();}}
+        onExited:function(code,exitStatus){root.stageExitCode=Number(exitStatus)===0?Number(code):-1;root.stageExitSeen=true;root.finishStage();}
     }
 }

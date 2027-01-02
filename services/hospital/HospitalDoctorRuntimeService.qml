@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
+import "HospitalWorkerSessionPolicy.js" as SessionPolicy
 
 Scope {
     id: root
@@ -17,6 +19,12 @@ Scope {
     property string lastActivityType: ""
 
     property bool refreshing: false
+    readonly property alias readLifecycle: statusLife
+    RepeatOperationLifecycle{id:statusLife}
+    property bool statusStdoutSeen:false
+    property bool statusStderrSeen:false
+    property bool statusExitSeen:false
+    property int statusExitCode:-1
     property bool cancelling: false
     property bool quickRunning: false
     property string quickCommand: ""
@@ -162,15 +170,25 @@ Scope {
         if (refreshing || statusProcess.running)
             return false;
 
+        statusLife.begin(id);
+        statusStdoutSeen=false;statusStderrSeen=false;statusExitSeen=false;statusExitCode=-1;
+        statusProcess.output="";statusProcess.error="";
         refreshing = true;
         lastError = "";
 
-        statusProcess.exec(pxArgs([
-            "agent",
-            "status",
-            id,
-            "--json"
-        ]));
+        try {
+            statusProcess.exec(pxArgs([
+                "agent",
+                "status",
+                id,
+                "--json"
+            ]));
+        }catch(e){
+            lastError=compactPxError(String(e),"HOSPITAL DOCTOR STATUS");
+            statusLife.complete(statusLife.ticket,"failure");
+            refreshing=false;statusRefreshed();
+            return false;
+        }
         return true;
     }
 
@@ -300,49 +318,34 @@ Scope {
             Qt.callLater(root.refresh);
     }
 
+    function finishStatusRead() {
+        if(!refreshing || !statusStdoutSeen || !statusStderrSeen || !statusExitSeen)return;
+        const exact=statusLife.ticket;
+        if(!exact)return;
+        if(exact.scope!==String(sessionId||"").trim()){
+            statusLife.invalidate(exact);refreshing=false;
+            if(sessionId)Qt.callLater(root.refresh);
+            return;
+        }
+        try{
+            if(statusExitCode!==0 || String(statusProcess.error).trim())
+                throw Error(String(statusProcess.error||"PX AGENT STATUS EXIT "+statusExitCode));
+            const payload=JSON.parse(statusProcess.output);
+            if(!SessionPolicy.statusMatches(payload,exact.scope))throw Error("EXACT SESSION STATUS MISMATCH");
+            applyStatus(payload);lastError="";statusLife.complete(exact,"success");
+        }catch(e){
+            lastError=compactPxError(String(e),"HOSPITAL DOCTOR STATUS");
+            statusLife.complete(exact,"failure");
+        }
+        refreshing=false;statusRefreshed();
+    }
     Process {
-        id: statusProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-
-                if (!body)
-                    return;
-
-                try {
-                    root.applyStatus(JSON.parse(body));
-                    root.lastError = "";
-                } catch (error) {
-                    root.lastError = root.compactPxError(
-                        body || error,
-                        "HOSPITAL DOCTOR STATUS"
-                    );
-                }
-            }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-
-                if (detail)
-                    root.lastError = root.compactPxError(
-                        detail,
-                        "HOSPITAL DOCTOR STATUS"
-                    );
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.refreshing = false;
-
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX AGENT STATUS EXIT " + String(code);
-
-            root.statusRefreshed();
-        }
+        id:statusProcess
+        property string output:""
+        property string error:""
+        stdout:StdioCollector{onStreamFinished:{statusProcess.output=text;root.statusStdoutSeen=true;root.finishStatusRead();}}
+        stderr:StdioCollector{onStreamFinished:{statusProcess.error=text;root.statusStderrSeen=true;root.finishStatusRead();}}
+        onExited:function(code,exitStatus){root.statusExitCode=Number(exitStatus)===0?Number(code):-1;root.statusExitSeen=true;root.finishStatusRead();}
     }
 
     Process {

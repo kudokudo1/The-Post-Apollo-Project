@@ -47,7 +47,10 @@ check('"hospital", "messages", wanted' in reader, "PX Room messages read only")
 for forbidden in ("room-bind", "room-put", "session-create",
                   "agent turn", "agent quick", "message-append"):
     check(forbidden not in reader, "transcript does not mutate: " + forbidden)
-check('readProcess.exec([' in reader, "messages loaded by isolated Process")
+shared = (root / "services/hospital/HospitalRoomListRead.qml").read_text()
+check('readProcess.read(wanted,[' in reader and 'HospitalRoomListRead {' in reader
+      and 'reader.exec(command)' in shared and 'exitSeen || !stdoutSeen || !stderrSeen' in shared,
+      "messages loaded by exact isolated shared read Process and paired collectors")
 check('requested === String(root.roomId || "").trim()' in reader,
       "stale Room response must not be rendered on another Room")
 check('lastError = ""' in reader, "reader tracks errors")

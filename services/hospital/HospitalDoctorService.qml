@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 import "HospitalDoctorDirectoryExitPolicy.js" as DoctorReadPolicy
 
 Scope {
@@ -9,6 +10,8 @@ Scope {
     property var doctors: []
     property bool loaded: false
     property bool refreshing: false
+    readonly property alias readLifecycle: readLife
+    RepeatOperationLifecycle{id:readLife}
     property bool saving: false
     property string lastError: ""
     property string lastRefreshedAt: ""
@@ -82,9 +85,10 @@ Scope {
     }
 
     function refresh() {
-        if (refreshing || activeRead)
+        if (refreshing || activeRead || readLife.busy)
             return false;
 
+        readLife.begin("doctor-directory");
         refreshing = true;
         loaded = false;
         listResponseAccepted = false;
@@ -106,6 +110,7 @@ Scope {
             process = null;
         }
         if (!process) {
+            readLife.complete(readLife.ticket,"failure");
             refreshing = false;
             lastError =
                 "HOSPITAL BACKEND NOT READY // DOCTOR READER START FAILED";
@@ -210,6 +215,7 @@ Scope {
                 watchdog.destroy();
             process.destroy();
         });
+        readLife.complete(readLife.ticket,result.accepted?"success":"failure");
         doctorsRefreshed();
         return true;
     }

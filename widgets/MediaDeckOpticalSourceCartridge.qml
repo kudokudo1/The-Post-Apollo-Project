@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 import "../components/PhysicalPhotoPrintPolicy.js" as Photo
+import "../components/MediaFormatArtwork.js" as MediaFormats
 
 // One underside slot, independent of the top spindle and its player.
 // This adapter supplies typed media artwork and delegates every mouth gesture.
@@ -170,8 +171,15 @@ Item {
             width: visible ? bay.packet.diameter : 0
             height: width
             x: (parent.width-width)/2; y: bay.outwardUp ? (bay.photoPacket ? -bay.photoSeatBounds.y : 0) : parent.height-height
-            Image {
+            MediaFormatIcon {
                 id: seatedDiscArt
+                readonly property var filePrint: MediaFormats.carrierFilePrint(bay.packet?.media)
+                detailed:true
+                undersideLipEnabled:false
+                fileName:filePrint?.name ?? ""
+                fileSizeBytes:filePrint?.bytes ?? -1
+                galleryPrintEnabled:!!filePrint && String(source).endsWith("/"+MediaFormats.artworkName(filePrint.format)+".svg")
+                coverPng:bay.packet?.media?.coverPng ?? ""
                 anchors.fill:parent
                 visible: !!bay.packet?.media?.artwork
                 source: visible ? bay.packet.media.artwork : ""
@@ -182,6 +190,7 @@ Item {
                 visible:bay.packet?.media?.kind==="shelf-file" && (!seatedDiscArt.visible || seatedDiscArt.status===Image.Error)
                 fileName:bay.packet?.media?.name ?? ""
                 extension:bay.packet?.media?.extension ?? ""
+                fileSizeBytes:MediaFormats.carrierFilePrint(bay.packet?.media)?.bytes ?? -1
                 photoPrintEnabled:bay.packet?.media?.kind==="shelf-file"
                 photo:bay.packet?.media?.shelfFile?.photo ?? null
                 rotation:bay.photoPacket ? bay.photoDisplayAngle : 0
@@ -190,8 +199,10 @@ Item {
                 anchors.fill:parent
                 visible:!!bay.packet?.media?.name && !seatedDiscArt.visible && bay.packet.media.kind!=="shelf-file"
                 detailed:true
-                fileName:bay.packet?.media?.name ?? ""
-                fileSizeBytes:bay.packet?.media?.fileSizeBytes ?? -1
+                readonly property var filePrint: MediaFormats.carrierFilePrint(bay.packet?.media)
+                galleryPrintEnabled:!!filePrint
+                fileName:filePrint?.name ?? bay.packet?.media?.name ?? ""
+                fileSizeBytes:filePrint?.bytes ?? bay.packet?.media?.fileSizeBytes ?? -1
                 coverPng:bay.packet?.media?.coverPng ?? ""
             }
         }

@@ -132,8 +132,10 @@ Item {
             anchors.fill: parent
             visible: pickup.presentedMedia?.kind !== "take" && !MediaFormats.isBlankDiscKind(pickup.presentedMedia?.kind)
             detailed: true
-            fileName: pickup.presentedMedia?.name ?? ""
-            fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
+            readonly property var filePrint: MediaFormats.carrierFilePrint(pickup.presentedMedia)
+            galleryPrintEnabled: !!filePrint
+            fileName: filePrint?.name ?? pickup.presentedMedia?.name ?? ""
+            fileSizeBytes: filePrint?.bytes ?? pickup.presentedMedia?.fileSizeBytes ?? -1
             coverPng: pickup.presentedMedia?.coverPng ?? ""
         }
         MediaDiscUndersideLip {

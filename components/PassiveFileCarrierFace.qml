@@ -1,5 +1,6 @@
 import QtQuick
 import "PhysicalPhotoPrintPolicy.js" as Photo
+import "MediaFormatArtwork.js" as Formats
 
 // Existing passive file carrier, shared by loose physical media and Credenza.
 // No claim about the file's decoder, media type or transport rights.
@@ -7,6 +8,7 @@ Item {
     id:carrierFace
     property string fileName:""
     property string extension:""
+    property double fileSizeBytes:-1
     property bool squareDocument:false
     property bool photoPrintEnabled:false
     property var photo:null
@@ -40,7 +42,11 @@ Item {
             anchors.horizontalCenter:parent.horizontalCenter
             y:parent.height*.54;textFormat:Text.PlainText
             color:"#8fd5dd";font.pixelSize:Math.max(7,parent.width*.075)
-            text:carrierFace.extension ? "."+carrierFace.extension.toUpperCase().slice(0,12) : "FILE DATA"
+            text: {
+                const format=carrierFace.extension ? "."+carrierFace.extension.toUpperCase().slice(0,12) : "FILE DATA";
+                const bytes=Formats.fileSizeLabel(carrierFace.fileSizeBytes);
+                return format+(bytes?" / "+bytes:"");
+            }
         }
     }
 }

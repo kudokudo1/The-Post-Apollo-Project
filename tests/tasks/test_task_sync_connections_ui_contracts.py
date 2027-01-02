@@ -78,9 +78,17 @@ assert STORE.count("FileView {")==1
 assert "atomicWrites: true" in STORE
 print("TASKS M9a read-only Connections and existing GitW navigation: PASS")
 
-# The green Open action must assign accentColor exactly once. Duplicate
-# QML properties prevent the entire TasksW component from loading.
-open_action=PANE.split('label: "OPEN GITHUB PROJECTS"',1)[1].split("onLeftClicked:",1)[0]
-assert open_action.count("accentColor:")==1
-assert "accentColor: Colors.green" in open_action
-print("Sync Open action single accent property PASS")
+# The canonical orange Open key migration deliberately removed the old
+# green per-instance accent. Keep the duplicate-property invariant over
+# the entire actual control, and ensure its exact action inherits the one
+# canonical accent rather than introducing an independent recipe.
+import re
+open_actions=re.findall(r'OpenButton\s*\{([^{}]*?label:\s*"OPEN GITHUB PROJECTS"[^{}]*?)\}',PANE,re.S)
+assert len(open_actions)==1
+open_action=open_actions[0]
+assert "onLeftClicked: syncConnections.openGithubProjectsRequested()" in open_action
+assert open_action.count("accentColor:")==0
+open_component=(ROOT/"components/OpenButton.qml").read_text(encoding="utf-8")
+assert len(re.findall(r"^\s*accentColor:",open_component,re.M))==1
+assert "accentColor: Colors.orange" in open_component
+print("Sync Open action canonical key and single inherited accent PASS")

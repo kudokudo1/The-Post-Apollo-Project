@@ -47,6 +47,18 @@ ShellRoot {
     property var lowerOwner:null
     function point(i,x,y) {return i?deck.outputSocketPoint(i,x,y):null;}
     function rect(r) {return {x:r.x,y:r.y,width:r.width,height:r.height};}
+    Connections {
+        target: deck.px7TopMenu?.topLidCap ?? null
+        ignoreUnknownSignals:true
+        function onPressed(mouse) {
+            console.info("PX7_CAP_PRESS",mouse.button,mouse.x,mouse.y,
+                deck.px7TopMenu?.lidRaised,deck.px7TopMenu?.glassSettled)
+        }
+        function onClicked(mouse) {
+            console.info("PX7_CAP_CLICK",mouse.button,mouse.x,mouse.y,
+                deck.px7TopMenu?.lidRaised,deck.px7TopMenu?.glassSettled)
+        }
+    }
     Timer {
         interval:180; running:true; repeat:true
         onTriggered: {

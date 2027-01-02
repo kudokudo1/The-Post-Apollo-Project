@@ -112,6 +112,30 @@ def wait_state(description, predicate):
 
 
 
+def wait_stable_cap(description, predicate):
+    # Native RHI needs the actual newly mounted window and cap mask to
+    # reach the compositor. Observe four distinct settled state samples,
+    # not repeated readings of one log row or an automatic second click.
+    last_count=0
+    stable=[]
+    for _ in range(140):
+        rows=samples("PX7_PHYSICAL_STATE")
+        if len(rows)>last_count:
+            last_count=len(rows)
+            state=rows[-1]
+            if predicate(state) and state.get("capCenter"):
+                point=state["capCenter"]
+                if stable and math.hypot(point["x"]-stable[-1]["x"],point["y"]-stable[-1]["y"])>1:
+                    stable=[]
+                stable.append(point)
+                if len(stable)>=4:
+                    print("PX7_POINTER",description,state,flush=True)
+                    return state
+            else:
+                stable=[]
+        time.sleep(.18)
+    raise AssertionError(f"{description}: {latest('PX7_PHYSICAL_STATE')}")
+
 def grip_point(state, fraction=.50):
     r=state["grip"]
     assert r["width"]>8 and r["height"]>=2, state
@@ -135,7 +159,7 @@ def stage_again(state, test_return=False):
     return wait_state("actual middle feed seated the same receipt",lambda d:d["seated"] and not d["token"] and d["slotStage"]==2)
 
 if os.environ.get("PA_PX7_POINTER_CASE") == "disc":
-    state=wait_state("closed real seeded disc, no capture",lambda d:d["hasDisc"] and d["settled"] and not d["lid"] and d["capEnabled"])
+    state=wait_stable_cap("closed real seeded disc, no capture, stable native mask",lambda d:d["hasDisc"] and d["settled"] and not d["lid"] and d["capEnabled"])
     click(*pxy(state["capCenter"]),272)
     state=wait_state("opened dome and mounted disc pickup",lambda d:d["hasDisc"] and d["lid"] and d["settled"] and d.get("disc"))
     drag(*pxy(state["disc"]),200,220)

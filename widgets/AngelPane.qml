@@ -346,11 +346,28 @@ Item {
 
             AngelActionButton {
                 id: recordClockButton
+                objectName: "angelRecordClockButton"
                 width: 113
                 height: parent.height
                 label: "RECORD NOW"
                 labelPixelSize: 10
-                trackLabelGlowLocally: true
+                showLabel: false
+                Accessible.name: label
+                contentGlowEnabled: false
+                SaveActionContent {
+                    anchors.fill: parent
+                    caption: recordClockButton.label
+                    compactIconOnly: false
+                    captionPixelSize: recordClockButton.labelPixelSize
+                    lightFace: Qt.colorEqual(recordClockButton.fillColor, Colors.yellow)
+                    captionColor: lightFace ? Colors.black : recordClockButton.foregroundColor
+                    captionGlowEnabled: showsCaption
+                    captionGlowColor: recordClockButton.contentGlowColor
+                    captionGlowOpacity: recordClockButton.effectiveContentGlowOpacity
+                    captionGlowRadius: recordClockButton.contentGlowRadius
+                    captionGlowSamples: recordClockButton.contentGlowSamples
+                    showToolTip: recordClockButton.hovered
+                }
                 accentColor: Colors.white
                 available: AngelObservationsStore.writable
                            && pane.clockCandidate !== null

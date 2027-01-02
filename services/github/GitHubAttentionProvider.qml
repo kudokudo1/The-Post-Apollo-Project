@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 import "GitHubToolboxBatch.js" as GitHubBatch
 
 Scope {
@@ -22,6 +23,11 @@ Scope {
     property int maxPullRequestsPerRepository: 50
 
     property bool busy: false
+    property bool retiringRead:false
+    readonly property bool refreshAvailable: !busy && !retiringRead && !refreshProcess.running
+    readonly property alias refreshLifecycle: refreshLife
+    property var refreshTargets:[]
+    RepeatOperationLifecycle {id:refreshLife}
     property var items: []
     property var repositoryStates: []
     property string viewerLogin: ""
@@ -420,7 +426,19 @@ Scope {
     }
 
     function parseResponse(text) {
-        const parsed = JSON.parse(String(text || "{}"));
+        const parsed = JSON.parse(String(text));
+        if (!parsed || !String(parsed.viewerLogin||"").trim()
+                || !Array.isArray(parsed.pullRequests) || !Array.isArray(parsed.repositories))
+            throw new Error("ATTENTION RECEIPT MISSING");
+        const states=parsed.repositories;
+        if(states.length!==refreshTargets.length
+                || refreshTargets.some(target=>states.filter(row=>row && row.repository===target).length!==1)
+                || states.some(row=>!["OK","ERROR"].includes(row.state)
+                    || !Number.isSafeInteger(row.pullRequestCount)
+                    || row.pullRequestCount<0
+                    || parsed.pullRequests.filter(pr=>pr && pr.repository===row.repository).length!==row.pullRequestCount)
+                || parsed.pullRequests.some(row=>!row || !refreshTargets.includes(row.repository)))
+            throw new Error("ATTENTION REPOSITORY RECEIPT MISMATCH");
         const source =
             Array.isArray(parsed.pullRequests)
             ? parsed.pullRequests
@@ -447,10 +465,11 @@ Scope {
                 : values
             );
 
-        if (busy)
+        if (!refreshAvailable)
             return false;
 
         if (targets.length === 0) {
+            refreshLife.reset();
             items = [];
             repositoryStates = [];
             viewerLogin = "";
@@ -462,6 +481,9 @@ Scope {
         }
 
         repositories = targets;
+        refreshTargets=targets.slice();
+        refreshLife.begin(JSON.stringify(targets));
+        refreshLife.advance(refreshLife.ticket,0);
         busy = true;
         items = [];
         repositoryStates = [];
@@ -506,7 +528,11 @@ Scope {
                 '    jq -nc --arg repository "$repo" --arg error "$detail" \'{repository:$repository,state:"ERROR",error:$error,pullRequestCount:0}\' >> "$states_file"',
                 '    continue',
                 '  }',
-                '  rows="$(printf "%s" "$payload" | jq -c ".data.repository.pullRequests.nodes // []")"',
+                '  rows="$(printf "%s" "$payload" | jq -ce \'if ((.errors // [])|length)>0 or (.data.repository.pullRequests.nodes|type)!="array" then error("INCOMPLETE REPOSITORY RECEIPT") else .data.repository.pullRequests.nodes end\' 2>"$tmpdir/error")" || {',
+                '    detail="$(cat "$tmpdir/error" 2>/dev/null)"',
+                '    jq -nc --arg repository "$repo" --arg error "$detail" \'{repository:$repository,state:"ERROR",error:$error,pullRequestCount:0}\' >> "$states_file"',
+                '    continue',
+                '  }',
                 '  count="$(printf "%s" "$rows" | jq "length")"',
                 '  jq -nc --arg repository "$repo" --argjson count "$count" \'{repository:$repository,state:"OK",error:"",pullRequestCount:$count}\' >> "$states_file"',
                 '  printf "%s" "$rows" | jq -c ".[]" | while IFS= read -r row; do',
@@ -563,20 +589,23 @@ Scope {
     }
 
     function maybeFinishRefresh() {
-        if (!busy
-                || !refreshExitSeen
-                || !refreshStdoutSeen
-                || !refreshStderrSeen)
-            return;
+        if (!refreshExitSeen || !refreshStdoutSeen || !refreshStderrSeen)return;
+        if(retiringRead){retiringRead=false;return;}
+        if(!busy)return;
 
         busy = false;
         refreshWatchdog.stop();
+        const exact=refreshLife.ticket;
+        if(!exact)return;
+        if(exact.scope!==JSON.stringify(normalizeRepositories(repositories))){
+            refreshLife.invalidate(exact);return;
+        }
 
         traceSubprocessLag("complete:begin", refreshStdoutText.length);
         const output = String(refreshStdoutText || "").trim();
         const error = String(refreshStderrText || "").trim();
 
-        if (refreshExitCode !== 0) {
+        if (refreshExitCode !== 0 || error.length>0) {
             items = [];
             repositoryStates = [];
             viewerLogin = "";
@@ -585,13 +614,14 @@ Scope {
                 || output
                 || ("ATTENTION EXIT " + refreshExitCode);
             status = "ATTENTION // ERROR";
+            refreshLife.complete(exact,"failure");
             refreshed();
             return;
         }
 
         try {
             root.traceSubprocessLag("parse:begin", output.length);
-            parseResponse(output || "{}");
+            parseResponse(output);
             root.traceSubprocessLag("parse:end", items.length);
 
             let failedRepositories = 0;
@@ -603,6 +633,8 @@ Scope {
                     failedRepositories += 1;
             }
 
+            const incompleteRepositories=repositoryStates.filter(row=>row.state==="OK"
+                && items.some(item=>item.repository===row.repository && !!item.checkEvidenceError)).length;
             lastError =
                 failedRepositories > 0
                 ? String(failedRepositories)
@@ -610,7 +642,10 @@ Scope {
                   + (failedRepositories === 1 ? "" : "IES")
                   + " FAILED"
                 : "";
+            if(incompleteRepositories)
+                lastError+=(lastError?" // ":"")+String(incompleteRepositories)+" REPOSITORY CHECK EVIDENCE INCOMPLETE";
 
+            refreshLife.advance(exact,(repositoryStates.length-failedRepositories-incompleteRepositories)/refreshTargets.length);
             status =
                 "ATTENTION // "
                 + String(items.length)
@@ -631,6 +666,7 @@ Scope {
             status = "ATTENTION // ERROR";
         }
 
+        refreshLife.complete(exact,lastError?"failure":"success");
         refreshed();
     }
 
@@ -659,7 +695,7 @@ Scope {
 
         onExited: function(exitCode, exitStatus) {
             root.traceSubprocessLag("exit:begin", 0);
-            root.refreshExitCode = Number(exitCode);
+            root.refreshExitCode = Number(exitStatus)===0?Number(exitCode):-1;
             root.refreshExitSeen = true;
             root.maybeFinishRefresh();
             root.traceSubprocessLag("exit:end", 0);
@@ -672,6 +708,8 @@ Scope {
         repeat: false
 
         onTriggered: {
+            root.retiringRead=refreshProcess.running||root.refreshExitSeen||root.refreshStdoutSeen||root.refreshStderrSeen;
+            refreshLife.complete(refreshLife.ticket,"failure");
             root.busy = false;
             root.lastError = "ATTENTION REFRESH TIMEOUT";
             root.status = "ATTENTION // TIMEOUT";

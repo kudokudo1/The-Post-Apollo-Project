@@ -297,13 +297,15 @@ Rectangle {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    objectName: "hospitalAttentionRefresh"
+                    repeatLifecycle: root.attentionProvider.refreshLifecycle
                     width: 82
                     label:
                         root.attentionProvider.busy
                         ? "READING"
                         : "REFRESH"
                     accent: Colors.green
-                    enabledAction: !root.attentionProvider.busy
+                    enabledAction: root.attentionProvider.refreshAvailable
                     onTriggered: root.refresh()
                 }
 

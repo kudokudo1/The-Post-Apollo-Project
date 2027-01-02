@@ -16,6 +16,12 @@ Scope {
     property int observationGeneration: 0
     property bool loading: false
     property string errorText: ""
+    // One existing explicit discovery operation at a time. The exact child
+    // owns both stream receipts and exit; policy observations are separate.
+    property int discoverySerial: 0
+    property var discoveryTicket: null
+    property var discoveryJob: null
+    signal refreshSettled(var ticket, string phase, int generation)
 
     // Persistent future-stream mute policies. APP / WINDOW / TAB remain
     // separate semantic scopes even though they share one storage object.
@@ -432,7 +438,52 @@ Scope {
     }
 
     function refresh() {
+        if (discoveryTicket || discoveryJob || refreshTimer.running) return null;
+        const exact=Object.freeze({serial:++discoverySerial});
+        discoveryTicket=exact;
+        loading=true;
         refreshTimer.restart();
+        return exact;
+    }
+
+    function discoveryResult(raw) {
+        const text=String(raw ?? "").trim();
+        if (!text) throw new Error("EMPTY STREAM OBSERVATION");
+        const rows=parseSinkInputs(text);
+        const seen=new Set();
+        for (const row of rows) {
+            if (!row || typeof row!=="object" || !Number.isSafeInteger(row.index)
+                    || row.index<0 || seen.has(row.index))
+                throw new Error("INVALID STREAM OBSERVATION ROW");
+            seen.add(row.index);
+        }
+        return rows;
+    }
+
+    function settleDiscovery(exact, job, rows, error) {
+        // createObject copies the var receipt through QVariant; compare its
+        // owner-local serial AND the actual exact live child, never the
+        // numeric observation generation or arbitrary other reader.
+        if (!exact || !discoveryTicket || exact.serial!==discoveryTicket.serial || job!==discoveryJob) return false;
+        const original=discoveryTicket;
+        discoveryDeadline.stop();
+        discoveryTicket=null;
+        discoveryJob=null;
+        loading=false;
+        if (error) {
+            errorText=error;
+            refreshSettled(original,"failure",observationGeneration);
+        } else {
+            observationGeneration += 1;
+            sinkInputs=rows;
+            errorText="";
+            refreshed(rows);
+            refreshSettled(original,"success",observationGeneration);
+        }
+        // Dynamic exact child means a delayed exit/stream callback cannot
+        // become a receipt for the next invocation, even after timeout.
+        if (job) { if (job.running) job.running=false; job.destroy(); }
+        return true;
     }
 
     function requestPolicyRefresh() {
@@ -845,45 +896,62 @@ Scope {
         id: refreshTimer
         interval: 80
         repeat: false
-
         onTriggered: {
-            applicationAudioService.loading = true;
-            discoveryProcess.exec([
-                "pactl",
-                "-f",
-                "json",
-                "list",
-                "sink-inputs"
-            ]);
+            const exact=applicationAudioService.discoveryTicket;
+            if (!exact) return;
+            const job=discoveryReader.createObject(applicationAudioService,{ticket:exact});
+            if (!job) {
+                applicationAudioService.settleDiscovery(exact,null,null,"STREAM DISCOVERY UNAVAILABLE");
+                return;
+            }
+            applicationAudioService.discoveryJob=job;
+            discoveryDeadline.restart();
+            job.exec(["pactl","-f","json","list","sink-inputs"]);
         }
     }
-
-    Process {
-        id: discoveryProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const inputs = applicationAudioService.parseSinkInputs(text);
-                    applicationAudioService.observationGeneration += 1;
-                    applicationAudioService.sinkInputs = inputs;
-                    applicationAudioService.errorText = "";
-                    applicationAudioService.refreshed(inputs);
-                } catch (error) {
-                    applicationAudioService.errorText = String(error);
-                }
-
-                applicationAudioService.loading = false;
-            }
+    // Bounded one-shot deadline, never another scan.
+    Timer {
+        id: discoveryDeadline
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            const job=applicationAudioService.discoveryJob;
+            applicationAudioService.settleDiscovery(applicationAudioService.discoveryTicket,job,null,"STREAM DISCOVERY TIMED OUT");
         }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const message = String(text || "").trim();
-
-                if (message.length > 0)
-                    applicationAudioService.errorText = message;
+    }
+    Component {
+        id: discoveryReader
+        Process {
+            id: job
+            required property var ticket
+            property bool stdoutSeen:false
+            property bool stderrSeen:false
+            property bool exitSeen:false
+            property string stdoutText:""
+            property string stderrText:""
+            property int exitCode:-1
+            property int exitStatus:-1
+            function settleIfReady() {
+                if (!stdoutSeen || !stderrSeen || !exitSeen) return;
+                if (exitCode!==0 || exitStatus!==0 || stderrText.trim()) {
+                    applicationAudioService.settleDiscovery(ticket,job,null,
+                        stderrText.trim() || "STREAM DISCOVERY FAILED");
+                    return;
+                }
+                try {
+                    const rows=applicationAudioService.discoveryResult(stdoutText);
+                    applicationAudioService.settleDiscovery(ticket,job,rows,"");
+                } catch(error) {
+                    applicationAudioService.settleDiscovery(ticket,job,null,String(error));
+                }
             }
+            stdout: StdioCollector {
+                onStreamFinished: {job.stdoutText=text;job.stdoutSeen=true;job.settleIfReady();}
+            }
+            stderr: StdioCollector {
+                onStreamFinished: {job.stderrText=text;job.stderrSeen=true;job.settleIfReady();}
+            }
+            onExited: (code,status)=>{job.exitCode=code;job.exitStatus=status;job.exitSeen=true;job.settleIfReady();}
         }
     }
 

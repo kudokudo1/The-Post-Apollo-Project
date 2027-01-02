@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "ApolloHubAudioStreamsPolicy.js" as StreamPolicy
+import "../../components" as Components
 
 // P3-B host adapter to the ONE Team 6 ApplicationAudioService instance.
 // It cannot invent app identities or mutate PipeWire independently.
@@ -11,7 +12,10 @@ Scope {
     required property var audioOwner
     property var pending: null
     property string feedback: "REFRESH TO OBSERVE STREAMS"
-    readonly property bool busy: pending !== null
+    property var manualRead: null
+    Components.RepeatOperationLifecycle {id: readLife}
+    readonly property var refreshLifecycle:readLife
+    readonly property bool busy: pending !== null || readLife.busy
     readonly property var snapshot: StreamPolicy.snapshot(
         audioOwner ? audioOwner.sinkInputs : null,
         audioOwner ? audioOwner.observationGeneration : 0,
@@ -23,8 +27,11 @@ Scope {
             feedback = "STREAM REFRESH UNAVAILABLE";
             return false;
         }
+        const ticket=audioOwner.refresh();
+        if (!ticket) {feedback="STREAM REFRESH UNAVAILABLE";return false;}
+        const exact=readLife.begin(ticket);
+        manualRead={owner:audioOwner,ticket,exact};
         feedback = "REFRESH REQUESTED // AWAIT OBSERVATION";
-        audioOwner.refresh();
         return true;
     }
 
@@ -87,8 +94,24 @@ Scope {
             : "STREAM ACTION REJECTED BY AUDIO OWNER";
     }
 
+    function readSettled(ticket, phase, generation) {
+        const read=manualRead;
+        if (!read || read.owner!==audioOwner || !ticket || read.ticket.serial!==ticket.serial) return;
+        if (!readLife.complete(read.exact,phase)) return;
+        manualRead=null;
+        feedback=phase==="success" ? "STREAM OBSERVATION REFRESHED"
+            : phase==="cancelled" ? "STREAM REFRESH CANCELLED" : "STREAM REFRESH FAILED // RETRY";
+    }
+    onAudioOwnerChanged: if (manualRead) {
+        readLife.invalidate(manualRead.exact);
+        manualRead=null;
+        feedback="STREAM OWNER CHANGED // REFRESH";
+    }
     Connections {
         target: streamGate.audioOwner
+        function onRefreshSettled(ticket,phase,generation) {
+            streamGate.readSettled(ticket,phase,generation);
+        }
         function onRefreshed(inputs) {
             streamGate.observed(inputs);
         }

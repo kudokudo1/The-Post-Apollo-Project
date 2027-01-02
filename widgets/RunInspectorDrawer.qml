@@ -207,6 +207,7 @@ Item {
 
         property string label: ""
         property bool repeatArtwork: false
+        property var repeatLifecycle: null
         Accessible.name: repeatArtwork ? label : ""
         property bool enabledAction: true
         property bool danger: false
@@ -247,7 +248,7 @@ Item {
                 : mouse.containsMouse
                 ? Colors.orange
                 : Colors.cyan
-            opacity: button.enabledAction ? 1.0 : 0.34
+            opacity: button.enabledAction || button.repeatLifecycle?.phase === "running" ? 1.0 : 0.34
         }
 
         Loader {
@@ -255,6 +256,8 @@ Item {
             sourceComponent:ResetActionContent {
                 caption:button.label; captionPixelSize:10; ink:actionText.color
                 glowEnabled:false; showToolTip:mouse.containsMouse
+                repeatLifecycle:button.repeatLifecycle
+                failureInk:mouse.containsMouse || mouse.pressed ? actionText.color : Colors.red
             }
         }
 
@@ -339,10 +342,12 @@ Item {
 
                 DrawerButton {
                     width: 76
+                    objectName: "gitRunInspectorRefresh"
                     repeatArtwork: true; label: "REFRESH"
+                    repeatLifecycle: root.githubService.inspectorScope === root.githubService.repoSlug + "|" + root.field("databaseId","") ? root.githubService.inspectorLifecycle : ({phase:"idle",progress:-1})
                     enabledAction:
                         root.runSummary
-                        && !root.githubService.inspectorBusy
+                        && root.githubService.inspectorAvailable
 
                     onTriggered:
                         root.githubService.inspectRun(

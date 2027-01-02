@@ -100,11 +100,20 @@ ShellRoot {
             if(TimeSettings.storageState==="saving")return;
             if(!h.ck(TimeSettings.document.displayOffsetMs===0&&TimeSettings.displayOffsetMs===0
                 &&h.offsetWrites===h.resetWriteBaseline+1&&!cr.pressed&&h.calibrationColor(cr,"#F2BE4E","#D16041","#D16041"),"release one actual reset receipt and hover restored"))return;
-            if(!h.ck(h.click(minus),"actual full -1 second"))return;h.stage++;return;
+            // QtTest mouseClick on a different item isn't a physical hover
+            // transition. Move the same pointer across the actual mounted row
+            // and let layout/hover settle before the next press.
+            h.reveal(minus);pointer.mouseMove(minus,minus.width/2,minus.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage=101;return;
+        }
+        if(h.stage===101){
+            if(!h.ck(!cr.hovered&&h.calibrationColor(cr,"#1B0623","#D16041","#D16041")&&minus.hovered,
+                "compact actual hover leave: "+JSON.stringify([cr.hovered,cr.fillColor,cr.foregroundColor,minus.hovered])))return;
+            if(!h.ck(h.click(minus),"actual full -1 second"))return;h.stage=11;return;
         }
         if(h.stage===11){
             if(TimeSettings.storageState==="saving")return;
-            if(!h.ck(TimeSettings.displayOffsetMs===-1000&&h.calibrationColor(cr,"#1B0623","#D16041","#D16041"),"compact leaves hover and full actual offset"))return;
+            if(!h.ck(TimeSettings.displayOffsetMs===-1000&&h.calibrationColor(cr,"#1B0623","#D16041","#D16041"),
+                "compact leaves hover and full actual offset: "+JSON.stringify([TimeSettings.displayOffsetMs,cr.hovered,cr.fillColor,h.offsetWrites])))return;
             h.resetWriteBaseline=h.offsetWrites;h.reveal(fr);pointer.mouseMove(fr,fr.width/2,fr.height/2,20,Qt.NoButton,Qt.NoModifier);h.stage++;return;
         }
         if(h.stage===12){

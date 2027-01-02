@@ -16,7 +16,7 @@ ShellRoot {
         resizePreferencesEnabled:true
         desktopGearWorkspace:fixtureWorkspace
         selectedOutput:Quickshell.screens[0]
-        panelWidth:360
+        panelWidth:Number(Quickshell.env("PA_SD_SLOT_WIDTH") || "360")
         panelLeftMargin:255
         panelTopMargin:Number(Quickshell.env("PA_SD_SLOT_TOP") || "145")
         px5StorageBaseDirectory: witness.volumeFixture || Quickshell.dataDir
@@ -43,6 +43,8 @@ ShellRoot {
     property var firstWindow: null
     property real oldMouthX:0
     property bool wroteCard: false
+    property bool wrongAngleTested:false
+    property bool didRailEject:false
     function cardWindow(unit) {
         return fixtureWorkspace.saveCardWindows.find(window=>window.unit===unit) ?? null;
     }
@@ -58,10 +60,14 @@ ShellRoot {
     function require(ok,why) { if (!ok) throw Error(why); }
     property int phase:0
     property int ticks:0
+    property bool ticking:false
     Timer {
         id: timer
         interval:250; running:true; repeat:true
-        onTriggered: try {
+        onTriggered: {
+            if (witness.ticking) return;
+            witness.ticking=true;
+            try {
             if (++witness.ticks>65) throw Error("timeout phase "+witness.phase);
             const mouth=find(deck.contentItem,"mediaDeckPx5SaveCardMouth");
             const frame=find(deck.contentItem,"mediaDeckHousingFrame");
@@ -94,6 +100,7 @@ ShellRoot {
             switch(witness.phase) {
             case 0:
                 witness.require(mouth.parent===deck.contentItem && mouth.outwardUp,"slot is not outward-up on the deck");
+                witness.require(find(mouth,"mediaDeckCartridgeDarkOpening")?.visible,"physical dark aperture not visible");
                 witness.require(mouth.openingWidth===61 && mouth.width===67 && mouth.height===9,"mouth has wrong SD fit");
                 witness.require(mouth.x>=frame.x+deck.housingCornerCut && mouth.x+mouth.width<frame.x+frame.width/2,"slot not inside top left");
                 witness.require(Math.abs(mouth.y+mouth.height-frame.y-6)<.1,"combined slot assembly not half-recessed");
@@ -108,7 +115,9 @@ ShellRoot {
                     if (!deck.px5CardBacked) return;
                     witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"card data visible while unmounted");
                 }
-                witness.require(socket.point.y>=25,"fixture needs visible card edge");
+                witness.require(socket.point.y>2,"fixture needs visible card edge");
+                const expected=deck.outputSocketPoint(mouth,mouth.width/2,mouth.openingTop+mouth.openingDepth/2);
+                witness.require(Math.abs(socket.point.x-expected.x)<.1 && Math.abs(socket.point.y-expected.y)<.1,"acceptance is not real aperture center");
                 witness.require(fixtureWorkspace.summonSaveCard(deck.screen,
                     Qt.rect(socket.point.x-36,Math.max(6,socket.point.y-102),120,100)),"first card summon failed");
                 witness.firstUnit=witness.cardInventory.activeCards[0];
@@ -131,17 +140,37 @@ ShellRoot {
                 }
                 witness.require(card===witness.firstWindow,"second spawn recreated first card window");
                 const grip=card.cardGrip;
+                if (!witness.wrongAngleTested) {
+                    pointer.mouseWheel(grip,30,35,Qt.NoButton,Qt.NoModifier,0,120,10);
+                    witness.require(card.cardAngle===15,"wheel did not rotate one rigid carrier step");
+                    const before=card.cardAngle;
+                    // Translate the deliberately misoriented card toward the actual aperture.
+                    const tip=card.feedPoint(card.cardPosition,card.cardAngle);
+                    pointer.mousePress(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    pointer.mouseMove(grip,30+socket.point.x-tip.x,35+socket.point.y-tip.y,10,Qt.LeftButton,Qt.NoModifier);
+                    pointer.mouseRelease(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    witness.require(card.cardAngle===before && !card.visuallySeated && !card.storageMounted,"drag silently rotated or admitted wrong orientation "+before+" => "+card.cardAngle+" seated="+card.visuallySeated+" mounted="+card.storageMounted);
+                    pointer.mouseWheel(grip,30,35,Qt.NoButton,Qt.NoModifier,0,-120,10);
+                    witness.require(card.cardAngle===0,"reverse wheel did not restore flat edge");
+                    // Retreat before the second deliberate contact, so a
+                    // near-perfect alignment still crosses the drag threshold.
+                    pointer.mousePress(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    pointer.mouseMove(grip,-10,35,10,Qt.LeftButton,Qt.NoModifier);
+                    pointer.mouseRelease(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    witness.wrongAngleTested=true;
+                    return;
+                }
                 const dx=socket.point.x-card.cardPosition.x-30;
-                const dy=socket.point.y-card.cardPosition.y-70;
-                pointer.mousePress(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
-                pointer.mouseMove(grip,30+dx,35+dy,10,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                const dy=socket.point.y-card.cardPosition.y-card.flatEdgeY;
+                pointer.mousePress(grip,30,Math.min(35,Math.max(4,socket.point.y-4)),Qt.LeftButton,Qt.NoModifier,0);
+                pointer.mouseMove(grip,30+dx,Math.min(35,Math.max(4,socket.point.y-4))+dy,10,Qt.LeftButton,Qt.NoModifier);
+                pointer.mouseRelease(grip,30,Math.min(35,Math.max(4,socket.point.y-4)),Qt.LeftButton,Qt.NoModifier,0);
                 witness.phase=2; return;
             }
             case 2: {
                 const card=witness.cardWindow(witness.firstUnit);
-                witness.require(card.visuallySeated && card.cardGrip.height===16 && card.atFeedAngle(card.cardAngle) && card.exposureOffset===60,"not seated/clipped after real drag");
-                witness.require(Math.abs(card.cardPosition.x-30-socket.point.x)<.1 && Math.abs(card.cardPosition.y-socket.point.y)<.1,"visual fit lost mount datum");
+                witness.require(card.visuallySeated && card.cardGrip.height===16 && card.atFeedAngle(card.cardAngle) && card.exposureOffset===0,"not seated/clipped after real drag");
+                witness.require(Math.abs(card.cardPosition.x+30-socket.point.x)<.1 && Math.abs(card.cardPosition.y+card.exposedCardHeight-socket.point.y)<.1,"visual fit lost mount datum");
                 if (!deck.saveCardStorageRows.some(row=>row.title==="Fixture Radio") || !deck.saveCardStorageRows.some(row=>row.title==="Fixture Silent Track")) return;
                 witness.require(card.assignedLabel===deck.deckModelName,"accepted card label not assigned");
                 witness.require(witness.cardWindow(witness.secondUnit)?.unit===witness.secondUnit && witness.cardWindow(witness.secondUnit)?.assignedLabel===""
@@ -173,11 +202,14 @@ ShellRoot {
                 const card=witness.cardWindow(witness.firstUnit);
                 if (Math.abs(socket.point.x-witness.oldMouthX)<1) return;
                 witness.require(card.visuallySeated,"moving host released card: "+card.visualSocketReady+" "+card.storageMounted+" "+!!card.visualSocket);
-                if (Math.abs(card.cardPosition.x-30-socket.point.x)>=.1) {
+                if (Math.abs(card.cardPosition.x+30-socket.point.x)>=.1) {
                     if (witness.ticks%4===0) console.warn("CARD_FOLLOW_DEBUG",card.cardPosition.x,socket.point.x,card.visualSocket?.point.x,card.storageMounted);
                     return;
                 }
-                pointer.mouseClick(card.cardGrip,25,8,Qt.RightButton,Qt.NoModifier,0);
+                const rail=find(mouth,"mediaDeckCartridgeRailEject");
+                witness.require(rail?.enabled,"slot has no mounted eject hit");
+                pointer.mouseClick(rail,rail.width-4,rail.height/2,Qt.RightButton,Qt.NoModifier,0);
+                witness.didRailEject=true;
                 witness.phase=4; return;
             }
             case 4: {
@@ -196,16 +228,27 @@ ShellRoot {
                 // revokes access (the actual pointer insertion/eject was
                 // already witnessed above).
                 card.cardGrip.rotation=card.feedAngle;
-                card.keepOnOutput(socket.point.x+30,socket.point.y,true);
+                card.keepOnOutput(socket.point.x-30,socket.point.y-card.flatEdgeY,true);
                 witness.require(card.tryVisualSeat() && deck.saveCardStorageMounted,"reinsert failed");
                 witness.phase=5; return;
             }
             case 5:
                 witness.require(deck.saveCardStorageMounted,"reinsert did not persist exact grant");
                 if (witness.mountedVolumeTest && !deck.saveCardStorageRows.some(row=>row.title==="Written on Card")) return;
+                if (witness.didRailEject) {
+                    witness.didRailEject=false;
+                    pointer.mouseClick(witness.cardWindow(witness.firstUnit).cardGrip,25,8,Qt.RightButton,Qt.NoModifier,0);
+                    const card=witness.cardWindow(witness.firstUnit);
+                    witness.require(!card.visuallySeated && !deck.saveCardStorageMounted && card.cardAngle===0,"card click failed to eject");
+                    card.keepOnOutput(socket.point.x-30,socket.point.y-card.flatEdgeY,true);
+                    witness.require(card.tryVisualSeat(),"reinsert after card eject failed");
+                    return;
+                }
                 deck.menuOpen=false;
                 witness.phase=6; return;
             }
         } catch(e) { console.error("PX5_SD_SLOT_NATIVE_FAIL",e); Qt.exit(1); }
+            finally { witness.ticking=false; }
+        }
     }
 }

@@ -31,7 +31,9 @@ ShellRoot {
             } else {
                 const point=grip.mapToItem(card.contentItem,25,30);
                 witness.require(Math.abs(point.x-255)<2 && Math.abs(point.y-255)<2,"actual picked point did not stay under pointer: "+point);
-                witness.require(card.cardAngle>90 && card.cardAngle<160,"free card did not rotate with held course");
+                witness.require(card.cardAngle===0,"drag rotated a rigid card");
+                pointer.mouseWheel(grip,25,30,Qt.NoButton,Qt.NoModifier,0,120,0);
+                witness.require(card.cardAngle===15,"manual rigid wheel step failed");
                 const bounds=card.inputRows;
                 witness.require(bounds.length>8 && !bounds.some(row=>row.width>90),"rotated input silhouette missing");
                 const x0=Math.min(...bounds.map(row=>row.x)), y0=Math.min(...bounds.map(row=>row.y));

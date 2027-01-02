@@ -19,7 +19,7 @@ trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
 for top in 145 45; do
- PA_SD_SLOT_TOP=$top timeout 30s qs --no-color -p "$run/shell.qml" >"$run/result.log" 2>&1 || { tail -60 "$run/result.log"; exit 1; }
+ PA_SD_SLOT_WIDTH=$([[ $top == 145 ]] && echo 520 || echo 360) PA_SD_SLOT_TOP=$top timeout 30s qs --no-color -p "$run/shell.qml" >"$run/result.log" 2>&1 || { tail -60 "$run/result.log"; exit 1; }
  rg "PX5_SD_SLOT_NATIVE_PASS" "$run/result.log" || { tail -60 "$run/result.log"; exit 1; }
 done
 ' native "$run"

@@ -132,6 +132,7 @@ Item {
                 TimeActionButton {
                     required property var modelData
                     actionRole: modelData.reset ? "cancel" : "time"
+                        resetArtwork: modelData.reset === true
                     width: (offsetControls.width - 6 * offsetControls.spacing) / 7
                     height: 30
                     label: modelData.label

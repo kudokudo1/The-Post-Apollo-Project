@@ -180,7 +180,7 @@ Item {
             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
             onTriggered:preview.toggle();Keys.onReturnPressed:preview.toggle();Keys.onSpacePressed:preview.toggle()
         }
-        ModeButton {
+        ModeButton {resetArtwork:true;
             objectName:"creationStationIconAnimationReset"
             width:(controls.width-controls.spacing)/2;height:parent.height
             textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET"

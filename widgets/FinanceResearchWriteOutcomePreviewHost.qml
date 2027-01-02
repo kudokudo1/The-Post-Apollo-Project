@@ -115,7 +115,7 @@ Item {
                 available: preview.demoPending
                 onLeftClicked: preview.refusePreview()
             }
-            ActionButton {
+            ResetButton {
                 width: Math.max(0,(demoActions.width
                     - demoActions.columnSpacing * (demoActions.columns - 1))
                     / demoActions.columns)

@@ -433,7 +433,7 @@ Item {
                         Keys.onReturnPressed:activate();Keys.onSpacePressed:activate()
                         onTriggered:activate()
                     }
-                    ActionButton {
+                    ResetButton {
                         objectName:"creationStationResetSwatch"
                         width:42;height:parent.height
                         label:"RESET";labelPixelSize:8
@@ -507,10 +507,10 @@ Item {
                             Accessible.name:modelData+" draft color"
                             onValueRequested:value=>pane.setChannel(index,value)
                         }
-                        ActionButton {
+                        ResetButton {
                             objectName:"creationStationChannel_"+channelRow.index+"_reset"
                             x:48;width:19;height:channelRow.height
-                            label:"⟳";labelPixelSize:10;accentColor:Colors.white
+                            label:"RESET";labelPixelSize:10;accentColor:Colors.white
                             enabled:draft.canResetChannel(channelRow.index)
                             opacity:enabled?1:.4
                             Accessible.name:"Reset "+pane.channels[channelRow.index]

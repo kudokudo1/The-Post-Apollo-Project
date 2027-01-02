@@ -8,6 +8,22 @@ ActionButton {
     id: timeAction
 
     property bool compactPerimeter: false
+    property bool resetArtwork: false
+    showLabel: !resetArtwork && label.length>0
+    contentGlowSource: resetArtwork ? null : labelItem
+    Accessible.name: label
+    Loader {
+        anchors.fill:parent
+        active:timeAction.resetArtwork
+        sourceComponent:ResetActionContent {
+            caption: timeAction.label
+            captionPixelSize:timeAction.labelPixelSize
+            ink:timeAction.foregroundColor
+            glowEnabled:timeAction.available && timeAction.enabled && timeAction.contentGlowEnabled && !timeAction.pressed
+            showToolTip:timeAction.hovered && !timeAction.pressed
+            tooltipText:timeAction.Accessible.name
+        }
+    }
     property string actionRole: "time" // time | sync | cancel
     readonly property color roleColor:
         actionRole === "sync" ? Colors.yellow

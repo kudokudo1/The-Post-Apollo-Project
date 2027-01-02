@@ -99,6 +99,7 @@ Item {
                             ModeButton {
                                 required property var modelData
                                 objectName:"creationStationWearAction_"+modelData.id
+                                resetArtwork:modelData.id==="reset"||modelData.id==="defaults"
                                 width:(rows.width-9)/4;height:parent.height;textOnly:true;labelText:modelData.label;labelFontSize:9
                                 activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 Accessible.name:modelData.label

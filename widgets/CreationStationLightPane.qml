@@ -129,7 +129,7 @@ Item {
                                 text:pane.draft.recipe[r.modelData.key]+r.modelData.unit;horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter}
                         }
                     }
-                    ModeButton {
+                    ModeButton {resetArtwork:true;
                         objectName:"creationStationLightReset";width:parent.width;height:24;textOnly:true;bordered:false
                         labelText:"Reset Light";labelFontSize:10;onTriggered:pane.draft.reset()
                     }

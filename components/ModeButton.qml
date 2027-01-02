@@ -77,10 +77,12 @@ Rectangle {
     property Item labelGlowHost: null
     readonly property Item primaryGlowSource:
         customArtwork ? customPrimaryGlowSource
+        : resetArtwork ? null
         : magickArtwork&&!textOnly ? null
         : visualArtwork ? (defaultLabel.visible ? defaultLabel : null) : textOnly ? defaultLabel : defaultIcon
     readonly property Item labelGlowSource:
         customArtwork ? customLabelGlowSource
+        : resetArtwork ? null
         : magickArtwork&&!textOnly ? defaultLabel
         : (textOnly || visualArtwork) ? null : defaultLabel
     readonly property Item contentEffectPlane: contentLayer
@@ -117,6 +119,8 @@ Rectangle {
     // Explicit semantic Settings routes may display the shared multi-ink art.
     // No label matching: unrelated controls and gear concepts are unchanged.
     property bool settingsArtwork: false
+    property bool resetArtwork: false
+    Accessible.name: resetArtwork ? labelText : ""
     // Contextual gears may share a selected row without opening the menu.
     property bool settingsInkActive: selected
     // The artwork palette and perimeter are independent. Contextual gears
@@ -274,7 +278,7 @@ Rectangle {
         Item {
             id: defaultContentHost
             anchors.fill: parent
-            visible: !modeButton.customArtwork
+            visible: !modeButton.customArtwork && !modeButton.resetArtwork
     
             Grid {
                 id: defaultArtworkGrid
@@ -354,6 +358,19 @@ Rectangle {
             }
         }
     
+        Loader {
+            anchors.fill: parent
+            active: modeButton.resetArtwork && !modeButton.customArtwork
+            sourceComponent: ResetActionContent {
+                caption: modeButton.labelText
+                captionPixelSize: modeButton.labelFontSize
+                ink: modeButton.primaryColor
+                glowEnabled: modeButton.enabled && modeButton.interactive && modeButton.primaryGlowEnabled && !modeButton.pressed
+                showToolTip: modeButton.hovered && !modeButton.pressed
+                tooltipText: modeButton.Accessible.name
+            }
+        }
+
         Item {
             id: customContentHost
             anchors.fill: parent

@@ -796,7 +796,7 @@ Item {
                             }
                         }
                     }
-                    ModeButton {
+                    ModeButton {resetArtwork:true;
                         objectName:"creationStationUniversalReset"
                         width:parent.width;height:28;textOnly:true;labelText:"RESET REFERENCE"
                         labelFontSize:10
@@ -845,7 +845,7 @@ Item {
                             text:"DRAFT "+(pane.authoredHex||"REFERENCE")+" // LIVE "+pane.liveState.toUpperCase()+" "+pane.actualColor(pane.selectedPlane)
                             color:Colors.cyan;font.pixelSize:9
                         }
-                        ModeButton {
+                        ModeButton {resetArtwork:true;
                             objectName:"creationStationUniversalResetStates"
                             width:parent.width;height:26;textOnly:true;labelText:"RESET STATES";labelFontSize:10
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

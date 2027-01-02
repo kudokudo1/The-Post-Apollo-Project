@@ -62,10 +62,31 @@ SoulSettingsModeButton {
         width: Math.max(1,Math.min(18,row.height-4));height:width
         sourceComponent: SettingsControlArtwork { activeInk: row.settingsInkActive; hoverInk: row.hovered }
     }
+    Loader {
+        active: row.resetArtwork && !row.settingsArtwork && !row.checkboxIndicator
+        visible: active
+        x:row.contentInset
+        anchors.verticalCenter:parent.verticalCenter
+        width:Math.max(1,Math.min(18,row.height-4));height:width
+        sourceComponent:Item {
+            ResetOuroborosArtwork {
+                id:resetGlyph
+                objectName:"resetOuroborosArtwork"
+                anchors.fill:parent
+                ink:row.primaryColor
+            }
+            ArtworkHashGlow {
+                anchors.fill:resetGlyph
+                safeSource:resetGlyph
+                requestedVisible:row.enabled && row.interactive && !row.pressed
+                z:-1
+            }
+        }
+    }
     SoulMenuHashText{
         id:labelFace
         objectName:row.labelObjectName
-        x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:row.settingsArtwork?Math.max(1,Math.min(18,row.height-4))+4:0)
+        x:row.contentInset+(row.checkboxIndicator?row.indicatorSize+4:(row.settingsArtwork||row.resetArtwork)?Math.max(1,Math.min(18,row.height-4))+4:0)
         width:Math.max(0,(row.trailingReservation>0?parent.width-row.trailingReservation-row.contentInset:hintFace.x-4)-x)
         height:row.wrapLabel?row.measuredLabelHeight:implicitHeight
         y:row.alignLabelTop?0:Math.max(0,(parent.height-height)/2)

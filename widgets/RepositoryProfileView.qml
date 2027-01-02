@@ -146,6 +146,8 @@ Item {
         property bool primaryBlue: false
         property bool dangerAccent: false
         property bool settingsArtwork: false
+        property bool resetArtwork: false
+        Accessible.name: resetArtwork ? label : ""
 
         readonly property bool keyboardSelected:
             root.keyboardHost
@@ -214,7 +216,21 @@ Item {
             width: Math.min(18,button.height-4);height:width
             sourceComponent: SettingsControlArtwork { hoverInk: mouse.containsMouse }
         }
+        Loader {
+            anchors.fill:parent
+            active:button.resetArtwork
+            sourceComponent:ResetActionContent {
+                caption:button.label
+                captionPixelSize:8
+                ink:managerLabel.color
+                opacity:managerLabel.opacity
+                glowEnabled:button.enabledAction && !mouse.pressed
+                showToolTip:mouse.containsMouse && !mouse.pressed
+            }
+        }
         GohuText {
+            id:managerLabel
+            visible:!button.resetArtwork
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: button.settingsArtwork ? 9 : 0
             text: button.label
@@ -1847,6 +1863,7 @@ Item {
                         width: 108
                         height: 30
                         label: "RESET"
+                        resetArtwork:true
                         enabledAction:
                             !root.accountService.busy
                             && root.accountDirty

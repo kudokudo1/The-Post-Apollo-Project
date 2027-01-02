@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 
 // Visual only. The owning ActionButton retains all pointer, key, tooltip,
 // availability and action semantics. A narrow square is icon-only.
@@ -9,6 +10,11 @@ Item {
     property int captionPixelSize: 10
     property bool compactIconOnly: false
     property bool glowEnabled: true
+    property bool showToolTip: false
+    property string tooltipText: caption
+    Controls.ToolTip.visible: showToolTip && visible
+    Controls.ToolTip.text: tooltipText
+    Controls.ToolTip.delay: 500
     readonly property real artworkSize: Math.max(0,Math.min(width-4,height-4,24))
     readonly property bool captioned: !compactIconOnly && width > height*1.2
         && caption.length > 0 && width >= artworkSize + captionLabel.implicitWidth + 8

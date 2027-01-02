@@ -102,7 +102,7 @@ Item {
                     objectName:"soulPerspectivePlaceOrigin";width:parent.width;height:26;textOnly:true;labelText:"PLACE GRID ORIGIN"
                     enabled:panel.editable;onTriggered:{if(panel.viewport.selectSnapMode(10)&&panel.draft.armSnap(10,panel.viewport.doc.selectedId)){panel.viewport.cancelFlick();panel.closeRequested();}}
                 }
-                SoulSettingsModeButton {
+                SoulSettingsModeButton {resetArtwork:true;
                     objectName:"soulPerspectiveReset";width:parent.width;height:26;textOnly:true;labelText:"RESET SELECTED GRID";enabled:panel.editable
                     onTriggered:panel.draft.resetPerspectiveRig()
                 }

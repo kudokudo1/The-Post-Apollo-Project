@@ -5,6 +5,10 @@ on:
       - 'assets/icons/reset-ouroboros.svg'
       - 'components/Reset*.qml'
       - 'components/ActionButton.qml'
+      - 'components/ModeButton.qml'
+      - 'widgets/TimeActionButton.qml'
+      - 'widgets/SoulMenuCommandRow.qml'
+      - 'widgets/CreationStationButtonMechanics.qml'
       - 'components/qmldir'
       - 'widgets/hub/ApolloHubStopwatchControls.qml'
       - 'tests/components/*reset_ouroboros*'
@@ -26,4 +30,6 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
           QT_SCALE_FACTOR: ${{ matrix.scale }}
-        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros.qml
+        run: |
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros_rollout.qml

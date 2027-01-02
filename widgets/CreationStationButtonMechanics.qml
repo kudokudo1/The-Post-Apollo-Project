@@ -122,7 +122,7 @@ Column {
             :"Actual native signals // press "+(controls.eventCounts.press??0)+", release "+(controls.eventCounts.release??0)
                 +", click "+(controls.eventCounts.click??0)+", hold "+(controls.eventCounts.hold??0)+", double "+(controls.eventCounts.double??0)
     }
-    ModeButton {
+    ModeButton {resetArtwork:true;
         objectName:"creationStationButtonResetMechanics"
         width:parent.width;height:26;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET MECHANICS"
         Accessible.name:"Reset selected button mechanics only"

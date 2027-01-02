@@ -8,18 +8,22 @@ ActionButton {
     id:button
     label:"RESET"
     property bool compactIconOnly:false
-    showLabel:false
+    property bool resetArtworkEnabled:true
+    showLabel:!resetArtworkEnabled && label.length>0
     Accessible.name:label
-    Controls.ToolTip.visible:hovered&&visible
-    Controls.ToolTip.text:label
+    Controls.ToolTip.visible:resetArtworkEnabled&&hovered&&visible
+    Controls.ToolTip.text:button.Accessible.name
     Controls.ToolTip.delay:500
-    contentGlowSource:null
-    ResetActionContent {
+    contentGlowSource:resetArtworkEnabled?null:labelItem
+    Loader {
         anchors.fill:parent
-        caption:button.label
-        captionPixelSize:button.labelPixelSize
-        compactIconOnly:button.compactIconOnly
-        ink:button.foregroundColor
-        glowEnabled:button.available&&button.contentGlowEnabled&&!button.pressed
+        active:button.resetArtworkEnabled
+        sourceComponent:ResetActionContent {
+            caption:button.label
+            captionPixelSize:button.labelPixelSize
+            compactIconOnly:button.compactIconOnly
+            ink:button.foregroundColor
+            glowEnabled:button.available&&button.enabled&&button.contentGlowEnabled&&!button.pressed
+        }
     }
 }

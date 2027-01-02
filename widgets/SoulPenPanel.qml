@@ -93,7 +93,7 @@ Item {
                 SoulMenuHashText{width:parent.width;text:"CYAN: WIDTH   MAGENTA: FLOW";color:Colors.white;font.pixelSize:9}
                 Canvas{id:curveGraph;width:parent.width;height:46;onWidthChanged:requestPaint();onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);c.lineWidth=1.5;for(let k=0;k<2;k++){c.strokeStyle=k===0?Colors.cyan:Colors.magenta;c.beginPath();for(let i=0;i<=40;i++){const x=i/40,y=root.profile.degree(x)[k]/1000;if(i===0)c.moveTo(1,height-2-y*(height-4));else c.lineTo(x*(width-2)+1,height-2-y*(height-4));}c.stroke();}}Connections{target:root.profile;function onSensitivityChanged(){curveGraph.requestPaint();}function onCurveChanged(){curveGraph.requestPaint();}function onWidthInfluenceChanged(){curveGraph.requestPaint();}function onOpacityInfluenceChanged(){curveGraph.requestPaint();}function onPressureTargetChanged(){curveGraph.requestPaint();}}}
                 Row{width:parent.width;height:24;spacing:3
-                    SoulSettingsModeButton{objectName:"soulPenReset";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"RESET";onTriggered:root.profile.reset()}
+                    SoulSettingsModeButton{resetArtwork:true;objectName:"soulPenReset";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"RESET";onTriggered:root.profile.reset()}
                     SoulSettingsModeButton{objectName:"soulPenClearTest";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"CLEAR TEST";enabled:root.profile.testMode;onTriggered:root.clearTestRequested()}
                 }
             }

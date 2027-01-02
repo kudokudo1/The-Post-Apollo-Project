@@ -186,7 +186,7 @@ Rectangle {
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }
-                ModeButton {
+                ModeButton {resetArtwork:true;
                     width: 96
                     height: 30
                     textOnly: true

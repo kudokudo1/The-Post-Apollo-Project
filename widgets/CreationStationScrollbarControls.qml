@@ -217,7 +217,7 @@ Column {
             +Math.round(controls.specimen?.contentStart??0)+"…"+Math.round(controls.specimen?.contentEnd??0)+" content"
         color:Colors.cyan;font.pixelSize:9
     }
-    ModeButton {
+    ModeButton {resetArtwork:true;
         objectName:"creationStationScrollbarResetSettings"
         width:parent.width;height:26;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET SCROLLBAR SETTINGS"
         Accessible.name:"Reset isolated scrollbar settings"

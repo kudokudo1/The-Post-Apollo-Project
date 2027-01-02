@@ -343,7 +343,7 @@ Item {
                         owner:pane.draft;namePrefix:"creationStationInputHistory"
                         height:24
                     }
-                    ModeButton {
+                    ModeButton {resetArtwork:true;
                         objectName:"creationStationInputResetStyle"
                         width:parent.width;height:24;textOnly:true;labelText:"Reset Style";labelFontSize:10
                         onTriggered:{forceActiveFocus();pane.draft.resetStyle()}

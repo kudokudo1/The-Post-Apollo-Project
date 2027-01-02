@@ -251,7 +251,7 @@ Item {
                 available:studio.draft.canRemove;enabled:available;accentColor:Colors.red
                 onTriggered:studio.draft.removeKey()
             }
-            ActionButton {
+            ResetButton {
                 objectName:"creationStationAnimationNew"
                 width:(parent.width-8)/3;height:parent.height;label:"RESET DRAFT";labelPixelSize:10
                 accentColor:Colors.orange;onTriggered:studio.draft.newDraft()

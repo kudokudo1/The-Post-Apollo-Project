@@ -117,7 +117,7 @@ Item {
                         SoulSettingsModeButton{
                             objectName:"soulHotkeyReset_"+entry.modelData.id
                             width:entry.resetWidth;height:actions.height;textOnly:true;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders
-                            labelFontSize:8;labelText:entry.modelData.locked?"FIXED":"RESET"
+                            resetArtwork:!entry.modelData.locked;labelFontSize:8;labelText:entry.modelData.locked?"FIXED":"RESET"
                             enabled:!entry.modelData.locked&&entry.modelData.customized
                             activeFocusOnTab:enabled
                             Accessible.name:"Reset "+entry.modelData.label+" shortcut"
@@ -166,7 +166,7 @@ Item {
                 onTriggered:editor.cancelCapture()
             }
         }
-        SoulSettingsModeButton{
+        SoulSettingsModeButton{resetArtwork:true;
             objectName:"soulHotkeysResetAll";width:parent.width;height:28
             textOnly:true;bordered:editor.settingsBorders;idleBorderGlowEnabled:editor.settingsBorders;labelText:"RESET ALL TO ORIGINAL";labelFontSize:10
             onTriggered:{editor.cancelCapture();editor.draft.resetAll();}

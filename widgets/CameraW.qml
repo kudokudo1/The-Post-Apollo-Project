@@ -3449,7 +3449,7 @@ PanelWindow {
                                 onLeftClicked: zoomViewer.changeZoom(
                                     0.8, zoomViewer.width / 2, zoomViewer.height / 2)
                             }
-                            ActionButton {
+                            ResetButton {
                                 width: 95
                                 height: 30
                                 label: "FIT / RESET"

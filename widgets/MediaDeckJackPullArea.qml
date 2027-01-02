@@ -6,6 +6,10 @@ MouseArea {
     property Item pointerSpace: parent
     property bool pickerAvailable: false
     property bool desktopSaveAvailable: false
+    property bool unplugAvailable:false
+    property string unplugWitness:""
+    property var unplugHit:null
+    signal unplugRequested()
     signal desktopSave()
     property bool cordMiddleAvailable: false
     property bool cordMiddleDoubleAvailable: false
@@ -28,9 +32,10 @@ MouseArea {
         property bool pulled: false
         property point start: Qt.point(0, 0)
         property int modifiers: Qt.NoModifier
+        property string rightUnplug:""
     }
     hoverEnabled: enabled
-    acceptedButtons: Qt.LeftButton | (pickerAvailable || desktopSaveAvailable ? Qt.RightButton : Qt.NoButton)
+    acceptedButtons: Qt.LeftButton | (pickerAvailable || desktopSaveAvailable || unplugAvailable ? Qt.RightButton : Qt.NoButton)
         | (cordMiddleAvailable ? Qt.MiddleButton : Qt.NoButton)
     preventStealing: true
     cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -43,6 +48,11 @@ MouseArea {
         pullEnded(position ?? Qt.point(0, 0), release === true && wasPulled);
     }
     onPressed: mouse => {
+        if (mouse.button === Qt.RightButton) {
+            contact.rightUnplug=unplugAvailable&&!(mouse.modifiers&Qt.ShiftModifier)
+                &&(typeof unplugHit!=="function"||unplugHit(Qt.point(mouse.x,mouse.y)))?unplugWitness:"";
+            return;
+        }
         if (mouse.button !== Qt.LeftButton) return;
         if (!pickupAllowed || mouse.y < pickupMinY) {
             mouse.accepted = false;
@@ -64,7 +74,7 @@ MouseArea {
     onReleased: mouse => {
         if (mouse.button === Qt.LeftButton) finish(mapToItem(pointerSpace, mouse.x, mouse.y), true);
     }
-    onCanceled: finish()
+    onCanceled: {contact.rightUnplug="";finish();}
     onEnabledChanged: { if (!enabled) finish(); }
     onDoubleClicked: mouse => {
         // Leave existing left/right behavior alone; accept only the cable
@@ -74,6 +84,10 @@ MouseArea {
     }
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton && desktopSaveAvailable && (mouse.modifiers & Qt.ShiftModifier)) desktopSave();
+        else if (mouse.button === Qt.RightButton && contact.rightUnplug) {
+            const exact=contact.rightUnplug;contact.rightUnplug="";
+            if(unplugAvailable&&unplugWitness===exact)unplugRequested();
+        }
         else if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput();
         else if (mouse.button === Qt.MiddleButton && cordMiddleAvailable) cordMiddleClicked();
     }

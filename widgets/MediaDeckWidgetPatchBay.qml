@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as Cord
+import "MediaDeckAccessoryExtraction.js" as Extraction
 
 // A visual bay for ordinary widgets. No service, device, or audio authority.
 PanelWindow {
@@ -339,7 +340,13 @@ PanelWindow {
         property bool available: true
         readonly property string fitKind: speaker ? "speaker" : microphone ? "mic" : "cable"
         property bool parked: false
-        MediaDeckCordGrip { id: lifecycle }
+        MediaDeckCordGrip {
+            id:lifecycle
+            outputClip:Qt.rect(2,2,Math.max(0,(bay.paintScreen?.width??0)-4),Math.max(0,(bay.paintScreen?.height??0)-4))
+            sleeveSpan:head.diameter
+            sleeveLength:head.length
+            forwardPin:head.pinDepth
+        }
         readonly property var park: lifecycle.parkedOn(plugId, bay.paintScreen)
         readonly property point parkedSeat: park?.tip ?? fallbackSeat
         readonly property real parkedAngle: park?.angle ?? fallbackAngle
@@ -347,6 +354,13 @@ PanelWindow {
         property point pulledSeat
         property point pressSeat
         readonly property var magnet: lifecycle.candidate
+        readonly property real pinDepth:13*(speaker?1:bay.componentScale)
+        property var extraction:null
+        property var ejectState:null
+        property real ejectProgress:0
+        readonly property bool ejecting:!!ejectState
+        readonly property real pinExposure: Math.max(0,Math.min(13,
+            (ejectState?ejectState.distance*ejectProgress:extraction&&!extraction.cleared?extraction.progress:pinDepth)/(speaker?1:bay.componentScale)))
         readonly property real neckDepth: (JackDimensions.barrelLength - 1) * bay.componentScale
         readonly property bool hasForeignSeat: !!(bay.registry?.hasFit?.(plugId)
             ?? bay.registry?.reservations?.[plugId])
@@ -388,9 +402,32 @@ PanelWindow {
         y: inputBase.y - (Math.abs(inputAngle) === 90 ? diameter / 2 : Math.abs(inputAngle) === 180 ? length : 0)
         visible: available && (!!pickupFrame || bay.shown && (pulled || (hasForeignSeat ? !!foreign?.visible
             : (bay.detachedHardware && !parked) || attached || parkedHere)))
-        enabled: visible
+        enabled: visible && !ejecting
         pickupAllowed: !bay.capturedHead && !stockCord.captured
         pointerSpace: bay.contentItem
+        unplugAvailable:enabled&&!!seated&&bay.shown&&!bay.capturedHead&&!stockCord.captured
+        unplugWitness:unplugAvailable?String(seated.id):""
+        onUnplugRequested: ejectExact()
+        function ejectExact(){
+            if(!unplugAvailable||!seated||!bay.paintScreen)return false;
+            const screen=bay.paintScreen,angle=baseAngle;
+            const origin=Qt.point(base.x+axis.x*headArt.shoulderTravel,base.y+axis.y*headArt.shoulderTravel);
+            const plan=Extraction.eject(origin,angle,diameter,length,pinDepth,bay.componentScale,screen);
+            if(!plan||!lifecycle.park({key:plugId,screen,tip:origin,angle}))return false;
+            ejectProgress=0;ejectState=Object.assign({},plan,{screen});
+            // Clear both stock occupancy and the exact foreign reservation
+            // before moving. This also withdraws the real Cherry mic gate.
+            parked=true;bay.registry?.detach(plugId);
+            ejectMotion.start();return true;
+        }
+        NumberAnimation{id:ejectMotion;target:head;property:"ejectProgress";from:0;to:1;duration:220;easing.type:Easing.OutCubic
+            onFinished:head.ejectState=null
+        }
+        onEjectProgressChanged:{
+            const q=ejectState;if(!q)return;
+            if(q.screen!==bay.paintScreen){ejectMotion.stop();ejectState=null;return;}
+            lifecycle.park({key:plugId,screen:q.screen,angle:q.angle,tip:Qt.point(q.origin.x+(q.end.x-q.origin.x)*ejectProgress,q.origin.y+(q.end.y-q.origin.y)*ejectProgress)});
+        }
         desktopSaveAvailable: bay.detachedHardware && !bay.desktopParked && !!bay.desktopPark
             && !seated && !hasForeignSeat && !bay.capturedHead
         onDesktopSave: bay.desktopPark([{x:base.x,y:base.y,angle:baseAngle}])
@@ -408,20 +445,26 @@ PanelWindow {
             if (!lifecycle.begin({key: plugId, screen: bay.paintScreen, origin: pullOrigin,
                     tip: base, angle: baseAngle}, null)) return;
             bay.capturedHead = head;
-            pressSeat = base;
-            pulledSeat = base;
+            pressSeat=seated?Qt.point(base.x+axis.x*headArt.shoulderTravel,base.y+axis.y*headArt.shoulderTravel):base;
+            pulledSeat = pressSeat;
+            extraction=seated?Extraction.begin(pressSeat,baseAngle,Extraction.clearance(pinDepth,bay.componentScale)):null;
         }
         onPullMoved: delta => {
             if (!lifecycle.active || lifecycle.context.screen !== bay.paintScreen) return;
-            pulledSeat = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
+            if(extraction){
+                const guided=Extraction.drag(extraction,delta);if(!guided)return;
+                extraction=guided.state;pulledSeat=confined(guided.tip.x,guided.tip.y);
+                if(!extraction.cleared){lifecycle.aim({point:pulledSeat,rigidTip:pulledSeat,depth:neckDepth,
+                    angle:extraction.angle,seatTip:pulledSeat,candidate:null});return;}
+            }else pulledSeat = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
             const state = lifecycle.sample(delta, pulledSeat, {
                 depth: neckDepth, rigidTip: pulledSeat, home: homeRow,
                 kind: fitKind, canFit: !!bay.registry
             });
-            const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
+            const returning = (!extraction||extraction.away) && bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
             const canAttach = !bay.workspaceManaged || bay.looseLayerState.allowsNewConnection;
-            const candidate = canAttach ? bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
+            const candidate = canAttach && (!extraction||extraction.away) ? bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
                 Math.hypot(delta.x, delta.y) > 11 && !returning) ?? null : null;
             lifecycle.aim({point: pulledSeat, rigidTip: pulledSeat, depth: neckDepth,
                 angle: lifecycle.context.angle, candidate, seatedAngle: candidate?.angle,
@@ -432,8 +475,9 @@ PanelWindow {
             const canAttach = !bay.workspaceManaged || bay.looseLayerState.allowsNewConnection;
             const release = lifecycle.finishOnOutput(plugId,bay.paintScreen,dropped,position);
             if (bay.capturedHead === head) bay.capturedHead = null;
-            if (!release) return;
-            const back = release.insideOutput && bay.shown && homeRow
+            const priorExtraction=extraction;extraction=null;
+            if (!release || priorExtraction&&!priorExtraction.cleared) return;
+            const back = (!priorExtraction||priorExtraction.away) && release.insideOutput && bay.shown && homeRow
                 && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
             const fitted = lifecycle.settle(release, {
@@ -466,10 +510,11 @@ PanelWindow {
                 Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: head.speaker ? 1 : bay.componentScale; yScale: xScale },
                 Rotation { origin.x: headArt.width / 2; origin.y: 0; angle: head.angle }
             ]
-            MediaDeckJackContactPin {
-                anchors.horizontalCenter: parent.horizontalCenter
-                shoulderY: 7
-                visible: head.tipVisible
+            Item {
+                anchors.horizontalCenter:parent.horizontalCenter
+                width:10;y:-head.pinExposure;height:7+head.pinExposure;clip:true
+                visible:head.tipVisible
+                MediaDeckJackContactPin{anchors.horizontalCenter:parent.horizontalCenter;shoulderY:7+head.pinExposure}
             }
             MediaDeckDetachableSpeakerHousing {
                 anchors.fill: parent

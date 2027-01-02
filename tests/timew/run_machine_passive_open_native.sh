@@ -89,6 +89,20 @@ cat > "$work/bin/python3" <<'SH'
 #!/bin/sh
 # Record the entry seam without recording arguments, titles or checkpoint IDs.
 case "${3##*/}" in MachineRestoreCheckpoint.py) printf 'restore-helper\n' >> "$PA_TIMEW_PASSIVE_TRACE" ;; esac
+# Test-only refusal: run the real read against the private fixture, then
+# deliver a failed exit after valid stdout. No write or real user store.
+if [ -n "${PA_TIMEW_REPEAT_ROOT:-}" ] && [ -f "$PA_TIMEW_REPEAT_ROOT/repeat-fail-once" ]; then
+    test "$XDG_DATA_HOME" = "$PA_TIMEW_REPEAT_ROOT/data" || exit 96
+    mode=$(cat "$PA_TIMEW_REPEAT_ROOT/repeat-fail-once")
+    if { [ "$mode" = capture ] && [ "${3##*/}" = MachineSaveBridgeV2.py ] && [ "${4:-}" = inspect ]; } ||
+       { [ "$mode" = stored ] && [ "${3##*/}" = MachineCheckpointStore.py ] && [ "${4:-}" = list ]; }; then
+        rm -- "$PA_TIMEW_REPEAT_ROOT/repeat-fail-once"
+        /usr/bin/python3 "$@" || exit 96
+        printf '%s\n' "$mode" >> "$PA_TIMEW_REPEAT_ROOT/repeat-fail-receipt"
+        sleep .4
+        exit 3
+    fi
+fi
 if [ -n "${PA_TIMEW_RETENTION_FIXTURE:-}" ] && [ "${3##*/}" = MachineCheckpointStore.py ] && [ "${4:-}" = burn ]; then
     # Only the private CI synthetic database. First real Burn invokes the
     # existing cross-store protected-custody refusal; remove only our own
@@ -123,7 +137,7 @@ elif [[ $mode == retention ]]; then
 else
     cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
 fi
-env PA_CLOCK_PRIVATE_POINTER=HEADLESS_TEST_ONLY PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
+env PA_TIMEW_REPEAT_ROOT="$work" PA_CLOCK_PRIVATE_POINTER=HEADLESS_TEST_ONLY PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$wayland_socket" SWAYSOCK="$sway_socket" I3SOCK="$sway_socket" DISPLAY= timeout 55s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native.log"
 if [[ $mode == notes ]]; then
     grep -q TIMEW_STORED_NOTES_NATIVE_PASS "$work/native.log"
     [[ ! -s "$work/launch.trace" ]]
@@ -173,6 +187,10 @@ printf '%s\n' 'restore-helper' 'gtk-launch firefox' > "$work/expected.trace"
 cmp "$work/expected.trace" "$work/launch.trace"
 grep -q TIMEW_PASSIVE_OPEN_PHASE_PASS "$work/native.log"
 grep -q TIMEW_PASSIVE_OPEN_NATIVE_PASS "$work/native.log"
+grep -q TIMEW_CAPTURE_REPEAT_NATIVE_PASS "$work/native.log"
+grep -q TIMEW_STORED_REPEAT_NATIVE_PASS "$work/native.log"
+printf '%s\n' capture stored > "$work/expected-repeat-failure"
+cmp "$work/expected-repeat-failure" "$work/repeat-fail-receipt"
 [[ $(grep -c 'TIMEW_RESTORE_REQUEST // explicit restore control' "$work/native.log") == 1 ]]
 [[ $(grep -c 'TIMEW_RESTORE_FINISHED // exit' "$work/native.log") == 1 ]]
 # Both labels and exact v2 window counts must survive a fresh process read.

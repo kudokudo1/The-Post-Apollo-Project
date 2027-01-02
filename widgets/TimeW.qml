@@ -982,6 +982,13 @@ PanelWindow {
     property bool machineSaveBridgeBusy: false
     property string machineSaveBridgeAction: ""
     property string machineSaveBridgePayload: ""
+    RepeatOperationLifecycle { id: machineCaptureRead }
+    readonly property var machineCaptureReadLifecycle: machineCaptureRead
+    property var machineInspectReadTicket: null
+    property var machineInspectReadReceived: null
+    property bool machineInspectReadOutputSeen: false
+    property bool machineInspectReadExitSeen: false
+    property bool machineInspectReadExitOk: false
     property string machineSaveBridgeStatus: "READY // SAVE DESKTOP"
     property string machineGeometryVerifyId: ""
     property string machineGeometryVerifyStatus: "NOT VERIFIED // READ-ONLY CHECK AVAILABLE"
@@ -1046,6 +1053,16 @@ PanelWindow {
             return false;
         if (action !== "inspect" && action !== "save")
             return false;
+        if (action === "inspect") {
+            const ticket = machineCaptureRead.begin("capture-inspect");
+            if (!ticket)
+                return false;
+            machineInspectReadTicket = ticket;
+            machineInspectReadReceived = null;
+            machineInspectReadOutputSeen = false;
+            machineInspectReadExitSeen = false;
+            machineInspectReadExitOk = false;
+        }
         machineSaveBridgeBusy = true;
         machineSaveBridgeAction = action;
         machineSaveBridgePayload = action === "save" ? JSON.stringify(request) : "";
@@ -1240,12 +1257,58 @@ PanelWindow {
     }
 
     function machineRequestCustomInspect() {
-        if (machineSaveBridgeBusy)
+        if (!menuOpen || selectedMode !== "machine" || machineStoredViewOpen
+                || machineSaveBridgeBusy || machineStoreBusy || machineCaptureBusy
+                || machineAutoRestoreBusy || machineV2ReviewBusy)
+            return;
+        if (!machineBeginSaveBridge("inspect", null))
             return;
         machineCustomReview = null;
         machineCustomExcluded = ({});
         machineCustomInspectIndex = 0;
-        machineBeginSaveBridge("inspect", null);
+    }
+
+    function machineInspectResponseValid(data) {
+        return !!data && data.status === "ready"
+            && data.kind === "machine-save-review-v2" && data.read_only === true
+            && !!data.review && typeof data.review.digest === "string"
+            && Array.isArray(data.outputs) && Array.isArray(data.workspaces)
+            && Array.isArray(data.windows);
+    }
+
+    function machineReceiveInspectReadOutput(raw) {
+        if (!machineInspectReadTicket || machineInspectReadOutputSeen)
+            return;
+        machineInspectReadOutputSeen = true;
+        try { machineInspectReadReceived = JSON.parse(raw); }
+        catch (error) { machineInspectReadReceived = null; }
+        machineCompleteInspectReadIfReady();
+    }
+
+    function machineReceiveInspectReadExit(code, exitStatus) {
+        if (!machineInspectReadTicket || machineInspectReadExitSeen)
+            return;
+        machineInspectReadExitSeen = true;
+        machineInspectReadExitOk = code === 0 && exitStatus === 0;
+        machineCompleteInspectReadIfReady();
+    }
+
+    function machineCompleteInspectReadIfReady() {
+        if (!machineInspectReadTicket || !machineInspectReadOutputSeen || !machineInspectReadExitSeen)
+            return;
+        const ticket = machineInspectReadTicket;
+        const data = machineInspectReadReceived;
+        const success = machineInspectReadExitOk && machineInspectResponseValid(data);
+        if (success || (data && data.status === "error"))
+            machineAcceptSaveBridge(data);
+        else
+            machineSaveBridgeStatus = machineInspectReadExitOk
+                ? "INVALID SAVE RESPONSE" : "CUSTOMIZE CAPTURE UNAVAILABLE";
+        machineInspectReadTicket = null;
+        machineInspectReadReceived = null;
+        machineSaveBridgePayload = "";
+        machineCaptureRead.complete(ticket, success ? "success" : "failure");
+        machineSaveBridgeBusy = false;
     }
 
     function machineToggleCustomize() {
@@ -1385,11 +1448,7 @@ PanelWindow {
             machineSaveBridgeStatus = "SAVE BLOCKED // " + String(data.reason || "UNKNOWN");
             return;
         }
-        if (machineSaveBridgeAction === "inspect" && data.status === "ready"
-                && data.kind === "machine-save-review-v2" && data.read_only === true
-                && data.review && typeof data.review.digest === "string"
-                && Array.isArray(data.outputs) && Array.isArray(data.workspaces)
-                && Array.isArray(data.windows)) {
+        if (machineSaveBridgeAction === "inspect" && machineInspectResponseValid(data)) {
             machineCustomReview = data;
             machineCustomInspectIndex = 0;
             machineSaveBridgeStatus = "CUSTOMIZE // CHOOSE WHAT TO SAVE";
@@ -1564,6 +1623,13 @@ PanelWindow {
     property string machineStoreAction: ""
     property string machineStorePayload: ""
     property var machineStoreResponse: null
+    RepeatOperationLifecycle { id: machineStoredRead }
+    readonly property var machineStoredReadLifecycle: machineStoredRead
+    property var machineStoredReadTicket: null
+    property var machineStoredReadReceived: null
+    property bool machineStoredReadOutputSeen: false
+    property bool machineStoredReadExitSeen: false
+    property bool machineStoredReadExitOk: false
     property string machineStoreStatus: "NOT LOADED"
     property var machineSavedCheckpoints: []
     property int machineSavedIndex: 0
@@ -2059,6 +2125,16 @@ PanelWindow {
             return;
         if (action !== "save" && action !== "list" && action !== "load")
             return;
+        if (action === "list") {
+            const ticket = machineStoredRead.begin("stored-list");
+            if (!ticket)
+                return;
+            machineStoredReadTicket = ticket;
+            machineStoredReadReceived = null;
+            machineStoredReadOutputSeen = false;
+            machineStoredReadExitSeen = false;
+            machineStoredReadExitOk = false;
+        }
         machineStoreAction = action;
         machineStorePayload = action === "save" ? JSON.stringify(data) : "";
         machineStoreResponse = null;
@@ -2071,6 +2147,51 @@ PanelWindow {
         if (action === "load")
             argv.push(id);
         machineStoreProcess.exec(argv);
+    }
+
+    function machineStoredResponseValid(data) {
+        if (!data || data.status !== "listed" || !Array.isArray(data.checkpoints))
+            return false;
+        const ids = data.checkpoints.map(row => row?.id);
+        return ids.every(id => typeof id === "string" && id.length > 0)
+            && new Set(ids).size === ids.length;
+    }
+
+    function machineReceiveStoredReadOutput(raw) {
+        if (!machineStoredReadTicket || machineStoredReadOutputSeen)
+            return;
+        machineStoredReadOutputSeen = true;
+        try { machineStoredReadReceived = JSON.parse(raw); }
+        catch (error) { machineStoredReadReceived = null; }
+        machineCompleteStoredReadIfReady();
+    }
+
+    function machineReceiveStoredReadExit(code, exitStatus) {
+        if (!machineStoredReadTicket || machineStoredReadExitSeen)
+            return;
+        machineStoredReadExitSeen = true;
+        machineStoredReadExitOk = code === 0 && exitStatus === 0;
+        machineCompleteStoredReadIfReady();
+    }
+
+    function machineCompleteStoredReadIfReady() {
+        if (!machineStoredReadTicket || !machineStoredReadOutputSeen || !machineStoredReadExitSeen)
+            return;
+        const ticket = machineStoredReadTicket;
+        const data = machineStoredReadReceived;
+        const success = machineStoredReadExitOk && machineStoredResponseValid(data);
+        machineStoreResponse = data;
+        if (success || (data && data.status === "error"))
+            machineAcceptStoreResponse(data);
+        else
+            machineStoreStatus = machineStoredReadExitOk ? "INVALID STORE RESPONSE" : "STORAGE UNAVAILABLE";
+        machineStoredReadTicket = null;
+        machineStoredReadReceived = null;
+        machineStorePayload = "";
+        machineStoredRead.complete(ticket, success ? "success" : "failure");
+        machineStoreBusy = false;
+        if (success && machineSavedCheckpoints.length > 0)
+            machineRequestNotesList();
     }
 
     function machineSaveCheckpoint() {
@@ -2163,8 +2284,7 @@ PanelWindow {
             machineStoreStatus = "SAVED // LOCAL SQLITE";
             return;
         }
-        if (machineStoreAction === "list" && data.status === "listed"
-                && Array.isArray(data.checkpoints)) {
+        if (machineStoreAction === "list" && machineStoredResponseValid(data)) {
             machineSavedCheckpoints = data.checkpoints.slice(0, 30);
             machineSavedIndex = 0;
             machineOpenedCheckpoint = null;
@@ -2491,6 +2611,10 @@ PanelWindow {
         }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (timew.machineSaveBridgeAction === "inspect") {
+                    timew.machineReceiveInspectReadOutput(this.text);
+                    return;
+                }
                 try {
                     timew.machineAcceptSaveBridge(JSON.parse(this.text));
                 } catch (error) {
@@ -2502,6 +2626,10 @@ PanelWindow {
             }
         }
         onExited: function(exitCode, exitStatus) {
+            if (timew.machineSaveBridgeAction === "inspect") {
+                timew.machineReceiveInspectReadExit(exitCode, exitStatus);
+                return;
+            }
             timew.machineSaveBridgeBusy = false;
             timew.machineSaveBridgePayload = "";
             if (timew.machineSaveBridgeAction.startsWith("notes-")) {
@@ -2585,6 +2713,10 @@ PanelWindow {
         }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (timew.machineStoreAction === "list") {
+                    timew.machineReceiveStoredReadOutput(this.text);
+                    return;
+                }
                 try {
                     const data = JSON.parse(this.text);
                     timew.machineStoreResponse = data;
@@ -2595,13 +2727,12 @@ PanelWindow {
             }
         }
         onExited: function(exitCode, exitStatus) {
+            if (timew.machineStoreAction === "list") {
+                timew.machineReceiveStoredReadExit(exitCode, exitStatus);
+                return;
+            }
             timew.machineStoreBusy = false;
             timew.machineStorePayload = "";
-            if (timew.machineStoreAction === "list"
-                    && exitCode === 0 && timew.machineStoreResponse
-                    && timew.machineStoreResponse.status === "listed"
-                    && timew.machineSavedCheckpoints.length > 0)
-                timew.machineRequestNotesList();
             if (exitCode !== 0)
                 timew.machineStoreStatus = timew.machineStoreResponse
                     && timew.machineStoreResponse.status === "error"
@@ -6216,10 +6347,14 @@ PanelWindow {
                                     width: 125
                                     height: parent.height
                                     repeatArtwork: true
+                                    objectName: "machineRefreshCapture"
+                                    repeatLifecycle: timew.machineCaptureReadLifecycle
                                     label: "REFRESH CAPTURE"
                                     labelPixelSize: 9
                                     accentColor: Colors.cyan
-                                    available: !timew.machineSaveBridgeBusy
+                                    available: !timew.machineSaveBridgeBusy && !timew.machineStoreBusy
+                                               && !timew.machineCaptureBusy && !timew.machineAutoRestoreBusy
+                                               && !timew.machineV2ReviewBusy
                                     onLeftClicked: timew.machineRequestCustomInspect()
                                     interiorGlowEnabled: timew.menuOpen
                                     labelTextFormatter: TimePunctuation.plain
@@ -6471,6 +6606,8 @@ PanelWindow {
                                 width: (parent.width - 8) / 2
                                 height: parent.height
                                 repeatArtwork: true
+                                objectName: "machineRefreshStored"
+                                repeatLifecycle: timew.machineStoredReadLifecycle
                                 label: "REFRESH STORED"
                                 labelPixelSize: 10
                                 accentColor: timew.semanticColor

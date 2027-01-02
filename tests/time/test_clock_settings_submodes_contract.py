@@ -76,7 +76,7 @@ class ClockSettingsSubmodesContracts(unittest.TestCase):
         self.assertIn('visible: pane.settingsSection !== "all"', PANE)
         self.assertIn('visible: pane.settingsSection === "all"', PANE)
         self.assertIn('showResyncTrigger: true', TIMEW)
-        self.assertIn('label: "⟳ RESYNC"', PANE)
+        self.assertIn('label: "RESYNC"', PANE)
         self.assertIn('onLeftClicked: TimeSettings.prepareResync()', PANE)
         self.assertIn('onLeftClicked: TimeSettings.requestResync()', PANE)
         self.assertIn('onLeftClicked: TimeSettings.cancelResync()', PANE)

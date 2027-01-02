@@ -73,7 +73,7 @@ class ClockEventTriggersContracts(unittest.TestCase):
         self.assertIn('setAutoCheckTrigger(\n                    "checkOnReload"', sync)
         self.assertIn('setAutoCheckTrigger(\n                    "checkOnClockOpen"', sync)
         self.assertIn("TimeSettings.autoCheckEnabled", sync)
-        self.assertIn('label: "⟳ RESYNC"', sync)
+        self.assertIn('label: "RESYNC"', sync)
 
     def test_preview_is_larger_and_selected_clock_format_uses_magenta(self):
         visual = COMPACT.split("id: visual", 1)[1].split("id: sync", 1)[0]

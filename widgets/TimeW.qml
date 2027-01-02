@@ -2344,7 +2344,7 @@ PanelWindow {
     readonly property string headerModeName:
         selectedMode === "calc" ? "CALCULATOR" : selectedName
 
-    // The ⟳ header opens this local action menu. Only the existing
+    // The static C10 header opens this local action menu. Only the existing
     // TimeSettings singleton can request diagnostics or a host correction.
     property bool resyncPopupOpen: false
 
@@ -3641,8 +3641,10 @@ PanelWindow {
 
             ReloadButton {
                 id: syncButton
-                rerunArtworkEnabled: false
-                // ⟳ is the TimeW resync OPTIONS trigger, not a direct
+                objectName: "timeResyncOptionsButton"
+                rerunArtworkEnabled: true
+                loadingArtworkEnabled: false
+                // Static C10 is the TimeW resync OPTIONS trigger, not a direct
                 // system-clock mutation. Its yellow identity and
                 // yellow glow stay visible on the orange hover surface.
                 semanticColor: Colors.yellow

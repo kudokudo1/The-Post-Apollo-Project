@@ -2,7 +2,7 @@ import QtQuick
 import qs.services.time
 import "../components"
 
-// Clock's top ⟳ menu. This is presentation only: the existing shared
+// Clock's top static C10 resync options menu. This is presentation only: the existing shared
 // TimeSettings service owns confirmation, authorization, diagnostics and
 // reference checks. Merely opening this menu never changes Linux time.
 WindowPanelFrame {

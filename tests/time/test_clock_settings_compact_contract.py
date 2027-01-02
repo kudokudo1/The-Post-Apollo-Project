@@ -75,7 +75,7 @@ class ClockCompactSettingsContracts(unittest.TestCase):
         dial = sync.split('id: syncIntervalDial', 1)[1].split(
             'text: "LAST // "', 1
         )[0]
-        for label in ('"AUTO ON" : "AUTO OFF"', 'label: "⟳ RESYNC"',
+        for label in ('"AUTO ON" : "AUTO OFF"', 'label: "RESYNC"',
                       'label: "DIAGNOSE"', 'label: "CHECK TIME"'):
             self.assertIn(label, dial)
         for call in (

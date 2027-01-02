@@ -608,14 +608,29 @@ PanelWindow {
         return {tick: tick, label: label, width: Math.min(width, maximumWidth),
                 height: Math.min(height, maximumHeight)};
     }
-    // All old safe geometry remains at an explicit stop. MEDIUM is the
-    // midpoint between the already supported compact and expanded sizes.
-    readonly property var sizeStops: [
-        boundedStop(0, "COMPACT", 560, 460),
-        boundedStop(33, "MEDIUM", 780, 590),
-        boundedStop(67, "EXPANDED", 1000, 720),
-        boundedStop(100, "FULL", maximumWidth, maximumHeight)
-    ]
+    // Re-anchor only Credenza: compact is the old 18% actual geometry,
+    // medium the old 67%. Sample the historical clamped curve so a small
+    // output never inherits a falsely large physical anchor. Expanded
+    // divides the available remaining room evenly before the unchanged
+    // maximum; persisted logical levels and slider ticks remain intact.
+    readonly property var sizeStops: {
+        const previous = [
+            boundedStop(0, "COMPACT", 560, 460),
+            boundedStop(33, "MEDIUM", 780, 590),
+            boundedStop(67, "EXPANDED", 1000, 720),
+            boundedStop(100, "FULL", maximumWidth, maximumHeight)
+        ];
+        const compact = ResizeCurve.sample(18, previous);
+        const medium = previous[2];
+        const full = previous[3];
+        return [
+            boundedStop(0, "COMPACT", compact.width, compact.height),
+            boundedStop(33, "MEDIUM", medium.width, medium.height),
+            boundedStop(67, "EXPANDED", Math.round((medium.width + full.width) / 2),
+                Math.round((medium.height + full.height) / 2)),
+            full
+        ];
+    }
     readonly property var shelfGeometry: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[0]
     readonly property bool canResize: maximumWidth > sizeStops[0].width || maximumHeight > sizeStops[0].height
     function requestSizeTick(tick) {

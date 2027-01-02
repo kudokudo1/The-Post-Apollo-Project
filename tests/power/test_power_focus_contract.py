@@ -32,11 +32,33 @@ class PowerFocus(unittest.TestCase):
         self.assertIn("component PowerSurfaceGlow: Item", SOURCE)
         self.assertIn("safeSource: shapeInk", SOURCE)
         self.assertIn("component PowerGlyphGlow: TextHashGlow", SOURCE)
-        self.assertEqual(SOURCE.count("PowerSurfaceGlow {"), 9)
-        self.assertEqual(SOURCE.count("PowerGlyphGlow {"), 8)
+        self.assertEqual(SOURCE.count("PowerSurfaceGlow {"), 7)
+        self.assertEqual(SOURCE.count("PowerGlyphGlow {"), 6)
         self.assertNotIn("source: powerMenu", SOURCE)
         self.assertIn("opacity: illuminated ? 1.0 : 0", SOURCE)
         self.assertRegex(SOURCE, r"Qt\.callLater\(\(\) => \{\s*powerWindow\.toggleMenu\(false\);")
+    def test_shared_cancel_replaces_exact_two_custom_confirmation_samples(self):
+        for name, flag in (("cancelshutdownButton","confirmShutdown"),
+                           ("cancelrebootButton","confirmReboot")):
+            block=SOURCE.split("CancelButton {\n            id: "+name,1)[1].split("Rectangle {",1)[0]
+            self.assertIn('label: "CANCEL"',block)
+            self.assertRegex(block,r"onTriggered:.*"+flag+r" = false;")
+            self.assertNotIn("PowerGlyphGlow",block)
+            self.assertNotIn("PowerSurfaceGlow",block)
+        cancel=(ROOT/"components/CancelButton.qml").read_text()
+        art=(ROOT/"components/CancelActionContent.qml").read_text()
+        self.assertIn("CancelActionContent {",cancel)
+        self.assertIn('objectName:"cancelStopArtworkHash"',art)
+        self.assertIn("safeSource:glyph",art)
+    def test_dock_glyph_optical_extent_not_hitbox(self):
+        button=SOURCE.split("id: powerButton",1)[1].split("onHoverEntered:",1)[0]
+        self.assertIn("width: 50",button)
+        self.assertIn("height: 50",button)
+        self.assertIn("contentGlowSource: powerGlyph",button)
+        self.assertIn("font.family: powerGlyph.font.family",button)
+        self.assertIn("powerGlyphReference.tightBoundingRect",button)
+        self.assertIn("Math.min(powerButton.width, powerButton.height) * 0.72",button)
+        self.assertIn("color: powerButton.foregroundColor",button)
     def test_exit_owner_runs_only_after_checkpoint_gate(self):
         for action in ("logout","reboot","shutdown"):
             self.assertEqual(SOURCE.count(action+"Process.running=true"),1)

@@ -89,6 +89,10 @@ assert 'symbol:glyph(v[1],"")' in resource_recipe
 assert 'import "../components/SystemResourceRecipe.js" as ResourceRecipe' in cpu
 assert "systemSubModes: ResourceRecipe.categories()" in cpu
 assert "choices: cpuPlusWindow.systemSubModes" in cpu
-assert 'label: String(modelData.symbol || "")' in target_strip
+assert 'label: modelData.key === "ALL" ? "" : String(modelData.symbol || "")' in target_strip
+assert 'active: modelData.key === "ALL"' in target_strip
+assert 'sourceComponent: ApolloConsoleArtwork {' in target_strip
+assert 'contentGlowSource: systemArtwork.item || labelItem' in target_strip
+assert 'onLeftClicked: root.targetRequested(String(modelData.key))' in target_strip
 assert 'text: "(-_•)︻デ═一"' not in app  # source uses reactive mode text now
 print("Post-Apollo icon grammar static contracts: PASS")

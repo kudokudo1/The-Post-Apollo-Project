@@ -8,7 +8,7 @@ rail = source[source.index("id: modeButton"):source.index("// SEARCH / RESULTS P
 assert rail.count("ModeButton {") == 1
 assert "id: systemModeButton" in rail
 for needle in ("onPointerMoved:", "onPointerExited:", "onWheel:", "onTriggered:",
-               "customPrimaryGlowSource: modeSymbol",
+               "customPrimaryGlowSource: index === appControlWindow.filesModeIndex ? modeCredenzaIcon : modeSymbol",
                "customPrimaryGlowSource: systemModeSymbol",
                "customLabelGlowSource: modeLabel",
                "favoritesFaceClickPulse = true", "fireKillRailOnce()",
@@ -21,8 +21,9 @@ for needle in ("onPointerMoved:", "onPointerExited:", "onWheel:", "onTriggered:"
 assert """primaryGlowHost:
                         index === appControlWindow.killModeIndex
                         ? modeSymbol.parent : null""" in rail
-assert rail.count("primaryGlowHost:") == 1
-assert rail.count("customPrimaryGlowSource: modeSymbol") == 1
+assert rail.count("primaryGlowHost:") == 2
+assert "primaryGlowHost: systemModeSymbol.parent" in rail
+assert rail.count("customPrimaryGlowSource: index === appControlWindow.filesModeIndex ? modeCredenzaIcon : modeSymbol") == 1
 
 hash_glow = (r / "components/TextHashGlow.qml").read_text()
 assert "sourceSharesGlowHost:" in hash_glow

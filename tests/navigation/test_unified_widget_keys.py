@@ -326,8 +326,16 @@ def test_social_main_app_modes_use_existing_activate_path_and_protect_chat():
     assert "id: socialWindow" in src
     assert "restoreSelectorAfterDiscordShow" in src
     assert "onExited: function(exitCode, exitStatus)" in src
-    assert "messagingWindow.syncSocialGeometry(true);" in src
-    assert "messagingWindow.focusAppSelector();" in src
+    # Exact dock receipt, not helper process exit, now owns focus restoration.
+    docked = src.split("onDiscordDockedChanged: {", 1)[1].split("onXSelectedChanged:", 1)[0]
+    assert "if (!discordDocked || !menuOpen || !discordSelected)" in docked
+    assert "if (restoreSelectorAfterDiscordShow)" in docked
+    assert "restoreSelectorAfterDiscordShow = false;" in docked
+    assert "focusZone = appZone;" in docked
+    assert "syncSocialGeometry(true);" in docked
+    assert "if (menuOpen && discordSelected)" in docked
+    assert "focusAppSelector();" in docked
+    assert "discordRaiseDelay.restart();" in docked
     assert "messagingWindow.activateApp(index, true);" in src
     assert "function activateApp(index, retainSelectorFocus)" in src
     assert "restoreSelectorAfterDiscordShow = false;" in src

@@ -53,8 +53,10 @@ for token in (
     "primaryHovered ? hoveredFillColor",
     "selected ? selectedPrimaryColor",
     "selected ? selectedFillColor",
-    "selected && !heldHoverPaint ? selectedPrimaryColor : hoverPrimaryColor",
-    "color: modeButton.perimeterGlowColor",
+    "selected && !heldHoverPaint ? selectedPrimaryColor",
+    ": settingsIdleRimGlow && !hovered && !pressed ? idlePrimaryColor : hoverPrimaryColor",
+    "settingsHoverRim ? Colors.orange",
+    "color: modeButton.effectivePerimeterGlowColor",
     "onPositionChanged: modeButton.pointerMoved()",
 ):
     assert token in mode, token

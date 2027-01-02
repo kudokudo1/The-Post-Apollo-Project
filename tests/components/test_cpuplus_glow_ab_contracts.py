@@ -37,7 +37,7 @@ for token in (
     "readonly property bool sampledCaptionActive:",
     "cpuPlusWindow.modeGlowExperiment !== 3",
     "cpuPlusWindow.modeGlowExperiment !== 4",
-    "sampledPrimaryActive ? textModeIcon : null",
+    'customPrimaryGlowSource:\n                        sampledPrimaryActive\n                        ? (modelData.kind === "system" ? systemModeArtwork : textModeIcon)\n                        : null' ,
     "sampledCaptionActive ? modeCaption : null",
     "primaryGlowHost: modeIconSlot",
     "labelGlowHost: modeCaptionSlot",

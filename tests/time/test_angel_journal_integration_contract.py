@@ -63,6 +63,18 @@ class AngelJournalContracts(unittest.TestCase):
             self.assertIn(marker, button)
         self.assertNotIn('onTriggered:', button)
 
+    def test_history_row_wheel_uses_existing_scrollbar_owner(self):
+        history = PANE.split('id: angelHistoryList', 1)[1].split(
+            'visible: pane.filteredRows.length === 0', 1)[0]
+        self.assertEqual(history.count('onWheel: wheel => angelHistoryScrollRail.handleWheel(wheel)'), 3)
+        self.assertIn('id: angelHistoryScrollRail', history)
+        self.assertIn('flickable: angelHistoryList', history)
+        self.assertIn('accountForContentOrigin: true', history)
+        self.assertIn('pane.selectedId = modelData.id;', history)
+        self.assertIn('FavoritesDefaultStore.toggleFavorite(', history)
+        self.assertIn('onLeftClicked: pane.editObservationNote(modelData)', history)
+        self.assertNotIn('contentY =', history)
+
     def test_one_native_writer_and_disjoint_notes_tasks_weather(self):
         self.assertIn("singleton AngelObservationsStore 1.0 AngelObservationsStore.qml", MODULE)
         self.assertIn("singleton TimeSettings 1.0 TimeSettings.qml", MODULE)

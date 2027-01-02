@@ -79,14 +79,22 @@ with tempfile.TemporaryDirectory(prefix="attention-shell-test-") as temp:
         "printf 'unexpected gh invocation: %s\\n' \"$*\" >&2\nexit 30\n"
     )
     gh.chmod(0o755)
-    env = dict(os.environ, PATH=temp + os.pathsep + os.environ["PATH"],
-               FAKE_GRAPHQL=json.dumps(fixture))
-    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=25)
+    # Execute the exact generated inner/outer scripts without login startup
+    # replacing the fixture PATH with the operator's real gh. No inherited
+    # credentials, gh config, or home; exact argv/line boundaries checked above.
+    env = {"PATH":temp + os.pathsep + "/usr/bin", "HOME":temp,
+           "GH_CONFIG_DIR":temp, "FAKE_GRAPHQL":json.dumps(fixture), "LANG":"C"}
+    command = ["/bin/bash", "-c", *args[2:]]
+    result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=25)
     assert result.returncode == 0, (result.returncode, result.stderr, result.stdout)
     parsed = json.loads(result.stdout)
     assert parsed["viewerLogin"] == "fixture-viewer", parsed
     assert len(parsed["pullRequests"]) == 1, parsed
     assert parsed["pullRequests"][0]["number"] == 7, parsed
     assert parsed["repositories"][0]["state"] == "OK", parsed
+    env["FAKE_GRAPHQL"]='{"data":{"repository":null}}'
+    failed = subprocess.run(command, env=env, capture_output=True, text=True, timeout=25, check=True)
+    parsed = json.loads(failed.stdout)
+    assert parsed["pullRequests"] == [] and parsed["repositories"][0]["state"] == "ERROR", parsed
 
 print("ATTENTION GENERATED BASH // SYNTAX + FAKE GITHUB DATA PASS")

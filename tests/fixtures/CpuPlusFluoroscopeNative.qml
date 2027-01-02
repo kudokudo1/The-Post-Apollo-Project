@@ -52,6 +52,11 @@ ShellRoot {
         property int detailPublishedAttempt: 0
         property int configureCalls: 0
         property int refreshCalls: 0
+        property var explicitTicket:null
+        readonly property bool canExplicitReadback: !loading&&!monitorSettlement&&!explicitTicket
+        signal explicitReadbackSettled(var ticket,bool ok)
+        function requestExplicitReadback(ticket){if(!ticket||!canExplicitReadback)return false;explicitTicket=ticket;refreshCalls++;return true;}
+        function finishExplicit(ok){const ticket=explicitTicket;explicitTicket=null;explicitReadbackSettled(ticket,ok)}
         property var acquisitionAccounting: ({attempts:0})
         property var history: []
         property string trendKind: ""
@@ -172,7 +177,7 @@ ShellRoot {
             switch(root.phase++) {
             case 0:
                 if(!root.check(root.checkSeat(f) && f.width===186 && f.height===100 && f.railText==="CPU // 37%" && !f.canTrace &&
-                    !f.diagnosticEnabled && f.refreshEnabled && telemetry.configureCalls===0 &&
+                    !f.diagnosticEnabled && !f.refreshEnabled && telemetry.configureCalls===0 &&
                     telemetry.refreshCalls===0,"mounted CPU, busy history owner remains untouched")) return
                 telemetry.loading=false; telemetry.refreshed(); telemetry.monitorSettlement=null
                 break
@@ -187,7 +192,9 @@ ShellRoot {
                 if(!root.check(pointer.mouseClick(right,right.width/2,right.height/2,Qt.LeftButton,Qt.NoModifier,0),"refresh cuff click"))return
                 break
             case 3:
-                if(!root.check(telemetry.refreshCalls===1,"one existing refresh"))return
+                if(!root.check(telemetry.refreshCalls===1&&f.refreshLifecycle.phase==="running"&&!f.refreshEnabled&&root.find(f,"fluoroscopeRefreshLifecycleArtwork"),"one exact existing refresh; running cuff, no duplicate"))return
+                telemetry.finishExplicit(true)
+                if(!root.check(f.refreshLifecycle.phase==="success","verified explicit completion"))return
                 root.owner.internetHealthObservation={localLinkAvailable:true,lastSampleMs:root.owner.internetStatusClockMs-1,reachability:"reachable"}
                 root.owner.selectedModeIndex=6
                 break

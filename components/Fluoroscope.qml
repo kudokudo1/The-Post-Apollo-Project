@@ -28,6 +28,7 @@ Item {
     property bool diagnosticsOpen: false
     property bool diagnosticEnabled: false
     property bool refreshEnabled: false
+    property var refreshLifecycle: null
     signal diagnosticRequested()
     signal refreshRequested()
 
@@ -262,11 +263,26 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Refresh / rescan"
             Accessible.onPressAction: if (enabled) root.refreshRequested()
+            readonly property string readPhase:root.refreshLifecycle?.phase??"idle"
             Rectangle {
                 anchors.centerIn: parent
                 width: 2; height: 20; radius: 1
-                visible: parent.enabled && (parent.containsMouse || parent.pressed)
+                visible: parent.enabled && (parent.containsMouse || parent.pressed) && parent.readPhase==="idle"
                 color: parent.pressed ? Colors.magenta : Colors.orange
+            }
+            // Actual lifecycle only, not a new permanent face/icon or target.
+            Loader {
+                anchors.centerIn:parent
+                width:13;height:13
+                active:root.powered && parent.readPhase!=="idle"
+                sourceComponent:LoadingOuroboros {
+                    objectName:"fluoroscopeRefreshLifecycleArtwork"
+                    anchors.fill:parent
+                    phase:root.refreshLifecycle?.phase??"idle"
+                    progress:root.refreshLifecycle?.progress??-1
+                    ink:Colors.orange
+                    failureInk:Colors.red
+                }
             }
             onClicked: root.refreshRequested()
         }

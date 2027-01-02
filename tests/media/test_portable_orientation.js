@@ -28,15 +28,14 @@ for(let angle=-180;angle<=180;angle+=5) {
     const x=Math.min(...rows.map(r=>r.x)),y=Math.min(...rows.map(r=>r.y));
     if(angle%90!==0) assert.ok(!rows.some(r=>r.x<=x&&r.x+r.width>x&&r.y===y));
 }
-const trailing=rects.map(([l,t,r,b])=>[l,Math.max(0,t-60),r,b-60]).filter(b=>b[3]>b[1]);
-const seated=C.inputRows(trailing,p(100,100),-180,16);
+const seated=C.inputRows(rects,p(70,84),0,16);
 assert.ok(seated.length && seated.every(r=>r.y>=84&&r.y+r.height<=100));
-const lead=C.worldPoint(p(130,100),p(30,0),-180);
+const lead=C.worldPoint(p(70,26),p(30,74),0);
 eq(lead.x,100);eq(lead.y,100);
 assert.match(read("widgets/MediaDeckVisualPatchRegistry.qml"),/return Orientation.followMotion\(previous, delta\)/);
 const card=read("widgets/ApolloSongLooseSaveCard.qml");
 assert.match(card,/!atFeedAngle\(grip.rotation\)/);
-assert.match(card,/readonly property real feedAngle: -180/);
+assert.match(card,/readonly property real feedAngle: 0/);
 assert.match(card,/onVisuallySeatedChanged: if \(!visuallySeated\) releaseStorage\(\)/);
 assert.match(card,/dropped && window.looseLayerState.allowsWorkDrop && window.tryVisualSeat\(\)/);
 console.log("PASS exact held contact, course/reversal, guided seat, clamped bounds and transformed scan rows");

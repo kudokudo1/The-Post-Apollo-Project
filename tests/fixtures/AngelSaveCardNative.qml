@@ -28,7 +28,7 @@ ShellRoot {
     }
     function dragInto(card) {
         const g=card.cardGrip, dx=angelPort.mouthPoint.x-card.cardPosition.x-30;
-        const dy=angelPort.mouthPoint.y-card.cardPosition.y-70;
+        const dy=angelPort.mouthPoint.y-card.cardPosition.y-card.flatEdgeY;
         pointer.mousePress(g,30,35,Qt.LeftButton,Qt.NoModifier,0);
         pointer.mouseMove(g,30+dx,35+dy,15,Qt.LeftButton,Qt.NoModifier);
         pointer.mouseRelease(g,30,35,Qt.LeftButton,Qt.NoModifier,0);

@@ -3954,6 +3954,14 @@ PanelWindow {
         }
 
         Region {
+            // The SD rail projects above the chassis input face. Empty
+            // readers remain passive; only the exact seated receipt owns eject.
+            x: px5SaveCardMouth.x; y: px5SaveCardMouth.y
+            width: px5SaveCardMouth.ejectEnabled ? px5SaveCardMouth.width : 0
+            height: px5SaveCardMouth.ejectEnabled ? px5SaveCardMouth.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
             x: mixerConnectedRail.x; y: mixerConnectedRail.y
             width: mixerConnectedRail.enabled ? mixerConnectedRail.width : 0
             height: mixerConnectedRail.height
@@ -15758,11 +15766,18 @@ PanelWindow {
         openingDepth: 3
         bedHeight: 8
         outwardUp: true
+        exposeDarkOpening: true
         inlayInk: Colors.blue
         bedName: "mediaDeckPx5SaveCardBed"
         visible: deck.menuOpen && deckFrame.visible
             && deckFrame.width >= deck.housingCornerCut + 7 + width + 70
-        enabled: false
+        actionReceipt: deck.saveCardStorageMounted ? deck.saveCardStorageLease : null
+        ejectEnabled: !!actionReceipt
+        actionLabel: "Eject PX-5 SD storage card"
+        onActionRequested: (exact,button) => {
+            if (button===Qt.RightButton && exact===deck.saveCardStorageLease
+                    && deck.saveCardStorageMounted) exact.card.ejectVisualSeat();
+        }
         Accessible.role: Accessible.Graphic
         Accessible.name: "PX-5 SD storage slot"
         Accessible.description: deck.px5CardBacked ? "Seat the dedicated PX-5 SD volume to read and write its storage; ejecting unmounts it." : "Seating a SAVE card opens scoped read-only internal storage; ejecting revokes it."

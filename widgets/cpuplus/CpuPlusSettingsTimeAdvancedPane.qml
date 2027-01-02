@@ -38,7 +38,9 @@ Item {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 30
+                    objectName: "cpuPlusTimeHostRefresh"
                     repeatArtwork: true; label: "REFRESH"
+                    repeatLifecycle: TimeSettings.hostReadLifecycle
                     labelPixelSize: 10
                     accentColor: Colors.white
                     available: !TimeSettings.hostRefreshing

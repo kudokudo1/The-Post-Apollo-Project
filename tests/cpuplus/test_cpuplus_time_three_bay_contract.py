@@ -78,6 +78,8 @@ class CpuPlusTimeThreeBayContracts(unittest.TestCase):
 
     def test_right_is_readonly_diagnostics_not_unapproved_actuation(self):
         self.assertIn("TimeSettings.refreshHostStatus()", ADVANCED)
+        self.assertIn("repeatLifecycle: TimeSettings.hostReadLifecycle", ADVANCED)
+        self.assertIn("available: !TimeSettings.hostRefreshing", ADVANCED)
         self.assertIn("TimeSettings.diagnoseResync()", ADVANCED)
         self.assertIn("TimeSettings.hostInfo.ntpEnabled", ADVANCED)
         self.assertIn("TimeSettings.hostInfo.rtcLocal", ADVANCED)

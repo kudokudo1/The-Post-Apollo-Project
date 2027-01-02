@@ -275,6 +275,7 @@ Scope {
         } catch(e){fail("INVALID_REPLY")}
     }
     // Reload is not a legacy fallback. A lost session requires review.
+    readonly property bool reloadAvailable:false
     function reloadFromDisk(){return false}
     function addTask(title){return send("HUB","addTask",{title:title})}
     function renameTask(id,title){return send("HUB","renameTask",{id:id,title:title})}

@@ -314,15 +314,18 @@ Item {
 
             ActionButton {
                 id: reloadButton
+                objectName:"todoReload"
                 width: parent.width
                 height: 20
                 trackLabelGlowLocally: true
                 softGlowEnabled: false
                 labelPixelSize: 9
                 repeatArtwork: true
+                repeatLifecycle: todoMini.todoStore?.reloadLifecycle ?? null
                 label: "RELOAD"; accentColor: Colors.yellow
                 // Explicit recovery; never discard an in-flight save.
                 available: todoMini.todoStore !== null
+                           && todoMini.todoStore.reloadAvailable !== false
                            && todoMini.storeState !== "saving"
                            && todoMini.pendingWriteKind === ""
                 onLeftClicked: {

@@ -14,6 +14,13 @@ Item {
     readonly property string clientId: rules ? "rules-reader" : "soul-reader"
     readonly property string snapshotPath: Knowledge.KnowledgeExecution.snapshotPath
     property string requestId: ""
+    // Index status belongs only to the exact local list request, not
+    // unrelated document, SVG, search, or other reader activity.
+    property var indexLifecycle: ({phase:"idle",progress:-1,request:""})
+    function finishIndex(token,result) {
+        if (indexLifecycle.phase==="running" && indexLifecycle.request===token)
+            indexLifecycle={phase:result,progress:-1,request:token};
+    }
     property var catalog: []
     property bool assetsOpen: false
     property var assets: []
@@ -255,6 +262,7 @@ Item {
         integrity = "NOT CHECKED";
         status = op === "assets" ? "LOADING SVG INDEX" : op === "asset" ? "VERIFYING LOCAL SVG" : op === "search" ? "SEARCHING LOCAL SNAPSHOT" : "READING LOCAL " + (op === "list" ? "INDEX" : "DOCUMENT");
         requestId = Knowledge.KnowledgeExecution.request(clientId, op, params);
+        if (op==="list") indexLifecycle={phase:requestId?"running":"failure",progress:-1,request:requestId||""};
         if (!requestId) {
             operation = "";
             lastResult = "REFUSED";
@@ -289,8 +297,9 @@ Item {
         streamDone = receipt.stdoutComplete;
         errorDone = receipt.stderrComplete;
         errorOutput = String(receipt.error || "").slice(0, 4096);
-        if (!visible) { lastResult = "DISCARDED"; return; }
+        if (!visible) { lastResult = "DISCARDED"; if(op==="list") finishIndex(token,"cancelled"); return; }
         if (receipt.status !== "READY") {
+            if(op==="list") finishIndex(token,receipt.status==="CANCELLED"?"cancelled":"failure");
             if(op==="list" && pendingRouteReference) { pendingRouteReference=""; referenceStatus="INDEX FAILED // RETRY"; }
             if (op === "asset" || op === "assets") clearAsset();
             if (op === "search") searchStatus = "SEARCH FAILED // VERIFY SNAPSHOT";
@@ -324,7 +333,8 @@ Item {
                 });
                 status = "SELECT A DOCUMENT";
                 lastResult = "INDEX READY";
-            } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; }
+                finishIndex(token,"success");
+            } catch (e) { catalog = []; status = "INVALID LOCAL INDEX"; lastResult = "INVALID INDEX"; finishIndex(token,"failure"); }
             if(pendingRouteReference) {
                 const value=pendingRouteReference;
                 pendingRouteReference="";
@@ -381,6 +391,7 @@ Item {
             selectedId = "";
             revision = "";
             status = "SELECT A DOCUMENT";
+            if (requestId && operation==="list") finishIndex(requestId,"cancelled");
             if (requestId) Knowledge.KnowledgeExecution.cancel(clientId, requestId);
             requestId = ""; operation = "";
         }
@@ -429,13 +440,16 @@ Item {
                 contextId: library.selectedId
                 Accessible.name: "Soul // Document retrieval diagnostics"
             }
-            ActionButton {
+            LoadingActionButton {
                 contentGlowEnabled: true
                 contentGlowIdleOpacity: 0.70
                 contentGlowHoverOpacity: 0.85
                 contentGlowRadius: 7
                 contentGlowSamples: 9
                 id: refresh
+                objectName:"prismKnowledgeIndexRefresh"
+                loadingPhase:library.indexLifecycle.phase
+                loadingProgress:library.indexLifecycle.progress
                 width: 82
                 height: 32
                 label: "INDEX"

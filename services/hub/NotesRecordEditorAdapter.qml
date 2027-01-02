@@ -21,6 +21,17 @@ Scope {
     property var relationItems: []
     property int relationRevision: 0
     readonly property bool busy: phase !== "" || bridge.busy
+    readonly property bool reloadAvailable: !busy && fixturePath!==""
+    readonly property bool relationReloadAvailable: !busy && snapshot.writable
+    property int repeatSequence:0
+    property var reloadLifecycle: ({phase:"idle",progress:-1,request:0})
+    property var relationLifecycle: ({phase:"idle",progress:-1,request:0})
+    function finishRead(kind,result) {
+        if (kind==="reload" && reloadLifecycle.phase==="running")
+            reloadLifecycle={phase:result,progress:-1,request:reloadLifecycle.request};
+        if (kind==="relations" && relationLifecycle.phase==="running")
+            relationLifecycle={phase:result,progress:-1,request:relationLifecycle.request};
+    }
     property string lastRejection: ""
     property var snapshot: ({state:"loading",writable:false,error:"",items:[],folders:[],total:0})
     property var cachedDetail: null
@@ -38,6 +49,7 @@ Scope {
     }
     function fail(reason) {
         const wasRead=phase==="detail", id=readId;
+        finishRead(phase,"failure");
         if (phase==="readback" || (phase==="write" && bridge.writeLocked)) readbackLocked=true;
         phase=""; intent=null; readId="";
         lastRejection=reason||"RESULT_NOT_CONFIRMED";
@@ -60,6 +72,7 @@ Scope {
         if (busy || fixturePath==="") return false;
         invalidateRelations();
         cachedDetail=null;
+        reloadLifecycle={phase:"running",progress:-1,request:++repeatSequence};
         publish("loading",null,"");
         return view(null,"reload");
     }
@@ -71,6 +84,7 @@ Scope {
     }
     function invalidateRelations() {
         relationPage=null;relationItems=[];relationHistory=[];relationNext=null;relationRevision++;
+        relationLifecycle={phase:"idle",progress:-1,request:relationLifecycle.request};
     }
     function setPage(folder,mode,query,fav) {
         if (busy || !snapshot.writable) return false;
@@ -111,6 +125,8 @@ Scope {
         }
         relationPage={ident:id,mode:mode,query:query,after:cursor};
         relationItems=[];relationNext=null;relationRevision++;
+        if (direction===0) relationLifecycle={phase:"running",progress:-1,request:++repeatSequence};
+        else relationLifecycle={phase:"idle",progress:-1,request:relationLifecycle.request};
         phase="relations";
         if (!bridge.request(fixturePath,"editorRelationships",relationPage)) {fail("RELATION_READ_NOT_STARTED");return false;}
         return true;
@@ -190,16 +206,19 @@ Scope {
                 fail("INVALID_RELATION_PAGE");return;
             }
             relationItems=result.items;relationNext=result.nextAfter;
+            finishRead(phase,"success");
             phase="";relationRevision++;return;
         }
         if (!validView(result)) {fail("INVALID_EDITOR_VIEW");return;}
         if (phase==="readback" && !verified(result,intent)) {fail("COMMIT_READBACK_MISMATCH");return;}
         if (phase==="detail" && (result.detailId!==readId || !result.detail || result.detail.id!==readId)) {fail("NOTE_NOT_AVAILABLE");return;}
         const wasDetail=phase==="detail", id=readId;
+        const completedPhase=phase;
         cachedDetail=result.detail;
         nextAfter=result.nextAfter;
         phase="";intent=null;readId="";
         publish(result.total?"ready":"empty",result,"");
+        finishRead(completedPhase,"success");
         searchRevision++;
         if (wasDetail) detailReady(id,cachedDetail);
     }

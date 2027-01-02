@@ -96,6 +96,15 @@ Scope {
     })
 
     property string storageState: "loading"
+    // Only the positively admitted legacy owner can reload. An active
+    // native session must retain its independent recovery/review boundary.
+    readonly property bool reloadAvailable: legacyAllowedR3p7
+        && storageState!=="saving" && storageState!=="loading"
+    property var reloadLifecycle: ({phase:"idle",progress:-1,request:0})
+    function finishReloadRead(phase) {
+        if (reloadLifecycle.phase==="running")
+            reloadLifecycle={phase:phase,progress:-1,request:reloadLifecycle.request};
+    }
     property string errorCode: ""
     property var document: TodoPolicy.emptyDocument()
     property var pendingDocument: null
@@ -186,18 +195,21 @@ Scope {
             storageState = result.reason === "UNSUPPORTED_VERSION"
                          ? "unsupported" : "error";
             errorCode = result.reason;
+            finishReloadRead("failure");
             return;
         }
         document = result.document;
         storageState = document.tasks.length ? "ready" : "empty";
         errorCode = "";
+        finishReloadRead("success");
     }
 
     function reloadFromDisk() {
         if (!todo.legacyAllowedR3p7)
             return false;
-        if (storageState === "saving")
+        if (storageState === "saving" || storageState === "loading")
             return false;
+        reloadLifecycle={phase:"running",progress:-1,request:reloadLifecycle.request+1};
         storageState = "loading";
         errorCode = "";
         todoFile.reload();
@@ -308,9 +320,11 @@ Scope {
                 todo.document = TodoPolicy.emptyDocument();
                 todo.storageState = "empty";
                 todo.errorCode = "";
+                todo.finishReloadRead("success");
             } else {
                 todo.storageState = "error";
                 todo.errorCode = "FILE_LOAD_FAILED";
+                todo.finishReloadRead("failure");
             }
         }
         onSaved: {

@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot {
     id: h
     TestCase { id: pointer; when:false }
@@ -26,12 +27,18 @@ ShellRoot {
         rows:[{key:"r-a",kind:"rca:video",role:"in",visible:true,seat:Qt.point(180,680),angle:180},
             {key:"r-b",kind:"rca:video",role:"in",visible:true,seat:Qt.point(390,680),angle:180},
             {key:"r-out",kind:"rca:video",role:"out",visible:true,seat:Qt.point(110,730),angle:180},
-            {key:"other-family",kind:"rca:left",role:"out",visible:true,seat:Qt.point(80,690),angle:180}]
+            {key:"other-family",kind:"rca:left",role:"out",visible:true,seat:Qt.point(80,690),angle:180},
+            {key:"stock-receiver",kind:"rca:left",role:"in",visible:true,seat:Qt.point(460,500),angle:180}]
     }
     MediaDeckRcaLead {
         id: rca; cordId:"private-rejection-rca"; channel:"video"
         sourceScreen:Quickshell.screens[0]; hardwareScale:.8; registry:rcaBank
         initialA:Qt.point(180,570);initialB:Qt.point(390,570);retainedLeadLength:440
+    }
+    MediaDeckRcaLead {
+        id: stockRca; cordId:"private-rca-stock";channel:"left"
+        sourceScreen:Quickshell.screens[0];hardwareScale:.8;registry:rcaBank
+        initialSocket:"stock-receiver";initialB:Qt.point(570,570);retainedLeadLength:300
     }
     MediaDeckVisualPatchRegistry {
         id: analogBank
@@ -50,6 +57,11 @@ ShellRoot {
         pointer.mousePress(end,x,y,Qt.LeftButton,Qt.NoModifier,0);
         pointer.mouseMove(end,x+dx,y+dy,30,Qt.LeftButton,Qt.NoModifier);
         pointer.mouseRelease(end,x+dx,y+dy,Qt.LeftButton,Qt.NoModifier,0);
+    }
+    function switchGrip(cord) { return find(find(cord.contentItem,cord.switchName),"mediaDeckInlineModeGrip"); }
+    function clickSwitch(cord,button,fraction=.5) {
+        const target=switchGrip(cord);
+        pointer.mouseClick(target,target.width*fraction,target.height/2,button,Qt.NoModifier,0);
     }
     function find(item,name) {
         if (!item) return null;
@@ -139,8 +151,34 @@ ShellRoot {
                     && !cable.endpointA.rejectedSignal && !bank.opticalHdmiLinked,
                     "correct mode clears stale refusal without docking automatically"))return;
                 if(!h.check(rcaBank.commit("other-family","rca:video",rca.firstId)==="","wrong RCA family refused"))return;
+                if(!h.check(rca.inlineAdapterReceipt?.kind==="rca-direction" && !stockRca.inlineAdapterReceipt
+                    && stockRca.endpointA.hasClaim,"spawned lead has removable clip, stock remains bare"))return;
+                h.clickSwitch(rca,Qt.LeftButton,.75);
+                if(!h.check(rca.explicitDirection==="out" && !rca.directionAdmits(rcaBank.rows[2],rca.firstId),
+                    "RCA actual clip mode must constrain fixed OUT"))return;
+                h.clickSwitch(rca,Qt.MiddleButton);
+                if(!h.check(ApolloSongInlineAdapterCustody.held?.part.kind==="rca-direction"
+                    && !ApolloSongInlineAdapterCustody.canSeat(cable)
+                    && !rca.inlineAdapterReceipt,"RCA clip exact loose receipt cannot enter HDMI"))return;
+                h.dragNeck(stockRca.endpointA,{seat:Qt.point(460,580),angle:180});
+                h.phase=51;return;
+            case 51:
+                if(stockRca.endpointA.hasClaim)return h.fail("stock RCA did not unplug");
+                if(!h.check(ApolloSongInlineAdapterCustody.canSeat(stockRca),"bare compatible RCA berth unavailable"))return;
+                h.clickSwitch(stockRca,Qt.LeftButton);
+                if(!h.check(stockRca.inlineAdapterReceipt?.id==="private-rejection-rca:inline-adapter"
+                    && stockRca.inlineMode==="out" && stockRca.fittingKind==="rca:left",
+                    "actual transfer must preserve exact clip and immutable RCA channel"))return;
+                h.clickSwitch(stockRca,Qt.MiddleButton);
+                if(!h.check(ApolloSongInlineAdapterCustody.held && !stockRca.inlineAdapterReceipt,"exact re-lift refused"))return;
+                h.clickSwitch(rca,Qt.LeftButton);
+                if(!h.check(rca.inlineAdapterReceipt?.id==="private-rejection-rca:inline-adapter"
+                    && rca.inlineMode==="out" && !ApolloSongInlineAdapterCustody.held,"exact return refused"))return;
+                h.clickSwitch(rca,Qt.LeftButton,.25);
+                if(!h.check(rca.explicitDirection==="in" && rca.directionAdmits(rcaBank.rows[2],rca.firstId),
+                    "RCA actual mode flip to matching OUT"))return;
                 rcaBank.commit("r-b","rca:video",rca.secondId);rca.endpointB.socketKey="r-b";
-                h.phase++;return;
+                h.phase=6;return;
             case 6:
                 if(!rca.endpointB.hasClaim)return;
                 h.dragNeck(rca.endpointA,rca.contact(rcaBank.rows[0]));
@@ -156,6 +194,11 @@ ShellRoot {
                 if(!h.check(rca.endpointA.hasClaim && rca.endpointA.socketKey==="r-out"
                     && !rca.endpointA.rejectedSignal && !rca.endpointB.rejectedSignal
                     && rcaBank.exactCompositeLinked("r-out","r-b"),"RCA compatible retry must seat and clear error"))return;
+                h.clickSwitch(rca,Qt.LeftButton,.75);
+                if(!h.check(rca.inlineMode==="in" && rca.clipDirectionFault && rcaBank.exactCompositeLinked("r-out","r-b")
+                    && !ApolloSongInlineAdapterCustody.canLift(rca),"occupied RCA role refusal must retain exact prior pair and clip"))return;
+                h.clickSwitch(rca,Qt.LeftButton,.25);
+                if(!h.check(!rca.clipDirectionFault && rcaBank.exactCompositeLinked("r-out","r-b"),"compatible RCA setting clears red"))return;
                 analogBank.attach(analog.firstId,"a-1","cable");analog.endpointA.socketKey="a-1";
                 analogBank.attach(analog.secondId,"a-2","cable");analog.endpointB.socketKey="a-2";
                 h.phase++;return;

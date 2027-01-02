@@ -14,6 +14,33 @@ MediaDeckApolloSongCord {
     required property var registry
     readonly property var spec: Rca.itemFor(channel)
     readonly property string fittingKind: Rca.fittingKind(channel)
+    // RCA's channel key stays physical and immutable; a removable clip can
+    // constrain cable direction but cannot manufacture a device-side role.
+    inlineAdapterKind: "rca-direction"
+    seedInlineAdapter: !initialSocket && !secondInitialSocket
+    inlineSwitchEnabled: true
+    property string explicitDirection: ""
+    readonly property string effectiveDirection: adapterRegistered ? inlineAdapterReceipt?.mode
+        ?? (inlineAdapterReceipt ? explicitDirection : "") : explicitDirection
+    readonly property string aRole: fittedRole(endpointA)
+    readonly property string bRole: fittedRole(endpointB)
+    function fittedRole(end) {
+        return end?.hasClaim && !end.pulled ? rowFor(end.socketKey)?.role ?? "" : "";
+    }
+    inlineMode: Direction.firstMode(effectiveDirection,aRole,bRole,!!initialSocket)
+    inlineLeadingMode: "in"; inlineTrailingMode: "out"
+    inlineLeadingLabel: "IN"; inlineTrailingLabel: "OUT"
+    inlineSwitchChooseByPosition: true
+    inlineSwitchLabel: "RCA near end: "+inlineMode.toUpperCase()
+    inlineSwitchLockedReason: "Disconnect fitted ends before changing direction."
+    inlineSwitchInteractive: !Direction.known(aRole) && !Direction.known(bRole)
+        && !(endpointA?.hasClaim && endpointB?.hasClaim)
+    inlineRejectMode: mode=>Direction.rejectsMode(aRole,true,mode) || Direction.rejectsMode(bRole,false,mode)
+    inlineSwitchAction: mode=>{ if(inlineSwitchInteractive && !captured && Direction.known(mode)) explicitDirection=mode; }
+    resetInlineAdapterMode: ()=>lead.explicitDirection=""
+    function admitsInlineAdapterMode(mode) {
+        return Direction.known(mode) && !inlineRejectMode(mode);
+    }
     property var previousCompositeBank: null
     readonly property string compositeFittings: !directionFault && endpointA?.hasClaim && endpointB?.hasClaim
         && !endpointA.pulled && !endpointB.pulled
@@ -72,8 +99,11 @@ MediaDeckApolloSongCord {
         if (!row) return false;
         const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
         const other = mate?.hasClaim ? rowFor(mate.socketKey) : null;
-        if (!other) return true;
-        return !Direction.fixedConflict(row.role,other.role);
+        if (Direction.fixedConflict(row.role,other?.role)) return false;
+        // A bare lead remains physically reversible; an installed, explicitly
+        // chosen clip applies the same typed directional rule as HDMI.
+        if (!inlineAdapterInstalled || (!Direction.known(effectiveDirection) && !Direction.known(other?.role))) return true;
+        return Direction.admits(row,other,head===firstId,effectiveDirection,aRole,bRole,!!initialSocket);
     }
     function rejectionFit(key,head) {
         if (!registry) return null;
@@ -113,9 +143,9 @@ MediaDeckApolloSongCord {
             }
             return closest;
         },
-        directionConflict: () => Direction.fixedConflict(
-            lead.endpointA?.hasClaim && !lead.endpointA.pulled ? lead.rowFor(lead.endpointA.socketKey)?.role : "",
-            lead.endpointB?.hasClaim && !lead.endpointB.pulled ? lead.rowFor(lead.endpointB.socketKey)?.role : ""),
+        directionConflict: () => Direction.fixedConflict(lead.aRole,lead.bRole)
+            || (lead.inlineAdapterInstalled && Direction.known(lead.effectiveDirection)
+                && lead.inlineRejectMode(lead.effectiveDirection)),
         rejectionFit: (key,head) => lead.rejectionFit(key,head),
         nearestRejection: (point,head,limit,neck) => {
             if (!lead.registry) return null;

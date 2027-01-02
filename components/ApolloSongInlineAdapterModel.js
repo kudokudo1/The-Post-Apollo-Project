@@ -1,9 +1,9 @@
 // A cord is a socket; a switch is a typed, movable receipt. This state is
 // shell-session only and deliberately contains no port or route authority.
-function validKind(kind) { return kind === "analog-mode" || kind === "hdmi-direction" || kind === "analog-direction"; }
+function validKind(kind) { return kind === "analog-mode" || kind === "hdmi-direction" || kind === "analog-direction" || kind === "rca-direction"; }
 function validMode(kind,mode) {
     return kind === "analog-mode" ? mode === "stereo" || mode === "mono"
-        : (kind === "hdmi-direction" || kind === "analog-direction") && (mode === "in" || mode === "out");
+        : (kind === "hdmi-direction" || kind === "analog-direction" || kind === "rca-direction") && (mode === "in" || mode === "out");
 }
 function initial() { return Object.freeze({sockets:Object.freeze({}),held:null,issued:Object.freeze([])}); }
 function next(state,sockets,held) { return Object.freeze({sockets:Object.freeze(sockets),held,issued:state.issued}); }

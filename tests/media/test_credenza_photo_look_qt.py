@@ -403,13 +403,12 @@ Window {{
             QTest.qWait(50)
             if abs(layer.property("photoLiftRoll"))<.01 and abs(layer.property("photoLiftPitch"))<.01:break
         assert abs(layer.property("photoLiftRoll"))<.01 and abs(layer.property("photoLiftPitch"))<.01
-        # Existing slot hover owner may flip this exact print sideways; exit
-        # clears the pose without changing its receipt.
+        # Slot preview is an admission cue only; no automatic turn in hand.
         layer.setProperty("photoMouthPreview",True)
         for _ in range(25):
             QTest.qWait(50)
-            if abs(layer.property("photoTransportAngle")-(90 if wide else 0))<.01:break
-        assert abs(layer.property("photoTransportAngle")-(90 if wide else 0))<.01,(i,layer.property("photoTransportAngle"),layer.property("photoMouthPreview"),layer.property("landscapePhoto"))
+            if abs(layer.property("photoTransportAngle"))<.01:break
+        assert abs(layer.property("photoTransportAngle"))<.01,(i,layer.property("photoTransportAngle"),layer.property("photoMouthPreview"),layer.property("landscapePhoto"))
         layer.setProperty("photoMouthPreview",False)
         for _ in range(25):
             QTest.qWait(50)

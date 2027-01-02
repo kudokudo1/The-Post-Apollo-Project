@@ -120,3 +120,49 @@ function rotatedBands(face,w,h,angle){
     }
     return result;
 }
+
+// The rigid print must meet the slot guide nearly square. No in-hand
+// orientation changes: the accepted guide angle belongs to the seated packet.
+function slotFit(port,pose,photo,name,angle){
+    if(!port?.visible||!valid(photo,name)||![pose?.x,pose?.y,pose?.width,pose?.height,angle,port.aperture,port.point?.x,port.point?.y].every(Number.isFinite)||pose.width<32||Math.abs(pose.width-pose.height)>.5)return null;
+    const guide=Math.round(angle/90)*90;
+    if(Math.abs(angle-guide)>12)return null;
+    const face=geometry(pose.width,pose.height,kind(name),photo);
+    const b=rotatedBounds(face,pose.width,pose.height,angle), seated=rotatedBounds(face,pose.width,pose.height,guide);
+    const width=Math.max(b.width,seated.width);
+    // The lip may guide a close, slightly skewed leading edge; the fully
+    // straightened print must retain actual transport clearance.
+    if(b.width>port.aperture+.5||seated.width>port.aperture-2)return null;
+    const cx=pose.x+b.x+b.width/2,cy=pose.y+b.y+b.height/2;
+    const dx=Math.abs(cx-port.point.x),dy=cy-port.point.y;
+    if(dx>Math.min(24,Math.max(7,(port.aperture-width)/2+7))||dy>Math.min(12,Math.max(6,b.height*.06))||dy< -Math.max(7,b.height*.12))return null;
+    return {entryAngle:angle,guideAngle:guide};
+}
+function facePoints(face,w,h,angle,x=0,y=0){
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [[face.x,face.y],[face.x+face.width,face.y],[face.x+face.width,face.y+face.height+face.depth],[face.x,face.y+face.height+face.depth]].map(p=>({x:x+w/2+(p[0]-w/2)*c-(p[1]-h/2)*s,y:y+h/2+(p[0]-w/2)*s+(p[1]-h/2)*c}));
+}
+function intersects(a,b,pad=0){
+    for(const poly of [a,b])for(let i=0;i<poly.length;i++){
+        const p=poly[i],q=poly[(i+1)%poly.length],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy);
+        if(l<=0)continue;
+        const ax=-dy/l,ay=dx/l,pa=a.map(v=>v.x*ax+v.y*ay),pb=b.map(v=>v.x*ax+v.y*ay);
+        if(Math.max(...pa)+pad<=Math.min(...pb)||Math.max(...pb)+pad<=Math.min(...pa))return false;
+    }
+    return true;
+}
+// New print travels sideways if landscape, then rotates to its natural rest.
+// Sample that complete settle sweep, with arc-length margin for the interval
+// between samples. Existing print is its real stable painted rectangle.
+function ejectIntersects(receipt,position,d,port,other,otherPose,otherAngle){
+    if(!valid(receipt?.shelfFile?.photo,receipt?.name)||!valid(other?.shelfFile?.photo,other?.name)||!Number.isFinite(otherAngle))return true;
+    const face=geometry(d,d,kind(receipt.name),receipt.shelfFile.photo), o=geometry(otherPose.width,otherPose.height,kind(other.name),other.shelfFile.photo);
+    const occupied=facePoints(o,otherPose.width,otherPose.height,otherAngle,otherPose.x,otherPose.y), start=landscape(receipt.shelfFile.photo)?90:0;
+    // During upward travel the face is axis-aligned; use its vertical swept
+    // rectangle, clipped only conservatively at the slot plane.
+    const b=rotatedBounds(face,d,d,start),x=position.x+b.x,top=position.y+b.y,bottom=Math.min(port.point.y,port.point.y-d*.13+b.y+b.height);
+    if(bottom>top&&intersects([{x,y:top},{x:x+b.width,y:top},{x:x+b.width,y:bottom},{x,y:bottom}],occupied,1))return true;
+    const step=3,pad=1+Math.hypot(d/2,d/2)*Math.PI/120;
+    for(let angle=0;angle<=start;angle+=step)if(intersects(facePoints(face,d,d,angle,position.x,position.y),occupied,pad))return true;
+    return false;
+}

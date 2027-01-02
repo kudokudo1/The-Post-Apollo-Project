@@ -66,8 +66,17 @@ Item {
     readonly property real exposedMediaWidth: seatedExposure > 0 ? feedWidth(packet) : 0
     readonly property bool photoPacket:packet?.kind==="cd"&&packet?.media?.kind==="shelf-file"&&!!Photo.kind(packet.media.name)
     readonly property var photoFace:Photo.geometry(feedWidth(packet),feedHeight(packet),Photo.kind(packet?.media?.name),Photo.valid(packet?.media?.shelfFile?.photo,packet?.media?.name)?packet.media.shelfFile.photo:null)
-    readonly property real photoSeatAngle:photoPacket&&Photo.landscape(packet.media.shelfFile?.photo)?90:0
-    readonly property var photoSeatBounds:Photo.rotatedBounds(photoFace,feedWidth(packet),feedHeight(packet),photoSeatAngle)
+    readonly property real photoSeatAngle:photoPacket?(Number.isFinite(packet.photoGuideAngle)?packet.photoGuideAngle:(Photo.landscape(packet.media.shelfFile?.photo)?90:0)):0
+    property real photoDisplayAngle:0
+    onPacketChanged:{
+        photoGuideMotion.stop();
+        const isPhoto=packet?.kind==="cd"&&packet?.media?.kind==="shelf-file"&&!!Photo.kind(packet.media.name);
+        const target=isPhoto?(Number.isFinite(packet.photoGuideAngle)?packet.photoGuideAngle:(Photo.landscape(packet.media.shelfFile?.photo)?90:0)):0;
+        photoDisplayAngle=isPhoto&&Number.isFinite(packet.photoEntryAngle)?packet.photoEntryAngle:target;
+        if(photoDisplayAngle!==target){photoGuideMotion.from=photoDisplayAngle;photoGuideMotion.to=target;photoGuideMotion.start();}
+    }
+    NumberAnimation{id:photoGuideMotion;target:bay;property:"photoDisplayAngle";duration:130;easing.type:Easing.OutCubic}
+    readonly property var photoSeatBounds:Photo.rotatedBounds(photoFace,feedWidth(packet),feedHeight(packet),photoDisplayAngle)
     function exposedBand(index, count) {
         const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd"&&!photoPacket,index,count);
         if(photoPacket){
@@ -174,7 +183,7 @@ Item {
                 extension:bay.packet?.media?.extension ?? ""
                 photoPrintEnabled:bay.packet?.media?.kind==="shelf-file"
                 photo:bay.packet?.media?.shelfFile?.photo ?? null
-                rotation:bay.photoPacket ? bay.photoSeatAngle : 0
+                rotation:bay.photoPacket ? bay.photoDisplayAngle : 0
             }
             MediaFormatIcon {
                 anchors.fill:parent

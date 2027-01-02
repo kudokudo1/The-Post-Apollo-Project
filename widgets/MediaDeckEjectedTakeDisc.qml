@@ -316,7 +316,7 @@ PanelWindow {
         photoWheelChanging=true;looseFaceAngle=DiscWheel.turnMounted(disc,amount);photoWheelChanging=false;
         token.x=Math.max(minX,Math.min(maxX,token.x));token.y=Math.max(minY,Math.min(maxY,token.y));return true;
     }
-    property real photoTransportAngle:(upwardMouthY>0||photoMouthPreview)?(landscapePhoto?90:0):looseFaceAngle
+    property real photoTransportAngle:upwardMouthY>0?(landscapePhoto?90:0):looseFaceAngle
     Behavior on photoTransportAngle {
         // Enter the actual upward mouth already sideways; only settle after
         // the existing ejection clip has fully cleared. On approach to the

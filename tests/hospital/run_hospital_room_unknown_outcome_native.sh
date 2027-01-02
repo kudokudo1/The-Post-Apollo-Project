@@ -5,6 +5,8 @@ run=$(mktemp -d /var/tmp/hospital-unknown-outcome.XXXXXXXX)
 trap 'rm -rf "$run"' EXIT
 cp "$root/tests/fixtures/HospitalRoomUnknownOutcomeNative.qml" "$run/shell.qml"
 mkdir -p "$run/services/hospital"
+ln -s "$root/components" "$run/components"
+ln -s "$root/assets" "$run/assets"
 # Test only: copy the actual service, replacing exactly two pinned native
 # program paths with disposable fictional executables. No production
 # setting, source checkout, native binary, or authority is changed.

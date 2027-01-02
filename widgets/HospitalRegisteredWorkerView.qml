@@ -784,6 +784,8 @@ Item {
                     height: 27
                     label: roomLifecycle.loading ? "READING PX ROOM"
                            : "REFRESH ROOM LIFECYCLE"
+                    objectName: "hospitalRoomLifecycleRefresh"
+                    repeatLifecycle: roomLifecycle.refreshLifecycle
                     compactIcon: "↻"
                     accent: Colors.cyan
                     enabledAction: !roomLifecycle.loading && !roomLifecycle.operating

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -8,6 +9,14 @@ Scope {
     property string owner: "@me"
 
     property bool busy: false
+    property bool retiringRead: false
+    readonly property bool operationAvailable: !busy && !retiringRead && !commandProcess.running
+    readonly property alias detailLifecycle: detailLife
+    readonly property alias projectsLifecycle: projectsLife
+    property string detailScope: ""
+    property string projectsScope: ""
+    RepeatOperationLifecycle { id: detailLife }
+    RepeatOperationLifecycle { id: projectsLife }
     property string operation: ""
     property string stateText: "READY"
     property string lastError: ""
@@ -552,7 +561,7 @@ Scope {
     }
 
     function startOperation(name, args, label) {
-        if (busy)
+        if (!operationAvailable)
             return false;
 
         busy = true;
@@ -572,7 +581,8 @@ Scope {
     }
 
     function refreshProjects() {
-        return startOperation(
+        const requestOwner = owner;
+        const started = startOperation(
             "list",
             [
                 "bash",
@@ -583,6 +593,11 @@ Scope {
             ],
             "DISCOVERING PROJECTS"
         );
+        if (started) {
+            projectsScope = requestOwner;
+            projectsLife.begin(requestOwner);
+        }
+        return started;
     }
 
     function selectProject(index) {
@@ -645,8 +660,11 @@ Scope {
             "READING OPERATING MAP"
         );
 
-        if (started)
+        if (started) {
             activeDetailProjectNumber = number;
+            detailScope = owner + "|" + number;
+            detailLife.begin(detailScope);
+        }
 
         return started;
     }
@@ -1264,7 +1282,9 @@ Scope {
     }
 
     function parseProjects(payload) {
-        const parsed = JSON.parse(String(payload || "{}"));
+        const parsed = JSON.parse(String(payload));
+        if (!parsed || (!Array.isArray(parsed) && !Array.isArray(parsed.projects)))
+            throw new Error("PROJECT LIST MISSING");
         const rows = rowsFrom(parsed, "projects");
         const previousNumber = selectedNumber();
 
@@ -1291,9 +1311,13 @@ Scope {
     }
 
     function parseDetail(payload) {
-        const parsed = JSON.parse(String(payload || "{}"));
-
-        projectView = parsed.view || ({});
+        const parsed = JSON.parse(String(payload));
+        if (!parsed || !parsed.view || Number(parsed.view.number) !== selectedNumber()
+                || !parsed.view.id
+                || !parsed.fields || (!Array.isArray(parsed.fields) && !Array.isArray(parsed.fields.fields))
+                || !parsed.items || (!Array.isArray(parsed.items) && !Array.isArray(parsed.items.items)))
+            throw new Error("PROJECT DETAIL RECEIPT MISSING");
+        projectView = parsed.view;
         fields = rowsFrom(parsed.fields, "fields");
         items = rowsFrom(parsed.items, "items");
     }
@@ -1314,7 +1338,13 @@ Scope {
     }
 
     function maybeFinish() {
-        if (!busy || !stdoutSeen || !stderrSeen || !exitSeen)
+        if (!stdoutSeen || !stderrSeen || !exitSeen)
+            return;
+        if (retiringRead) {
+            retiringRead = false;
+            return;
+        }
+        if (!busy)
             return;
 
         const finishedOperation = operation;
@@ -1324,12 +1354,25 @@ Scope {
         busy = false;
         watchdog.stop();
 
+        const readLife = finishedOperation === "detail" ? detailLife
+            : finishedOperation === "list" ? projectsLife : null;
+        const exact = readLife ? readLife.ticket : null;
+        if (finishedOperation === "list" && (!exact || exact.scope !== owner)) {
+            if (exact) readLife.invalidate(exact);
+            return;
+        }
+
         // A project can change while a previous detail request is running.
         // Never publish project A's cards underneath project B's heading.
         if (finishedOperation === "detail") {
             const requestedProject = activeDetailProjectNumber;
             activeDetailProjectNumber = 0;
+            if (!exact || exact.scope !== owner + "|" + requestedProject) {
+                if (exact) readLife.invalidate(exact);
+                return;
+            }
             if (requestedProject !== selectedNumber()) {
+                readLife.invalidate(exact);
                 stateText = "PROJECT CHANGED // REFRESHING SELECTED MAP";
                 Qt.callLater(function() {
                     root.refreshSelectedProject();
@@ -1338,7 +1381,9 @@ Scope {
             }
         }
 
+        if (readLife && error.length > 0) exitCode = -1;
         if (exitCode !== 0) {
+            if (exact) readLife.complete(exact, "failure");
             if (finishedOperation === "remove-item") {
                 pendingRemovedItemId = "";
                 pendingRemovedProjectNumber = 0;
@@ -1365,11 +1410,12 @@ Scope {
 
         try {
             if (finishedOperation === "list") {
-                parseProjects(output || "{}");
+                parseProjects(output);
                 stateText =
                     projects.length > 0
                     ? "PROJECTS READY // " + String(projects.length)
                     : "NO PROJECTS";
+                readLife.complete(exact, "success");
                 projectsRefreshed();
 
                 if (projects.length > 0) {
@@ -1382,16 +1428,18 @@ Scope {
             }
 
             if (finishedOperation === "detail") {
-                parseDetail(output || "{}");
+                parseDetail(output);
                 stateText =
                     "OPERATING MAP READY // "
                     + String(items.length)
                     + " ITEM"
                     + (items.length === 1 ? "" : "S");
+                readLife.complete(exact, "success");
                 projectRefreshed();
                 return;
             }
         } catch (parseError) {
+            if (exact) readLife.complete(exact, "failure");
             lastError =
                 "PROJECT RESPONSE PARSE // "
                 + String(parseError);
@@ -1452,7 +1500,7 @@ Scope {
         }
 
         onExited: function(code, status) {
-            root.exitCode = Number(code);
+            root.exitCode = Number(status) === 0 ? Number(code) : -1;
             root.exitSeen = true;
             root.maybeFinish();
         }
@@ -1465,6 +1513,12 @@ Scope {
 
         onTriggered: {
             const finishedOperation = root.operation;
+            if (finishedOperation === "list" || finishedOperation === "detail") {
+                const life = finishedOperation === "list" ? projectsLife : detailLife;
+                life.complete(life.ticket, "failure");
+                root.retiringRead = commandProcess.running || root.stdoutSeen || root.stderrSeen || root.exitSeen;
+                if (commandProcess.running) commandProcess.running = false;
+            }
             root.busy = false;
             if (finishedOperation === "remove-item") {
                 root.pendingRemovedItemId = "";

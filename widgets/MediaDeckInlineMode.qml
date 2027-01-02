@@ -18,6 +18,21 @@ Item {
     property string switchLabel: "Cord mono"
     property string lockedReason: ""
     property bool chooseByPosition: false
+    property var rejectsMode: mode => false
+    property bool directionFault: false
+    property bool rejectionEnabled: false
+    property string rejectedMode: ""
+    readonly property bool directionRejected: !!rejectedMode && rejectsMode(rejectedMode)
+    readonly property bool canReject: visible && !dragging && rejectionEnabled && adapterInstalled
+        && !adapterHolding && (rejectsMode(leadingMode) || rejectsMode(trailingMode))
+    onChannelModeChanged: rejectedMode = ""
+    onAdapterInstalledChanged: rejectedMode = ""
+    onDirectionRejectedChanged: if (!directionRejected) rejectedMode = ""
+    function rejectPosition(mode) {
+        if (canReject && rejectsMode(mode)) { rejectedMode=mode; return true; }
+        rejectedMode="";
+        return false;
+    }
     property bool adapterManaged: false
     property bool adapterInstalled: true
     property bool adapterHolding: false
@@ -33,17 +48,20 @@ Item {
     // A labelled direction selector is a two-position control, not a toggle
     // that unexpectedly reverses when the already selected label is clicked.
     function requestPosition(x) {
-        if (!canPick) return;
+        if (!canPick && !canReject) return;
         if (adapterManaged && adapterHolding) { if (adapterChangeAllowed) adapterRequested(); return; }
-        if (!adapterInstalled || !interactive) return;
+        if (!adapterInstalled) return;
         const next = chooseByPosition
             ? (x < labelBoundary ? leadingMode : trailingMode)
             : (trailingSelected ? leadingMode : trailingMode);
-        if (next !== channelMode) switchRequested(next);
+        if (!rejectPosition(next) && interactive && next !== channelMode) switchRequested(next);
     }
     function requestOther() {
         if (adapterManaged && adapterHolding && adapterChangeAllowed) adapterRequested();
-        else if (canPick && adapterInstalled && interactive && !adapterHolding) switchRequested(trailingSelected ? leadingMode : trailingMode);
+        else if ((canPick || canReject) && adapterInstalled && !adapterHolding) {
+            const next=trailingSelected ? leadingMode : trailingMode;
+            if (!rejectPosition(next) && interactive) switchRequested(next);
+        }
     }
     readonly property var mount: fixedMount ?? (exposed
         ? Cord.inlineBerthMount(route,outputSize.width,outputSize.height,heads,occluder) : null)
@@ -57,7 +75,8 @@ Item {
     width: Cord.inlineWidth
     height: Cord.inlineHeight
     readonly property rect pointerBounds: canPick
-        ? Qt.rect(box.x,box.y,box.width,box.height) : Qt.rect(0,0,0,0)
+        ? Qt.rect(box.x,box.y,box.width,box.height) : canReject
+            ? Qt.rect(box.x,box.y,box.width,box.height) : Qt.rect(0,0,0,0)
     Rectangle {
         anchors.fill: parent
         rotation: {
@@ -67,7 +86,7 @@ Item {
         objectName: "mediaDeckInlineModeBarrel"
         radius: 4
         color: control.adapterInstalled ? "#30153e" : "#16051f"
-        border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange
+        border.color: (control.directionFault || control.directionRejected) ? Colors.red : switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange
             : control.interactive ? "#79637f" : "#514358"
         // Same molded shell palette as hifi-underbody-jack.svg and the
         // same fine material grain as MediaDeckJackBarrel.
@@ -77,6 +96,15 @@ Item {
             GradientStop { position: .25; color: "#472b56" }
             GradientStop { position: .61; color: "#30153e" }
             GradientStop { position: 1; color: "#16051f" }
+        }
+        Loader {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: -4
+            width: parent.width+4; height: 8
+            active: control.adapterInstalled && (control.directionRejected || control.directionFault)
+            visible: active
+            sourceComponent: MediaDeckSocketSeamLight { lamp: Colors.red }
         }
         Rectangle {
             anchors.fill: parent
@@ -140,7 +168,7 @@ Item {
             objectName: "mediaDeckInlineModeGrip"
             anchors.fill: parent
             hoverEnabled: true
-            enabled: control.canPick
+            enabled: control.canPick || control.canReject
             acceptedButtons: Qt.LeftButton | (control.adapterManaged ? Qt.MiddleButton : Qt.NoButton)
             cursorShape: Qt.PointingHandCursor
             onClicked: mouse => {
@@ -167,7 +195,7 @@ Item {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: .65
             text: lettering.mark
-            color: lettering.selected ? "#e6cfe9" : "#b6a0be"
+            color: control.directionRejected || control.directionFault ? Colors.red : lettering.selected ? "#e6cfe9" : "#b6a0be"
             font.pixelSize: 7
             font.weight: Font.DemiBold
         }

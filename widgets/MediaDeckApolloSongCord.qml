@@ -62,6 +62,10 @@ PanelWindow {
     property string inlineSwitchLabel: "Cord mono"
     property string inlineSwitchLockedReason: ""
     property bool inlineSwitchChooseByPosition: false
+    // A direction mismatch is feedback only, never a seat or route grant.
+    property var inlineRejectMode: mode => false
+    readonly property bool directionFault: portPolicy?.directionConflict?.() === true
+    readonly property bool clipDirectionFault: modeSwitch.directionRejected || directionSwitch.directionRejected
     property bool inlineSwitchInteractive: true
     property var inlineSwitchAction: mode=>lead.channelMode=mode
     // A typed inline berth is a physical capability, never connector or
@@ -732,6 +736,9 @@ PanelWindow {
         adapterHolding: !!ApolloSongInlineAdapterCustody.held
         adapterChangeAllowed: adapterHolding ? ApolloSongInlineAdapterCustody.canSeat(lead)
             : ApolloSongInlineAdapterCustody.canLift(lead)
+        rejectsMode: lead.inlineRejectMode
+        directionFault: lead.directionFault || !!a.rejectedFit || !!b.rejectedFit
+        rejectionEnabled: !lead.layoutRosterFrozen && !lead.portPolicy?.busy()
         onAdapterRequested: lead.requestInlineAdapter()
         onSwitchRequested: mode => lead.requestInlineMode(mode)
     }
@@ -757,6 +764,9 @@ PanelWindow {
         adapterHolding: !!ApolloSongInlineAdapterCustody.held
         adapterChangeAllowed: adapterHolding ? ApolloSongInlineAdapterCustody.canSeat(directionSlot)
             : ApolloSongInlineAdapterCustody.canLift(directionSlot)
+        rejectsMode: mode => lead.directionInstalled && !lead.directionModeAllowed(mode)
+        directionFault: lead.directionFault || !!a.rejectedFit || !!b.rejectedFit
+        rejectionEnabled: !lead.layoutRosterFrozen && !lead.portPolicy?.busy()
         onAdapterRequested: lead.requestDirectionAdapter()
         onSwitchRequested: mode => lead.requestDirectionMode(mode)
     }
@@ -953,6 +963,28 @@ PanelWindow {
         readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
         property var insertionGuide: null
+        // A refused fitting remains a free plug. Only a still-visible,
+        // still-incompatible same-family mouth can sustain this witness.
+        property string rejectedSocketKey: ""
+        readonly property var rejectedFit: rejectedSocketKey
+            ? lead.portPolicy?.rejectionFit?.(rejectedSocketKey,headId) ?? null : null
+        onRejectedFitChanged: if (!rejectedFit && rejectedSocketKey) rejectedSocketKey=""
+        readonly property bool rejectedSignal: !!rejectedFit
+            || (hasClaim && !pulled && (lead.directionFault || lead.clipDirectionFault || !!mate.rejectedFit))
+        Loader {
+            parent: lead.contentItem
+            objectName: plug.objectName+"DirectionRejectedSocket"
+            readonly property var mouth: plug.rejectedFit ?? (plug.rejectedSignal ? plug.fitted : null)
+            readonly property var lip: mouth?.insertionLip ?? mouth?.seat
+            active: lead.paintHeads && !!lip && plug.rejectedSignal
+            visible: active
+            width: Math.max(8,plug.sleeveWidth+6)
+            height: Math.max(5,8*lead.scaleFactor)
+            x: (lip?.x ?? 0)-width/2
+            y: (lip?.y ?? 0)-height/2
+            rotation: mouth?.angle ?? 0
+            sourceComponent: MediaDeckSocketSeamLight { lamp: Colors.red }
+        }
         readonly property point seat: !pulled ? restSeat : lead.handIsOnOtherOutput(lastRawHand) && lastHand
             ? steering.tipForNeck(lastHand, grip.angle, reliefJoin) : grip.tip
         readonly property real drawAngle: pulled ? grip.angle : restAngle
@@ -1197,6 +1229,8 @@ PanelWindow {
         }
         onPullArmed: {
             headClickWasDrag=false;
+            rejectedSocketKey = "";
+            mate.rejectedSocketKey = "";
             reelMotion.stop();
             cordTrace.stop();
             previewTension = 0;
@@ -1276,7 +1310,10 @@ PanelWindow {
             lastProbe = probe;
             lastHand = point;
             lastRawHand = rawHand;
-            const guide = magnet ?? approach;
+            const refused = !magnet && !direct && inOutput && canAttach
+                ? lead.portPolicy?.nearestRejection?.(probe,headId,13,point) ?? null : null;
+            rejectedSocketKey = refused?.key ?? "";
+            const guide = magnet ?? approach ?? refused;
             insertionGuide = guide?.insertionLip ? guide : null;
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
@@ -1303,6 +1340,7 @@ PanelWindow {
             const canAttach = !lead.workspaceManaged || lead.looseLayerState.allowsNewConnection;
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
             const release = grip.finishOnOutput(headId,lead.sourceScreen,dropped,_position);
+            if (!release || !canAttach || release.candidate?.id) rejectedSocketKey = "";
             // A rejected drop shows a clear, exposed pin rather than
             // looking attached at the uncommitted preview position.
             insertionGuide = null;
@@ -1364,6 +1402,7 @@ PanelWindow {
                 pinSeated: true
                 gripPressed: plug.pressed
                 gripHovered: plug.containsMouse
+                rejectedSignal: plug.rejectedSignal
                 mateInHand: cordArt.mateInHand
                 sourceComponent: plug.isFirst && lead.firstPlugArt ? lead.firstPlugArt : lead.plugArt
             }
@@ -1410,6 +1449,7 @@ PanelWindow {
             pinSeated: !!frame?.seated
             gripPressed: plug.pressed
             gripHovered: plug.containsMouse
+            rejectedSignal: plug.rejectedSignal
             mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
                 || lead.traceLight
             sourceComponent: plug.isFirst && lead.firstPlugArt ? lead.firstPlugArt : lead.plugArt

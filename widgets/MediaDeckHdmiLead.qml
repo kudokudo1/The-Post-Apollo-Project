@@ -11,7 +11,7 @@ MediaDeckApolloSongCord {
     required property var registry
     readonly property string connectorKind: "hdmi"
     property var previousVideoBank: null
-    readonly property string videoFittings: endpointA?.hasClaim && endpointB?.hasClaim
+    readonly property string videoFittings: !directionFault && endpointA?.hasClaim && endpointB?.hasClaim
         && !endpointA.pulled && !endpointB.pulled
         ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
     function publishVideoFittings() {
@@ -68,6 +68,7 @@ MediaDeckApolloSongCord {
         : "Direction cannot change while another connector is in motion."
     inlineSwitchInteractive: !Direction.known(aRole) && !Direction.known(bRole)
         && !(endpointA?.hasClaim && endpointB?.hasClaim)
+    inlineRejectMode: mode => Direction.rejectsMode(aRole,true,mode) || Direction.rejectsMode(bRole,false,mode)
     inlineSwitchAction: mode=>{
         if (inlineSwitchInteractive && !captured && Direction.known(mode)) explicitDirection=mode;
     }
@@ -88,6 +89,11 @@ MediaDeckApolloSongCord {
         const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
         return Direction.admits(row,other,head===firstId,effectiveDirection,aRole,bRole,!!initialSocket);
     }
+    function rejectionFit(key,head) {
+        if (!registry) return null;
+        const row=TypedPolicy.admitted(policyRows,registry.claims,key,connectorKind,head);
+        return row && row.accepting!==false && !directionAdmits(row,head) ? contact(row) : null;
+    }
     paintOccluders: registry?.cordPaintOccluders ?? []
     shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
@@ -102,6 +108,23 @@ MediaDeckApolloSongCord {
         nearest: (point, head, limit) => hdmi.registry ? hdmi.contact(TypedPolicy.nearest(
             hdmi.policyRows.filter(row => hdmi.directionAdmits(row,head)),
             hdmi.registry.claims,point,hdmi.connectorKind,head,limit)) : null,
+        directionConflict: () => Direction.fixedConflict(hdmi.aRole,hdmi.bRole)
+            || (Direction.known(hdmi.effectiveDirection) && hdmi.inlineRejectMode(hdmi.effectiveDirection)),
+        rejectionFit: (key,head) => hdmi.rejectionFit(key,head),
+        nearestRejection: (point,head,limit,neck) => {
+            let closest=null,best=limit;
+            for (const row of hdmi.policyRows) {
+                const fit=hdmi.rejectionFit(row.key,head);
+                if (!fit) continue;
+                const r=fit.angle*Math.PI/180, tail=hdmi.pointerDepth*hdmi.scaleFactor;
+                const tipDist=Math.hypot(point.x-row.seat.x,point.y-row.seat.y);
+                const neckDist=neck ? Math.hypot(neck.x-fit.seat.x+Math.sin(r)*tail,
+                    neck.y-fit.seat.y-Math.cos(r)*tail) : Infinity;
+                const dist=Math.min(tipDist,neckDist);
+                if (dist<best) {best=dist;closest=fit;}
+            }
+            return closest;
+        },
         commit: (key, head) => hdmi.registry?.commit(
             hdmi.directionAdmits(hdmi.policyRows.find(row => row.key === key),head) ? key : "",
             hdmi.connectorKind,head),

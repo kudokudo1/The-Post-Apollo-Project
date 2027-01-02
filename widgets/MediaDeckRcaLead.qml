@@ -4,6 +4,7 @@ import "MediaDeckRubberProfile.js" as RubberProfile
 import "MediaDeckJackDimensions.js" as Jack
 import "MediaDeckRcaGeometry.js" as Rca
 import "MediaDeckTypedCordPolicy.js" as Typed
+import "MediaDeckHdmiDirection.js" as Direction
 
 // Channel-keyed fittings. Publish physical seats only; the owning devices
 // decide whether to arm an actual audio or video path.
@@ -14,7 +15,7 @@ MediaDeckApolloSongCord {
     readonly property var spec: Rca.itemFor(channel)
     readonly property string fittingKind: Rca.fittingKind(channel)
     property var previousCompositeBank: null
-    readonly property string compositeFittings: endpointA?.hasClaim && endpointB?.hasClaim
+    readonly property string compositeFittings: !directionFault && endpointA?.hasClaim && endpointB?.hasClaim
         && !endpointA.pulled && !endpointB.pulled
         ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
     function publishCompositeFittings() {
@@ -72,8 +73,12 @@ MediaDeckApolloSongCord {
         const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
         const other = mate?.hasClaim ? rowFor(mate.socketKey) : null;
         if (!other) return true;
-        const known = port => port.role === "in" || port.role === "out";
-        return !known(row) || !known(other) || row.role !== other.role;
+        return !Direction.fixedConflict(row.role,other.role);
+    }
+    function rejectionFit(key,head) {
+        if (!registry) return null;
+        const row=Typed.admitted(policyRows,registry.claims,key,fittingKind,head);
+        return row && row.accepting!==false && !directionAdmits(row,head) ? contact(row) : null;
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
     shadowCasters: registry?.cordShadowCasters ?? []
@@ -105,6 +110,25 @@ MediaDeckApolloSongCord {
                 const dist=Math.hypot(point.x-fit.seat.x+Math.sin(r)*tail,
                                       point.y-fit.seat.y-Math.cos(r)*tail);
                 if (dist < best) { best=dist; closest=fit; }
+            }
+            return closest;
+        },
+        directionConflict: () => Direction.fixedConflict(
+            lead.endpointA?.hasClaim && !lead.endpointA.pulled ? lead.rowFor(lead.endpointA.socketKey)?.role : "",
+            lead.endpointB?.hasClaim && !lead.endpointB.pulled ? lead.rowFor(lead.endpointB.socketKey)?.role : ""),
+        rejectionFit: (key,head) => lead.rejectionFit(key,head),
+        nearestRejection: (point,head,limit,neck) => {
+            if (!lead.registry) return null;
+            let closest=null,best=limit;
+            for (const row of lead.policyRows) {
+                const fit=lead.rejectionFit(row.key,head);
+                if (!fit) continue;
+                const r=fit.angle*Math.PI/180, tail=lead.drawDepth*lead.scaleFactor;
+                const tipDist=Math.hypot(point.x-row.seat.x,point.y-row.seat.y);
+                const neckDist=neck ? Math.hypot(neck.x-fit.seat.x+Math.sin(r)*tail,
+                    neck.y-fit.seat.y-Math.cos(r)*tail) : Infinity;
+                const dist=Math.min(tipDist,neckDist);
+                if (dist<best) {best=dist;closest=fit;}
             }
             return closest;
         },

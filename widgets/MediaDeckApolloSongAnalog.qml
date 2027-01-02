@@ -31,8 +31,22 @@ MediaDeckApolloSongCord {
         const first=head===firstId;
         return !Direction.known(row.role) || row.role===(first ? Direction.opposite(directionMode) : directionMode);
     }
+    // The baseline analog cable is mechanically reversible; same-role
+    // seats already cannot authorize audio. A fitted direction clip has a
+    // stricter physical admission check. Both use the same red witness.
+    function mismatch(row,head) {
+        if (!row || !directionInstalled) return false;
+        return Direction.rejectsMode(row.role,head===firstId,directionMode) || row.role==="control";
+    }
+    function rejectionFit(key,head) {
+        const row=ownDescriptor(key) ?? registry?.current(key);
+        const home=headHome(head);
+        const possible=row && (row===home ? homeIsPainted(home) && homeAvailable(head)
+            : registry?.available(row,head,"cable"));
+        return possible && (!acceptsTarget || acceptsTarget(head,key)) && mismatch(row,head) ? descriptor(row) : null;
+    }
     property var lastAudioBank: null
-    readonly property string acceptedAudioPath: (effectiveChannelMode === "stereo" || effectiveChannelMode === "mono")
+    readonly property string acceptedAudioPath: !directionFault && (effectiveChannelMode === "stereo" || effectiveChannelMode === "mono")
         && endpointA?.hasClaim && endpointB?.hasClaim && !endpointA.pulled && !endpointB.pulled
         ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,effectiveChannelMode]) : ""
     function publishAudioPath() {
@@ -183,6 +197,25 @@ MediaDeckApolloSongCord {
         },
         swept: (head, guide, previous, current, motion, retained) => analog.accepted(head,guide)
             ? analog.descriptor(analog.registry?.sweptGrabCandidate(head, {id:guide}, previous, current, motion, "cable", retained)) : null,
+        directionConflict: () => Direction.fixedConflict(analog.endpointRole(analog.endpointA),analog.endpointRole(analog.endpointB))
+            || (analog.directionInstalled && !analog.directionModeAllowed(analog.directionMode)),
+        rejectionFit: (key,head) => analog.rejectionFit(key,head),
+        nearestRejection: (point,head,limit,neck) => {
+            let closest=null,best=limit;
+            const home=analog.headHome(head);
+            const rows=[...(analog.registry?.rows ?? []), ...(home ? [home] : [])];
+            for (const row of rows) {
+                const fit=analog.rejectionFit(row.id,head);
+                if (!fit) continue;
+                const r=fit.angle*Math.PI/180, tail=analog.pointerDepth*analog.scaleFactor;
+                const tipDist=Math.hypot(point.x-row.point.x,point.y-row.point.y);
+                const neckDist=neck ? Math.hypot(neck.x-fit.seat.x+Math.sin(r)*tail,
+                    neck.y-fit.seat.y-Math.cos(r)*tail) : Infinity;
+                const dist=Math.min(tipDist,neckDist);
+                if (dist<best) {best=dist;closest=fit;}
+            }
+            return closest;
+        },
         commit: (key, head, point) => {
             const r = analog.registry;
             if (key && analog.headHome(head)?.id === key && analog.homeIsPainted(analog.headHome(head)) && analog.homeAvailable(head) && analog.accepted(head,key)) {

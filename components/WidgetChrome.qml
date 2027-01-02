@@ -159,6 +159,8 @@ Item {
     // DW7d: opt-in, owner-supplied read-only observation. Never owns IPC.
     property bool observationSupported: false
     property bool observationBusy: false
+    // Existing observer status is presentation-only, never an admission guard.
+    property string observationPhase: "idle"
     property string observationReadout: ""
     readonly property bool observationRequestAvailable: (tesseractPart.instance?.ownerControlsActive === true)
         && observationSupported && !observationBusy
@@ -777,6 +779,7 @@ Item {
                 ownerGeometryReady: root.geometryReady
                 observationSupported: root.observationSupported
                 observationBusy: root.observationBusy
+                observationPhase: root.observationPhase
                 observationReadout: root.observationReadout
                 onObservationRequested: if (root.observationRequestAvailable)
                     root.observationRequested()

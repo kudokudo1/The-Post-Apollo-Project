@@ -1,0 +1,37 @@
+name: Shared Loading Ouroboros native
+on:
+  pull_request:
+    paths:
+      - 'assets/icons/loading-ouroboros.svg'
+      - 'assets/icons/reset-ouroboros.svg'
+      - 'components/Loading*.qml'
+      - 'components/ActionButton.qml'
+      - 'components/qmldir'
+      - 'components/TesseractMenu.qml'
+      - 'components/WidgetChrome.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'widgets/ProjectorW.qml'
+      - 'widgets/PrismW.qml'
+      - 'tests/components/*loading_ouroboros*'
+      - 'tests/fixtures/ProjectorLoadingOuroborosNative.qml'
+      - '.github/workflows/loading-ouroboros-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    strategy:
+      matrix:
+        scale: ["1", "1.25", "2"]
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git python3 qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/components/test_loading_ouroboros_contract.py
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_SCALE_FACTOR: ${{ matrix.scale }}
+        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_loading_ouroboros.qml

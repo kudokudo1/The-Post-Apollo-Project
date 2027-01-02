@@ -116,6 +116,8 @@ SoulPopup {
     readonly property bool ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady
     property bool observationSupported: false
     property bool observationBusy: false
+    // Existing observer status is presentation-only, never an admission guard.
+    property string observationPhase: "idle"
     property string observationReadout: ""
     signal observationRequested()
     property bool positionSupported: false
@@ -464,12 +466,19 @@ SoulPopup {
                     color: Colors.white
                     wrapMode: Text.Wrap
                 }
-                ActionButton {
+                LoadingActionButton {
                     id: outputSample
+                    objectName: "tesseractOutputSample"
                     visible: root.observationSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: root.observationBusy ? "READING" : "REFRESH OUTPUT SAMPLE"
+                    loadingPhase: root.observationBusy ? "running"
+                        : root.observationPhase === "sampled" ? "success"
+                        : root.observationPhase === "unavailable" ? "failure" : "idle"
+                    // Work has no measured progress; keep its tail hollow.
+                    // Busy disables input while the active readout stays legible.
+                    unavailableOpacity: root.observationBusy ? 1 : 0.34
                     accentColor: Colors.cyan
                     available: root.observationSupported && root.ownerControlsActive && !root.observationBusy
                     keyboardSelected: root.traySelectedAction?.kind === "output-sample"

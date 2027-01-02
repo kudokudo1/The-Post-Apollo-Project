@@ -18,7 +18,8 @@ Scope {
     ]
 
     property var assignments: []
-    property bool loading: false
+    readonly property bool loading: roomRead.busy
+    readonly property var refreshLifecycle: roomRead.scope === String(roomId || "").trim() ? roomRead.lifecycle : ({phase:"idle",progress:-1})
     property bool writing: false
     property bool orchestrating: false
     property string lastError: ""
@@ -86,12 +87,11 @@ Scope {
             return false;
         }
 
-        if (loading || listProcess.running)
+        if (loading)
             return false;
 
-        loading = true;
         lastError = "";
-        listProcess.exec(pxArgs([
+        return roomRead.read(room, pxArgs([
             "hospital",
             "assignments",
             "--room-id",
@@ -102,7 +102,6 @@ Scope {
             "200",
             "--json"
         ]));
-        return true;
     }
 
     function permissionList(value) {
@@ -294,40 +293,17 @@ Scope {
             Qt.callLater(root.refresh);
     }
 
-    Process {
-        id: listProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-                if (!body)
-                    return;
-
-                try {
-                    const result = JSON.parse(body);
-                    if (!Array.isArray(result))
-                        throw new Error("Assignments returned non-array data");
-                    root.assignments = result;
-                    root.lastError = "";
-                } catch (error) {
-                    root.assignments = [];
-                    root.lastError = root.compactPxError(body || error);
-                }
+    HospitalRoomListRead {
+        id: roomRead
+        onSettled:function(scope,success,rows,error) {
+            if (scope !== String(root.roomId || "").trim()) {
+                // Existing room-selection read was refused while the old
+                // child drained; only now can the selected room be read.
+                if(root.roomId)Qt.callLater(root.refresh);
+                return;
             }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(detail);
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.loading = false;
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError = "PX HOSPITAL ASSIGNMENTS EXIT " + String(code);
+            root.assignments=rows;
+            root.lastError=success?"":root.compactPxError(error);
             root.assignmentsRefreshed();
         }
     }

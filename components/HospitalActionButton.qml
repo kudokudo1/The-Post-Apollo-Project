@@ -17,7 +17,7 @@ ActionButton {
     property string miniIcon: compactIcon
     property string actionDescription: label
     // The established reverse arrow is a readback fallback; preserve busy/status and open labels.
-    repeatArtwork: !openKey && compactIcon === "↻" && label.startsWith("REFRESH")
+    repeatArtwork: !openKey && compactIcon === "↻" && (label.startsWith("REFRESH") || !!repeatLifecycle)
 
     readonly property real textBudget: Math.max(0, width - 12)
     readonly property bool fullLabelFits:

@@ -166,6 +166,8 @@ Item {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    objectName: "reportServiceRefresh"
+                    repeatLifecycle: reportService.refreshLifecycle
                     width: 86
                     anchors.verticalCenter: parent.verticalCenter
                     label:

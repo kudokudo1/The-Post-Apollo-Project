@@ -290,6 +290,8 @@ Rectangle {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    objectName: "assignmentServiceRefresh"
+                    repeatLifecycle: assignmentService.refreshLifecycle
                     width: 78
                     label:
                         assignmentService.loading

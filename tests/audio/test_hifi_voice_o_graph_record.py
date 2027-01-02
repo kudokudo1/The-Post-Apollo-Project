@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts/audio"))
 import hifi_record_take as take
 
 
-def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=None):
+def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=None, receipt_sink=None):
     real_popen = subprocess.Popen
     timeline = []
     verified = []
@@ -236,6 +236,8 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             with wave.open(str(file), "rb") as raw:
                 assert (raw.getframerate(), raw.getnchannels()) == (48000, 2)
             assert take.recent_takes(folder)[0] == [file.as_uri()]
+        if receipt_sink is not None:
+            receipt_sink(event)
         return code, event["state"]
 
 

@@ -18,7 +18,7 @@ Item {
         id: art
         objectName: face.pictureName
         anchors.fill: parent
-        source: face.written ? Qt.resolvedUrl("../assets/media/data-cdr-written.svg") : face.disc?.artwork ?? ""
+        source: face.written ? Qt.resolvedUrl("../assets/media/"+face.written.art) : face.disc?.artwork ?? ""
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(face.artworkPixels,face.artworkPixels)
         smooth: true

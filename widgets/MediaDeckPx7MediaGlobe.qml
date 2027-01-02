@@ -3,6 +3,7 @@ import QtQuick.Effects
 import "../components"
 import "MediaDeckPx7OrbGeometry.js" as Orb
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "MediaDeckWrittenCdrPolicy.js" as Written
 
 // Paint only: the recorder and cassette still own their exact media.
 Item {
@@ -60,7 +61,7 @@ Item {
             const diameter=Math.min(item.diameter,apertureRadius*1.76);
             const printed=diameter>occluded+.25;
             occluded=Math.max(occluded,diameter);
-            return {item,diameter,depth,bottom:.16+k*depth,top:.16+(k+1)*depth,printed,front:k===discs.length-1 && !!disc};
+            return {item, written:Written.metadata(item),diameter,depth,bottom:.16+k*depth,top:.16+(k+1)*depth,printed,front:k===discs.length-1 && !!disc};
         }).reverse();
     }
     readonly property real cartridgeScale: cartridge ? Math.min(1,apertureRadius*.87 /
@@ -261,12 +262,25 @@ Item {
                     opacity: exchanging ? globe.exchangeProgress : 1
                     width: parent.modelData.diameter*.967
                     height: width
-                    source:parent.modelData.item.artwork ?? ""
+                    readonly property var written:parent.modelData.written
+                    source:written ? Qt.resolvedUrl("../assets/media/"+written.art) : parent.modelData.item.artwork ?? ""
                     objectName: parent.modelData.front ? "mediaDeckPx7GlobeFrontArtwork" : "mediaDeckPx7GlobeBackingArtwork"
                     rotation: parent.modelData.front ? globe.discAngle : 0
                     sourceSize: Qt.size(420,420)
                     mipmap: true
                     fillMode:Image.PreserveAspectFit
+                    Loader {
+                        id:writtenFrontPrint
+                        objectName:"mediaDeckPx7GlobeWrittenPrint"
+                        active:!!parent.written && parent.status===Image.Ready && parent.paintedWidth>=55
+                        anchors.centerIn:parent;width:parent.paintedWidth;height:parent.paintedHeight
+                        readonly property var written:parent.written
+                        sourceComponent:MediaFormatGalleryPrint {
+                            printWindows:writtenFrontPrint.written.windows
+                            fileName:writtenFrontPrint.written.name
+                            fileSizeBytes:writtenFrontPrint.written.bytes
+                        }
+                    }
                     Text {
                         visible: parent.parent.modelData.item.number>0
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -289,8 +303,21 @@ Item {
                 height:width
                 scale:1-.24*globe.exchangeProgress
                 opacity:1-globe.exchangeProgress
-                source:globe.exchangeDisc?.artwork ?? ""
+                readonly property var written:Written.metadata(globe.exchangeDisc)
+                source:written ? Qt.resolvedUrl("../assets/media/"+written.art) : globe.exchangeDisc?.artwork ?? ""
                 sourceSize:Qt.size(420,420);mipmap:true
+                Loader {
+                    id:writtenOutgoingPrint
+                    objectName:"mediaDeckPx7GlobeOutgoingWrittenPrint"
+                    active:!!parent.written && parent.status===Image.Ready && parent.paintedWidth>=55
+                    anchors.centerIn:parent;width:parent.paintedWidth;height:parent.paintedHeight
+                    readonly property var written:parent.written
+                    sourceComponent:MediaFormatGalleryPrint {
+                        printWindows:writtenOutgoingPrint.written.windows
+                        fileName:writtenOutgoingPrint.written.name
+                        fileSizeBytes:writtenOutgoingPrint.written.bytes
+                    }
+                }
                 Text {
                     visible:(globe.exchangeDisc?.number ?? 0)>0
                     anchors.horizontalCenter:parent.horizontalCenter

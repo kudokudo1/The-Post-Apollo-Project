@@ -347,7 +347,7 @@ Item {
             AngelActionButton {
                 id: recordClockButton
                 objectName: "angelRecordClockButton"
-                width: 113
+                width: height
                 height: parent.height
                 label: "RECORD NOW"
                 labelPixelSize: 10
@@ -357,15 +357,8 @@ Item {
                 SaveActionContent {
                     anchors.fill: parent
                     caption: recordClockButton.label
-                    compactIconOnly: false
-                    captionPixelSize: recordClockButton.labelPixelSize
+                    compactIconOnly: true
                     lightFace: Qt.colorEqual(recordClockButton.fillColor, Colors.yellow)
-                    captionColor: lightFace ? Colors.black : recordClockButton.foregroundColor
-                    captionGlowEnabled: showsCaption
-                    captionGlowColor: recordClockButton.contentGlowColor
-                    captionGlowOpacity: recordClockButton.effectiveContentGlowOpacity
-                    captionGlowRadius: recordClockButton.contentGlowRadius
-                    captionGlowSamples: recordClockButton.contentGlowSamples
                     showToolTip: recordClockButton.hovered
                 }
                 accentColor: Colors.white
@@ -382,6 +375,7 @@ Item {
 
             TextField {
                 id: manualDigitsInput
+                objectName: "angelManualDigitsInput"
                 width: Math.max(0, parent.width - recordManualButton.width
                                 - parent.spacing)
                 height: parent.height
@@ -415,11 +409,20 @@ Item {
 
             AngelActionButton {
                 id: recordManualButton
-                width: 113
+                objectName: "angelRecordManualButton"
+                width: height
                 height: parent.height
                 label: "RECORD ENTRY"
-                labelPixelSize: 9
-                trackLabelGlowLocally: true
+                showLabel: false
+                Accessible.name: label
+                contentGlowEnabled: false
+                SaveActionContent {
+                    anchors.fill: parent
+                    caption: recordManualButton.label
+                    compactIconOnly: true
+                    lightFace: Qt.colorEqual(recordManualButton.fillColor, Colors.yellow)
+                    showToolTip: recordManualButton.hovered
+                }
                 accentColor: Colors.white
                 available: AngelObservationsStore.writable
                            && AngelPolicy.validDigits(manualDigitsInput.text)

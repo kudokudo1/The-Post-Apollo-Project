@@ -20,7 +20,9 @@ import json,pathlib,sys
 files=list(pathlib.Path(sys.argv[1]).rglob("angel-observations-v1.json"))
 assert len(files)==1
 doc=json.loads(files[0].read_text())
-assert len(doc["observations"])==1 and doc["observations"][0]["captureMode"]=="clock"
+assert len(doc["observations"])==2
+assert {row["captureMode"] for row in doc["observations"]}=={"clock","manual"}
+assert next(row for row in doc["observations"] if row["captureMode"]=="manual")["digits"]=="347"
 print("ANGEL_RECORD_CLOCK_CARD_DURABLE_PRIVATE_PASS")
 PY
 ' native "$run"

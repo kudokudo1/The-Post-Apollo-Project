@@ -52,7 +52,13 @@ assert "onManagedCloseRequested: root.close()" in notifications
 
 # An Identity Center X intentionally removes a specific identity: not a Close.
 identity = (ROOT / "widgets/cpuplus/CpuPlusIdManagementPane.qml").read_text(encoding="utf-8")
-assert "id: removeButton" in identity and 'label: "X"' in identity
+remove = identity.split("id: removeButton", 1)[1].split("Column {", 1)[0]
+assert "label: DaggerGlyph.cross" in remove and "destructive: true" in remove
+assert 'Accessible.name: "Remove local ID"' in remove
+assert "pane.identities.length > 1" in remove and "pane.snapshot.writable" in remove
+assert "onClicked: pane.armRemove(idRow.modelData.id," in remove
+assert "item.id === pane.removeArmedId && item.name === pane.removeArmedName" in identity
+assert "SocialIdentityStore.removeIdentity(removeArmedId)" in identity
 
 # Callers now render CrossCloseButton (one-line glyph rollback in its label).
 # CloseButton retains its ordinary × rollback identity and now uses the

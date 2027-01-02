@@ -170,7 +170,9 @@ test("native Social title invokes its real seat only in local or exact V2 pair c
     assert.match(grip,/acceptedButtons:typeof nativeMoveStarter===\"function\"\?Qt.LeftButton/);
     assert.match(grip,/if\(mouse.button!==Qt.LeftButton\|\|nativeMoveStarter\(\)!==true\)mouse.accepted=false/);
     assert.match(social,/managedNativeTitleMoveAvailable:messagingWindow.nativeHeaderMoveReady/);
-    assert.match(social,/nativeHeaderMoveReady: menuOpen && socialReady && sharedPositionReady\s*&& \(\(messagingContent.nativeChromeActive && !headerBusy && !externalSelected\)\s*\|\| \(externalHeaderVisible && headerContextReady\s*&& headerOwner.phase === "ACTIVE" && !headerOwner.leaving\)\)/);
+    assert.match(social,/nativeHeaderMoveReady: menuOpen && socialReady && sharedPositionReady\s*&& \(\(messagingContent.nativeChromeActive && !headerBusy && !externalSelected\)\s*\|\| \(externalHeaderVisible && headerContextReady\s*&& headerOwner.phase === "ACTIVE" && !headerOwner.leaving\)\s*\|\| browserHeaderVisible \|\| desktopHeaderVisible\)/);
+    assert.match(social,/browserHeaderVisible: menuOpen && xSelected && browserHeaderReserve===56\s*&& xReady && xDocked && browserExactConId>0 && !headerBusy\s*&& !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen/);
+    assert.match(social,/desktopHeaderVisible: menuOpen && providerDesktopManaged && desktopHeaderReserve===56\s*&& desktopReady && desktopDocked && desktopExactConId>0 && !headerBusy\s*&& !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen/);
     assert.match(social,/if\(!nativeHeaderMoveReady\)return false/);
     const start=social.indexOf("function requestNativeHeaderMove()");
     const snippet=social.slice(start,social.indexOf("function initializeSharedPosition",start));

@@ -75,7 +75,13 @@ test("shell mounts a single store and Prism owns startup recovery and explicit s
     assert.match(prism,/replaceOtherOutput !== geometryDeferred/);
     assert.match(prism,/if \(!descendantOpen\) root.saveGeometry\(replaceOtherOutput\)/);
     assert.match(menu,/property bool persistenceSupported: false/);
-    assert.match(menu,/label: root.persistenceDeferred \? "REPLACE SAVED OUTPUT" : "SAVE GEOMETRY"/);
+    const save = menu.slice(menu.indexOf("SaveButton {"), menu.indexOf("SoulPopupText {", menu.indexOf("SaveButton {")));
+    assert.match(save,/id: geometrySave/);
+    assert.match(save,/actionCaption: root.persistenceDeferred \? "Replace saved output geometry" : "Save geometry"/);
+    assert.match(save,/available: root.persistenceSupported && root.persistenceAvailable && root.ownerControlsActive/);
+    assert.match(save,/onSaveRequested: root.geometrySaveRequested\(root.persistenceDeferred\)/);
+    assert.match(menu,/kind: "save-geometry", label: geometrySave.actionCaption, key: geometrySave/);
+    assert.match(menu,/root.persistenceDeferred \? "REPLACE SAVED OUTPUT \/\/ " : ""/);
     assert.doesNotMatch(menu,/child\.persistenceSupported/);
     assert.match(prism,/geometryMatchesSaved \? "SAVED" : "SESSION ONLY/);
 });

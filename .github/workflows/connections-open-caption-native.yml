@@ -12,16 +12,22 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    container: fedora:44
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         backend: [software, rhi]
     steps:
-      - run: |
-          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
-          dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtmultimedia qt6-qtwayland xorg-x11-server-Xvfb xdotool util-linux mesa-dri-drivers dbus-daemon git ripgrep
       - uses: actions/checkout@v4
-      - run: bash tests/cpuplus/run_connections_open_caption_native.sh ${{ matrix.backend }}
+      - name: Provision disposable Fedora test image
+        run: |
+          docker build -t pa-connections-caption-ci - <<'DOCKERFILE'
+          FROM fedora:44
+          RUN dnf install -y --setopt=install_weak_deps=False dnf5-plugins && dnf copr enable -y errornointernet/quickshell && dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtmultimedia qt6-qtwayland xorg-x11-server-Xvfb xdotool util-linux mesa-dri-drivers dbus-daemon git ripgrep
+          DOCKERFILE
+      - name: Mount real panes without network, device or account access
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --mount type=bind,src="$GITHUB_WORKSPACE",dst=/src,readonly \
+            -e PA_CONNECTION_OPEN_FIXTURE=CI_NETWORK_DISABLED \
+            pa-connections-caption-ci bash /src/tests/cpuplus/run_connections_open_caption_native.sh ${{ matrix.backend }}

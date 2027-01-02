@@ -4,7 +4,9 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 backend=${1:-software}
 work=$(mktemp -d /tmp/pa-connections-caption.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
-unshare -Urnp --fork --mount-proc bash -s -- "$root" "$work" "$backend" <<'ISOLATED'
+# Called only inside the CI's disposable, network-disabled container.
+[[ ${PA_CONNECTION_OPEN_FIXTURE:-} == CI_NETWORK_DISABLED ]] || exit 64
+bash -s -- "$root" "$work" "$backend" <<'ISOLATED'
 set -euo pipefail
 root=$1 work=$2 backend=$3
 trap 'jobs -pr | xargs -r kill; wait || :' EXIT

@@ -9,6 +9,7 @@ Item {
     property bool outwardUp: false
     property bool fusedLips: false
     property bool preview: false
+    property bool exposeDarkOpening: false
     // Optional material inlay, independent of feed/receipt state. Existing
     // PX-7 and Optical mouths preserve their original uncolored trim.
     property color inlayInk: "transparent"
@@ -102,6 +103,21 @@ Item {
             startX: 3; startY: 1.1*rail.unit
             PathLine { x: rail.width-3; y: 1.1*rail.unit }
         }
+    }
+    // Opening geometry is the same throat used by the fit/gesture owner.
+    // Render this optional dark aperture above the lower grazing highlight,
+    // so an outward-up mouth reads as a slot rather than a white line.
+    Rectangle {
+        objectName: "mediaDeckCartridgeDarkOpening"
+        visible: mouth.exposeDarkOpening && !mouth.fusedLips
+        x:mouth.sideClearance
+        y:mouth.openingTop+.35
+        width:mouth.openingWidth
+        height:Math.max(0,mouth.openingDepth-.7)
+        radius:Math.min(1,height/2)
+        color:mouth.preview ? "#34162d" : "#09070d"
+        border.width:.35
+        border.color:mouth.preview ? "#bb579f" : "#221925"
     }
     Item {
         id: trim

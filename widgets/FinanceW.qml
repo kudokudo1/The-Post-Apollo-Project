@@ -2343,7 +2343,7 @@ Row {
                                     trackLabelGlowLocally: true
                                     width: 66
                                     height: 28
-                                    label: "RELOAD"
+                                    repeatArtwork: true; label: "RELOAD"
                                     labelPixelSize: 9
                                     accentColor: Colors.cyan
                                     available: financeDrafts.state !== "pending"

@@ -94,6 +94,8 @@ Item {
         id: button
 
         property string label: ""
+        property bool repeatArtwork: false
+        Accessible.name: repeatArtwork ? label : ""
         property bool enabledAction: true
         property bool selectedAction: false
         property bool primaryBlue: false
@@ -117,6 +119,8 @@ Item {
             : accentColor
 
         GohuText {
+            id:actionText
+            visible:!button.repeatArtwork
             anchors.centerIn: parent
             text: button.label
             font.pixelSize: 10
@@ -126,6 +130,15 @@ Item {
                 : button.primaryBlue ? Colors.blue
                 : button.accentColor
             opacity: 1.0
+        }
+
+        Loader {
+            active:button.repeatArtwork
+            anchors.fill:parent
+            sourceComponent:ResetActionContent {
+                caption:button.label; captionPixelSize:10; ink:actionText.color
+                glowEnabled:false; showToolTip:mouse.containsMouse
+            }
         }
 
         MouseArea {
@@ -546,7 +559,7 @@ Item {
                         ActionButton {
                             width: 84
                             anchors.verticalCenter: parent.verticalCenter
-                            label: "REFRESH MAP"
+                            repeatArtwork: true; label: "REFRESH MAP"
                             primaryBlue: true
                             enabledAction:
                                 !root.projectService.busy

@@ -3886,6 +3886,9 @@ PanelWindow {
         id: actionButton
 
         property string label: ""
+        property bool repeatArtwork: false
+        readonly property bool showRepeatArtwork: repeatArtwork && !loading && !loadingComplete
+        Accessible.name: repeatArtwork ? label : ""
         property bool enabledAction: false
         property bool selectedAction: false
         property bool keyboardNavigable:
@@ -4139,7 +4142,7 @@ PanelWindow {
             id: actionText
             anchors.centerIn: parent
             visible:
-                actionButton.leftIcon.length === 0
+                !actionButton.showRepeatArtwork && actionButton.leftIcon.length === 0
                 && actionButton.rightIcon.length === 0
             text: actionButton.label
             font.pixelSize: 11
@@ -4170,6 +4173,16 @@ PanelWindow {
                     ? Colors.orange
                     : Colors.cyan
                 transparentBorder: true
+            }
+        }
+
+        Loader {
+            active:actionButton.showRepeatArtwork
+            anchors.fill:parent; z:2; opacity:actionButton.contentOpacity
+            sourceComponent:ResetActionContent {
+                caption:actionButton.label; captionPixelSize:11; ink:actionButton.contentColor
+                glowEnabled:actionButton.enabledAction && !actionButton.pressed
+                showToolTip:actionButton.hovered
             }
         }
 
@@ -8137,7 +8150,7 @@ PanelWindow {
                                                                         GitActionButton {
                                                                             width: 100
                                                                             height: 30
-                                                                            label: "REFRESH"
+                                                                            repeatArtwork: true; label: "REFRESH"
                                                                             enabledAction: !githubService.refreshing
                                                                                            && !githubService.actionBusy
                                                                                            && !githubService.factoryBusy

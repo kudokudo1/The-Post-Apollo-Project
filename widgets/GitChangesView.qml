@@ -850,6 +850,7 @@ Item {
         showLabel: false
 
         GohuText {
+            visible:!button.repeatArtwork
             anchors.centerIn: parent
             text: button.label
             font.pixelSize: 10
@@ -1692,7 +1693,7 @@ Item {
 
                             MiniButton {
                                 width: 108
-                                label: "RELOAD"
+                                repeatArtwork: true; label: "RELOAD"
                                 accent: Colors.cyan
                                 enabledAction:
                                     root.changesService

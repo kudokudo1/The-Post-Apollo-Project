@@ -8,6 +8,8 @@ import "../../components"
 ActionButton {
     id: semanticButton
     property string role: "navigate"
+    // Role also covers RESTORE and VALIDATE; only genuine repeat readbacks are C10.
+    repeatArtwork: role === "refresh" && (label.startsWith("REFRESH") || label.startsWith("RELOAD"))
     readonly property color roleColor:
         role === "danger" ? Colors.red
         : role === "refresh" ? Colors.green

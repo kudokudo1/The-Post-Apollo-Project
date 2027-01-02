@@ -339,6 +339,9 @@ Rectangle {
         id: button
 
         property string label: ""
+        property bool repeatArtwork: false
+        readonly property bool showRepeatArtwork: repeatArtwork && visualPhase === "idle"
+        Accessible.name: repeatArtwork ? label : ""
         property color accent: Colors.cyan
         property bool glowLabel: false
         property bool enabledAction: true
@@ -489,6 +492,8 @@ Rectangle {
         }
 
         GohuText {
+            id:actionText
+            visible:!button.showRepeatArtwork
             anchors.centerIn: parent
             width: parent.width - 8
             z: 2
@@ -507,6 +512,15 @@ Rectangle {
                 shadowBlur: 0.55
                 shadowHorizontalOffset: 0
                 shadowVerticalOffset: 0
+            }
+        }
+
+        Loader {
+            active:button.showRepeatArtwork; anchors.fill:parent; z:2
+            sourceComponent:ResetActionContent {
+                caption:button.label; captionPixelSize:9; ink:actionText.color
+                glowEnabled:button.glowLabel&&button.enabledAction
+                showToolTip:mouse.containsMouse
             }
         }
 
@@ -1601,7 +1615,7 @@ Rectangle {
 
                         ActionButton {
                             width: 118
-                            label: "REFRESH QUEUE"
+                            repeatArtwork: true; label: "REFRESH QUEUE"
                             accent: Colors.blue
                             queueActionToken: "queue-refresh"
                             enabledAction: root.hasTarget && !root.queueProvider.busy
@@ -1864,7 +1878,7 @@ Rectangle {
 
                         ActionButton {
                             width: 106
-                            label: "REFRESH"
+                            repeatArtwork: true; label: "REFRESH"
                             accent: Colors.magenta
                             enabledAction:
                                 root.hasTarget

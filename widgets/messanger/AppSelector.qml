@@ -1391,7 +1391,7 @@ Rectangle {
                 ActionButton {
                     width: parent.width
                     height: 33
-                    label: "RELOAD DETAILS"
+                    repeatArtwork: true; label: "RELOAD DETAILS"
                     accentColor: Colors.yellow
                     labelPixelSize: 9
                     contentPadding: 3

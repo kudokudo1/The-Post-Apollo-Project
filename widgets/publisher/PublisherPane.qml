@@ -263,7 +263,7 @@ Rectangle {
                     ActionButton {
                         width: parent.width
                         height: 34
-                        label: "RELOAD LOCAL FILE"
+                        repeatArtwork: true; label: "RELOAD LOCAL FILE"
                         accentColor: Colors.cyan
                         available: PublisherDraftStore.storageState !== "saving"
                         onTriggered: {

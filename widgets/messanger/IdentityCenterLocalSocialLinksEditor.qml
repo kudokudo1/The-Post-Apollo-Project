@@ -166,7 +166,7 @@ Column {
     ActionButton {
         width: 118
         height: 28
-        label: "RELOAD LINKS"
+        repeatArtwork: true; label: "RELOAD LINKS"
         labelPixelSize: 9
         interactive: linksStore !== null && linksStore.state !== "saving"
         onTriggered: linksStore.refresh()

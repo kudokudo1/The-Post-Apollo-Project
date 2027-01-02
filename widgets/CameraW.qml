@@ -2863,7 +2863,7 @@ PanelWindow {
                         ActionButton {
                             width: parent.width
                             height: 38
-                            label: "RECHECK ZOOM AFTER INSTALL"
+                            repeatArtwork: true; label: "RECHECK ZOOM AFTER INSTALL"
                             labelPixelSize: 11
                             accentColor: Colors.yellow
                             available: !camera.busy

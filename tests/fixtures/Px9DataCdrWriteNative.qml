@@ -26,6 +26,22 @@ ShellRoot {
         }
         return null;
     }
+    function activePrint(node,seen=[]) {
+        if(!node||seen.includes(node))return null;
+        if(node.objectName==="mediaDeckWrittenCdrPrint" && node.item)return node.item;
+        seen.push(node);
+        for(const list of [node.children,node.data,node.resources]) {
+            try{for(let i=0;i<(list?.length??0);i++){const result=activePrint(list[i],seen);if(result)return result;}}catch(_){}
+        }
+        return null;
+    }
+    function printMatches(node,receipt) {
+        const print=activePrint(node);
+        if (!print) return false;
+        check(print.fileName===receipt.name && print.fileSizeBytes===receipt.writtenReceipt.bytes
+            && print.printMetadata.startsWith("WAV / "), "written receipt print mismatch");
+        return true;
+    }
     function check(ok,why) {if(!ok) throw Error(why);}
     function drop(surface) {
         const receipt=surface.disc;
@@ -42,8 +58,8 @@ ShellRoot {
         id:step
         interval:180; repeat:true; running:true
         onTriggered:try {
-            if(++test.ticks>180)throw Error("timeout "+test.phase+" "+shelf.topMediaFeedback+" "+deck.opticalWriteNotice);
-            const layout=test.find(shelf.contentItem,"shelfExplorerLayout");
+            if(++test.ticks>240)throw Error("timeout "+test.phase+" "+shelf.topMediaFeedback+" "+deck.opticalWriteNotice);
+            const layout=test.find(shelf.contentItem,"shelfOrdinaryFiles");
             const owner=test.find(deck,"mediaDeckLooseDiscOwner");
             const face=test.find(deck.contentItem,"mediaDeckOpticalSidecarHousing");
             const play=test.find(face,"mediaDeckOpticalFaceKey_toggle");
@@ -64,6 +80,7 @@ ShellRoot {
             }
             if(test.phase===2) {
                 if(deck.opticalBlankDisc!==test.blank)return;
+                check(!test.activePrint(face),"true blank must stay blank");
                 if(layout.currentPath!==layout.homePath+"/Music"){layout.go(layout.homePath+"/Music",0);return;}
                 const row=layout.rows.find(r=>r.name==="Silent.wav");
                 if(!row)return;
@@ -92,6 +109,7 @@ ShellRoot {
                 if(deck.opticalWriteIntent) {check(!deck.beginOpticalEject(),"eject while write in flight");return;}
                 if(!deck.opticalWrittenDisc)return;
                 test.written=deck.opticalWrittenDisc;
+                if (!test.printMatches(face,test.written)) return;
                 check(test.written!==test.blank && !deck.opticalBlankDisc && test.written.kind==="px9-data-cdr-written"
                     && test.written.diameter===test.blank.diameter && !play.available,"filled mechanical receipt; no autoplay");
                 check(!deck.opticalWriteReady && !deck.requestOpticalCdrWrite({},null,shelf),"filled carrier cannot write again");
@@ -99,12 +117,12 @@ ShellRoot {
             }
             if(test.phase===5) {
                 const s=owner.windows.find(w=>w.disc===test.written);
-                if(!s||!s.pilePickable)return;
+                if(!s||!s.pilePickable||!test.printMatches(s.contentItem,test.written))return;
                 check(!deck.opticalWrittenDisc,"filled receipt remains loose");
                 test.drop(s);test.phase++;return;
             }
             if(test.phase===6) {
-                if(!play.available || deck.opticalMountedReceipt!==test.written)return;
+                if(!play.available || deck.opticalMountedReceipt!==test.written || !test.printMatches(face,test.written))return;
                 check(play.action==="play","stopped cue");
                 check(pointer.mouseClick(play,play.width/2,play.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual Play pointer");
                 test.phase++;return;

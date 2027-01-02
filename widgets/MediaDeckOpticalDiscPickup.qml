@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "MediaDeckWrittenCdrPolicy.js" as Written
 
 Item {
     id: pickup
@@ -130,7 +131,7 @@ Item {
         x: center.x - width / 2; y: center.y - height / 2
         MediaFormatIcon {
             anchors.fill: parent
-            visible: pickup.presentedMedia?.kind !== "take" && !MediaFormats.isBlankDiscKind(pickup.presentedMedia?.kind)
+            visible: pickup.presentedMedia?.kind !== "take" && !Written.metadata(pickup.presentedMedia) && !MediaFormats.isBlankDiscKind(pickup.presentedMedia?.kind)
             detailed: true
             readonly property var filePrint: MediaFormats.carrierFilePrint(pickup.presentedMedia)
             galleryPrintEnabled: !!filePrint
@@ -154,7 +155,7 @@ Item {
             id: takeFace
             objectName: "mediaDeckOpticalPreviewTakeFace"
             anchors.fill: parent
-            visible: pickup.presentedMedia?.kind === "take"
+            visible: (pickup.presentedMedia?.kind === "take" || !!Written.metadata(pickup.presentedMedia))
             disc: visible ? pickup.presentedMedia : null
         }
     }

@@ -3,6 +3,7 @@ import "../components"
 import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 import "../components/PhysicalPhotoPrintPolicy.js" as Photo
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "MediaDeckWrittenCdrPolicy.js" as Written
 
 // One underside slot, independent of the top spindle and its player.
 // This adapter supplies typed media artwork and delegates every mouth gesture.
@@ -181,9 +182,14 @@ Item {
                 galleryPrintEnabled:!!filePrint && String(source).endsWith("/"+MediaFormats.artworkName(filePrint.format)+".svg")
                 coverPng:bay.packet?.media?.coverPng ?? ""
                 anchors.fill:parent
-                visible: !!bay.packet?.media?.artwork
+                visible: !!bay.packet?.media?.artwork && !Written.metadata(bay.packet?.media)
                 source: visible ? bay.packet.media.artwork : ""
                 sourceSize: Qt.size(360,360); mipmap: true
+            }
+            MediaDeckRecordedDiscFace {
+                anchors.fill:parent
+                visible:!!Written.metadata(bay.packet?.media)
+                disc:visible ? bay.packet.media : null
             }
             PassiveFileCarrierFace {
                 anchors.fill:parent
@@ -197,7 +203,7 @@ Item {
             }
             MediaFormatIcon {
                 anchors.fill:parent
-                visible:!!bay.packet?.media?.name && !seatedDiscArt.visible && bay.packet.media.kind!=="shelf-file"
+                visible:!!bay.packet?.media?.name && !seatedDiscArt.visible && bay.packet.media.kind!=="shelf-file" && !Written.metadata(bay.packet.media)
                 detailed:true
                 readonly property var filePrint: MediaFormats.carrierFilePrint(bay.packet?.media)
                 galleryPrintEnabled:!!filePrint

@@ -16268,11 +16268,10 @@ PanelWindow {
                         : tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     Component {
                         id: seatedBlankArtwork
-                        Image {
-                            objectName: "mediaDeckOpticalSeatedBlank"
-                            source: deck.opticalPassiveDisc?.artwork ?? ""
-                            sourceSize: Qt.size(360,360)
-                            mipmap: true
+                        MediaDeckRecordedDiscFace {
+                            pictureName: "mediaDeckOpticalSeatedBlank"
+                            artworkPixels:360
+                            disc:deck.opticalPassiveDisc
                         }
                     }
                     Component {

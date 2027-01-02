@@ -1,0 +1,32 @@
+name: Shared affirmative confirmation artwork
+on:
+  pull_request:
+    paths:
+      - 'assets/icons/confirm-star-cuff.svg'
+      - 'components/Confirmation*.qml'
+      - 'components/ConfirmModeButton.qml'
+      - 'components/ModeButton.qml'
+      - 'components/qmldir'
+      - 'widgets/SoulCanvasNewDialog.qml'
+      - 'widgets/SoulInlineTextEditor.qml'
+      - 'tests/components/*confirmation*'
+      - '.github/workflows/confirmation-artwork-native.yml'
+permissions:
+  contents: read
+jobs:
+  raster-and-pointer:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    strategy:
+      matrix:
+        scale: ["1","1.25","2"]
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git python3 qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: python3 -B tests/components/test_confirmation_artwork_contract.py
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_SCALE_FACTOR: ${{ matrix.scale }}
+        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_confirmation_artwork.qml

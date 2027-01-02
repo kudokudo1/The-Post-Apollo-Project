@@ -11,6 +11,8 @@ on:
       - 'widgets/MediaDeckOpticalCueMemory.js'
       - 'widgets/MediaDeckEjectedTakeDisc.qml'
       - 'widgets/MediaDeckLooseCassette.qml'
+      - 'widgets/MediaDeckRigidCarrierRotation.js'
+      - 'tests/media/test_cassette_rigid_rotation.cjs'
       - 'widgets/MediaDeckPx7MiniDisc.qml'
       - 'widgets/MediaDeckW.qml'
       - 'shell.qml'
@@ -39,6 +41,7 @@ jobs:
           node tests/media/test_desktop_media_scene_geometry.js
           node tests/media/test_desktop_disc_resume.js
           node tests/media/test_desktop_cassette_resume.cjs
+          node tests/media/test_cassette_rigid_rotation.cjs
           node tests/media/test_desktop_media_autopark.cjs
           python3 -B tests/media/test_desktop_media_store.py
           python3 -B tests/media/test_desktop_media_bridge.py

@@ -16,6 +16,11 @@ Scope {
     readonly property bool manualActive: active && mode!=="contents"
     property var pendingManual: null
     property string notice: ""
+    // Presentation-only state for deliberate allocated-size measurement.
+    // Automatic immediate counts are a distinct operation; they must not
+    // overwrite an already-settled manual progress receipt.
+    property string manualPresentationPhase: "idle"
+    property real manualPresentationProgress: -1
     property bool active: false
     property string mode: ""
     property int generation: 0
@@ -41,6 +46,8 @@ Scope {
         automaticSettled(directory?.context||"",used,elapsed);
     }
     function abandon(message="") {
+        if(manualPresentationPhase==="running")
+            manualPresentationPhase=message ? "cancelled" : "idle";
         if(mode==="auto")settleAutomatic();
         generation++;
         active=false;
@@ -50,7 +57,7 @@ Scope {
         if (probe.running) probe.running=false;
         else job=null;
     }
-    onContextChanged: {pendingManual=null;abandon();results=({});countResults=({});}
+    onContextChanged: {pendingManual=null;abandon();results=({});countResults=({});manualPresentationPhase="idle";manualPresentationProgress=-1;}
     onFilterChanged: {pendingManual=null;if (active) abandon(contentsActive?notice:"MEASUREMENT CANCELED / FILTER CHANGED");}
     onSelectionChanged: {
         if(pendingManual&&!pendingManual.batch)pendingManual=null;
@@ -91,6 +98,13 @@ Scope {
         queue=candidates.slice(0,immediate ? Sizes.maxCountFolders : batch ? Sizes.maxFolders : 1);
         total=immediate ? queue.length : candidates.length;
         attempted=0; unknown=0;
+        if(!immediate && !automatic) {
+            manualPresentationProgress=0;
+            manualPresentationPhase="running";
+        } else if(automatic) {
+            manualPresentationPhase="idle";
+            manualPresentationProgress=-1;
+        }
         leftEntries=immediate ? Sizes.maxCountBatchEntries : automatic ? Math.min(Sizes.maxBatchEntries,automatic.entries) : deep&&!batch ? 20000 : Sizes.maxBatchEntries;
         const duration=immediate ? Sizes.maxCountBatchMs : automatic ? Math.min(Sizes.maxBatchMs,automatic.ms) : Sizes.maxBatchMs;
         if(automatic){automaticStartEntries=leftEntries;automaticStartedAt=Date.now();automaticStartMs=duration;}
@@ -108,6 +122,8 @@ Scope {
         active=false;
         queue=[];
         const readyCount=attempted-unknown;
+        if(mode==="batch" || mode==="selected")
+            manualPresentationPhase=(!limited && attempted===total && unknown===0) ? "success" : "failure";
         if(mode!=="contents")notice=readyCount+" MEASURED"+(attempted<total || unknown
             ? " / "+(total-readyCount)+" NOT FULLY MEASURED" : "")
             +(limited ? " / LIMIT REACHED" : "");
@@ -160,6 +176,10 @@ Scope {
         else results=Object.assign({},results,{[k]:result??{state:"error"}});
         attempted++;
         if(result?.state!=="ready")unknown++;
+        // A failed item is attempted, not successfully measured. Keep the
+        // count in the text while the tail records confirmed measurements.
+        if(manualPresentationPhase==="running" && (mode==="batch" || mode==="selected"))
+            manualPresentationProgress=total>0 ? (attempted-unknown)/total : -1;
         if(!exact.immediate)notice="MEASURING "+attempted+" / "+total;
         Qt.callLater(meter.runNext);
     }

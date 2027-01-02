@@ -7,6 +7,11 @@ on:
       - 'widgets/CredenzaEngravedText.qml'
       - 'tests/fixtures/CredenzaDirectoryHeaderNative.qml'
       - 'tests/fixtures/CredenzaScanRetryNative.qml'
+      - 'tests/fixtures/CredenzaLoadingOwnersNative.qml'
+      - 'tests/components/run_credenza_loading_owners_native.sh'
+      - 'components/LoadingOuroboros.qml'
+      - 'widgets/CredenzaFolderMeasurements.qml'
+      - 'services/files/FileService.qml'
       - 'components/ResetActionContent.qml'
       - 'components/ResetOuroborosArtwork.qml'
       - 'components/DeckButton.qml'
@@ -63,6 +68,13 @@ jobs:
           env -u WAYLAND_DISPLAY -u SWAYSOCK HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/retry.log"
           grep -q CREDENZA_SCAN_RETRY_NATIVE_PASS "$work/retry.log"
           ! grep -q CREDENZA_RETRY_FAIL "$work/retry.log"
+          mkdir -p "$work/home/Data/A" "$work/home/Data/B"
+          printf 'synthetic A\n' > "$work/home/Data/A/a.txt"
+          printf 'synthetic B\n' > "$work/home/Data/B/b.txt"
+          cp tests/fixtures/CredenzaLoadingOwnersNative.qml "$fixture"
+          env -u WAYLAND_DISPLAY -u SWAYSOCK HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/loading.log"
+          grep -q CREDENZA_LOADING_OWNER_PASS "$work/loading.log"
+          ! grep -q CREDENZA_LOADING_OWNER_FAIL "$work/loading.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

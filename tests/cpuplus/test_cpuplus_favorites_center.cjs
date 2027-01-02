@@ -2114,7 +2114,7 @@ test("U9c search treats Maryland/MD and United States/USA as equivalent place te
     "a visible exact abbreviation remains searchable");
 });
 
-test("U9c filters share yellow fill, magenta border, icon and glow in EVERY selected state",()=>{
+test("U9c filters preserve selected paint and the CPU++ artwork-only detents",()=>{
   const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
   const top=pane.slice(pane.indexOf("id: categoryFilterFlow"),
      pane.indexOf("id: favoritesSearchBar"));
@@ -2122,6 +2122,17 @@ test("U9c filters share yellow fill, magenta border, icon and glow in EVERY sele
      pane.indexOf("id: menuFilterNext"));
   assert.match(top,/selected: filterOpen/);
   assert.match(menu,/selected: filterOpen/);
+  assert.match(top,/readonly property bool systemArtworkButton: modelData === "CPU\+\+"/);
+  assert.match(top,/normalFace: systemArtworkButton/);
+  assert.match(top,/color: systemArtworkButton \? fillColor : filterOpen \? Colors\.yellow : Colors\.black/);
+  assert.doesNotMatch(menu,/systemArtworkButton/);
+  const colors=Object.fromEntries(["yellow","magenta","black","orange","cyan"].map(name=>[name,name]));
+  function paint(region,property,context) {
+    const source=region.match(new RegExp("^\\s*"+property+":\\s*([^\\n]+)","m"));
+    assert.ok(source,property+" paint binding");
+    return vm.runInNewContext(source[1],{Colors:colors,iconInk:"icon",frameInk:"frame",
+      iconGlowInk:"iconGlow",...context});
+  }
   for(const region of [top,menu]) {
     assert.match(region,/selectedFillColor: Colors\.yellow/);
     assert.match(region,/selectedBorderColor: Colors\.magenta/);
@@ -2129,17 +2140,25 @@ test("U9c filters share yellow fill, magenta border, icon and glow in EVERY sele
     assert.match(region,/selectedContentGlowColor: Colors\.magenta/);
     assert.match(region,/selectedSoftGlowColor: Colors\.magenta/);
     assert.match(region,/idleFillColor: Colors\.black/);
-    for(const state of ["hover","pressed","keyboardSelected"]) {
-      assert.match(region,new RegExp(state+
-        "FillColor:\\s*filterOpen \\? Colors\\.yellow : Colors\\.black"));
-      assert.match(region,new RegExp(state+
-        "BorderColor:\\s*filterOpen \\? Colors\\.magenta : "));
-      assert.match(region,new RegExp(state+
-        "ForegroundColor:\\s*filterOpen \\? Colors\\.magenta : "));
-      assert.match(region,new RegExp(state+
-        "ContentGlowColor:\\s*filterOpen \\? Colors\\.magenta : "));
-      assert.match(region,new RegExp(state+
-        "SoftGlowColor:\\s*filterOpen \\? Colors\\.magenta : "));
+    for(const filterOpen of [false,true]) {
+      for(const state of ["hover","pressed","keyboardSelected"]) {
+        const ordinary={filterOpen,systemArtworkButton:false};
+        // Every ordinary category and menu filter retains OPEN-only wash
+        // even during hover, press and keyboard focus.
+        assert.equal(paint(region,state+"FillColor",ordinary),filterOpen?"yellow":"black");
+        const idle=region===top?["frame","icon","iconGlow","frame"]:Array(4).fill("cyan");
+        for(const [i,plane] of ["Border","Foreground","ContentGlow","SoftGlow"].entries())
+          assert.equal(paint(region,state+plane+"Color",ordinary),filterOpen?"magenta":idle[i]);
+        if(region===top) {
+          // Only the authored CPU++ console glyph adopted the ordinary
+          // tactile hover/press detents; resting selected paint is unchanged.
+          const system={filterOpen,systemArtworkButton:true}, pressed=state==="pressed";
+          assert.equal(paint(region,state+"FillColor",system),pressed?"magenta":"yellow");
+          assert.equal(paint(region,state+"ForegroundColor",system),pressed?"black":"orange");
+          for(const plane of ["Border","ContentGlow","SoftGlow"])
+            assert.equal(paint(region,state+plane+"Color",system),pressed?"magenta":"orange");
+        }
+      }
     }
   }
   // Inactive main glyphs still preserve module-specific identities.
@@ -2429,14 +2448,17 @@ test("CPU++ stage-1 Favorites++ scroll indicators cover both left lists and midd
     assert.ok(wrapperStart>=0 && viewportStart>wrapperStart && barStart>viewportStart,
       "the scroll area and rail share a stable Item wrapper: "+viewport);
     assert.match(pane.slice(wrapperStart-42,wrapperStart),/Item \{/);
-    const section=pane.slice(barStart,barStart+370);
+    // Inspect the complete own scrollbar block rather than a fixed-byte
+    // prefix that can stop mid-property when another binding is added.
+    assert.match(pane.slice(barStart-60,barStart),/NeonScrollBar \{/);
+    const section=pane.slice(barStart,pane.indexOf("}",barStart));
     assert.match(section,new RegExp("flickable: "+viewport));
     assert.match(section,new RegExp("mountingParent: "+wrapper));
     assert.match(section,new RegExp("geometryHost: "+viewport));
     assert.match(section,/handleStyle: "bar"/);
     assert.match(section,/maximumBarHandleHeight: 42/);
-    assert.match(section,new RegExp('pane\\.area==="'+area+'"'));
-    assert.match(section,/scrollable/);
+    assert.match(section,new RegExp('visible:\\s*pane\\.area==="'+area+'" && scrollable'));
+    assert.match(section,new RegExp('gutterContent: '+viewport.replace('Scroll','Rows')));
   }
   for(const [name,viewport] of [
     ["collectionRows","collectionScroll"],

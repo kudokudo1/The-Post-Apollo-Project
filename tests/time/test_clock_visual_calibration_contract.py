@@ -25,6 +25,7 @@ ACTION = (ROOT / "widgets/TimeActionButton.qml").read_text()
 RELOAD = (ROOT / "components/ReloadButton.qml").read_text()
 PICKER = (ROOT / "widgets/TimeZonePicker.qml").read_text()
 AUTH = (ROOT / "widgets/TimeResyncAuthW.qml").read_text()
+CANCEL = (ROOT / "components/CancelButton.qml").read_text()
 
 
 def result(code, stdout="", stderr=""):
@@ -44,9 +45,15 @@ class ClockVisualCalibrationTests(unittest.TestCase):
         self.assertIn("ANGEL // EXPLICIT JOURNAL // LOCAL ONLY", TIMEW)
 
     def test_selected_mode_uses_open_clock_style(self):
-        self.assertIn("selectedFillColor: Colors.yellow", TIMEW)
-        self.assertIn("selectedPrimaryColor: Colors.magenta", TIMEW)
-        self.assertIn("perimeterGlowColor: timew.selectedModeIndex === index", TIMEW)
+        # The ModeButton now uses its own selected state, still bound to
+        # exactly the TimeW mode index; artwork-aware hover has its own ink.
+        rail = TIMEW.split('objectName: "timeMainMode_"', 1)[1].split(
+            'labelTextFormatter: TimePunctuation.plain', 1)[0]
+        self.assertIn("selectedFillColor: Colors.yellow", rail)
+        self.assertIn("selectedPrimaryColor: Colors.magenta", rail)
+        self.assertIn("selected: timew.selectedModeIndex === index", rail)
+        self.assertRegex(rail, r"perimeterGlowColor:\s*selected \? Colors\.magenta\s*:\s*hovered \|\| importantArtwork \? Colors\.orange : timew\.semanticColor")
+        self.assertIn("keyboardSelected: keyboardActive && selected", rail)
 
     def test_zone_selection_open_state_and_white_identity(self):
         self.assertIn('zone: "UTC"', PANE)
@@ -90,8 +97,24 @@ class ClockVisualCalibrationTests(unittest.TestCase):
         self.assertIn("hoverContentGlowColor: accentColor", RELOAD)
         self.assertIn('label: "CONFIRM RESYNC"', PANE)
         self.assertIn('actionRole: "sync"', PANE)
-        self.assertIn('actionRole: "cancel"', PANE)
-        self.assertIn('actionRole: "cancel"', AUTH)
+        # These exact aborts use shared CancelButton now. Verify the red
+        # presentation and preserve each original non-authorizing callback.
+        self.assertIn("property bool cancelActive: true", CANCEL)
+        self.assertIn("accentColor: cancelActive ? Colors.red : Colors.cyan", CANCEL)
+        self.assertIn("redDismissPress: cancelActive", CANCEL)
+        self.assertIn("CancelActionContent {", CANCEL)
+        for source, callback in ((PANE, "TimeSettings.cancelTimezone()"),
+                                 (PANE, "TimeSettings.cancelResync()"),
+                                 (AUTH, "authWindow.cancelRequest()")):
+            self.assertIn("onLeftClicked: " + callback, source)
+            branch = source.split("onLeftClicked: " + callback, 1)[0].rsplit(
+                "CancelButton {", 1)[1]
+            self.assertIn('keyboardActivationSignal:"leftClicked"', branch)
+            self.assertIn('label: "CANCEL"', branch)
+            self.assertNotIn("TimeActionButton {", branch)
+            self.assertNotIn("requestResync()", branch)
+            self.assertNotIn("requestTimezone()", branch)
+            self.assertNotIn("submitResponse()", branch)
 
     def test_rapid_calibration_queues_last_value_with_single_writer(self):
         self.assertIn('storageState === "saving"', SERVICE)

@@ -132,7 +132,7 @@ Item {
         ActionButton {
             width: parent.width
             height: 29
-            label: "REFRESH BACKUPS"
+            repeatArtwork: true; label: "REFRESH BACKUPS"
             available: panel.available&&!bridge.busy
             onLeftClicked: panel.refresh()
         }

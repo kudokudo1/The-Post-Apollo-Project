@@ -81,7 +81,7 @@ Item {
         ActionButton {
             width: Math.max(1, (parent.width - parent.spacing) * 0.46)
             height: parent.height
-            label: "REFRESH STREAMS"
+            repeatArtwork: true; label: "REFRESH STREAMS"
             labelPixelSize: 10
             available: streamsView.streamGate !== null
                        && !streamsView.streamGate.busy

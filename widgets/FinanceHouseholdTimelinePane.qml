@@ -267,7 +267,7 @@ Item {
             ActionButton {
                 width: Math.max(116,(preferenceActions.width-10)/3)
                 height: 29
-                label: "REFRESH SAVED"
+                repeatArtwork: true; label: "REFRESH SAVED"
                 labelPixelSize: 9
                 available: !["loading","pending"].includes(reservePreferenceStore.state)
                     && timeline.active

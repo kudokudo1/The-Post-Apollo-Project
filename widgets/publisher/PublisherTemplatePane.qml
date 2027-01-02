@@ -140,7 +140,7 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 32
-                    label: "RELOAD SAVED"
+                    repeatArtwork: true; label: "RELOAD SAVED"
                     accentColor: Colors.cyan
                     available: PublisherTemplateStore.storageState !== "saving"
                     onTriggered: {

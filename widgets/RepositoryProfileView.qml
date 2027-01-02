@@ -581,7 +581,7 @@ Item {
                             ManagerButton {
                                 width: 84
                                 height: 22
-                                label: "REFRESH"
+                                resetArtwork: true; label: "REFRESH"
                                 enabledAction: !root.gitService.discoveringRepos
                                 onTriggered: root.gitService.discoverRepos()
                             }

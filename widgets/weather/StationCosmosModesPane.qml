@@ -391,7 +391,7 @@ Rectangle {
             width: visible ? 78 : 0
             height: 19
             contentPadding: 1
-            label: "RETRY SOURCE"
+            repeatArtwork: true; label: "RETRY SOURCE"
             labelPixelSize: 8
             accentColor: Colors.orange
             onClicked: {

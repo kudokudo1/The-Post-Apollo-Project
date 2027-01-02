@@ -67,7 +67,7 @@ Item {
             objectName: "creationStationArchiveRefresh"
             anchors.top: parent.top; anchors.right: parent.right
             width: 65; height: 20
-            textOnly: true; bordered: false; labelText: "Refresh"; labelFontSize: 10
+            textOnly: true; bordered: false; resetArtwork: true; labelText: "Refresh"; labelFontSize: 10
             enabled: !!pane.owner && !pane.owner.busy
             onTriggered: pane.owner.read()
         }

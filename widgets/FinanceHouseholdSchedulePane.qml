@@ -255,7 +255,7 @@ Item {
         ActionButton {
             width: parent.width
             height: 27
-            label: "REFRESH LOCAL SCHEDULE"
+            repeatArtwork: true; label: "REFRESH LOCAL SCHEDULE"
             labelPixelSize: 9
             accentColor: Colors.cyan
             available: scheduleStore.state!=="pending"

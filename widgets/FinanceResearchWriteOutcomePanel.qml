@@ -99,7 +99,7 @@ Item {
             ActionButton {
                 width: 150
                 height: 29
-                label: "RELOAD READ ONLY"
+                repeatArtwork: true; label: "RELOAD READ ONLY"
                 labelPixelSize: 9
                 available: !feedback.simulationOnly && feedback.unresolved
                     && feedback.readerConnected

@@ -896,7 +896,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 10
                     available: !scalesService.loading
                     onClicked: scalesService.refresh()
@@ -1001,7 +1001,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 10
                     available: !solarCycleService.loading
                     onClicked: solarCycleService.refresh(true)
@@ -1348,7 +1348,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 10
                     available: !kpForecastService.loading
                     onClicked: kpForecastService.refresh()
@@ -1729,7 +1729,7 @@ Rectangle {
                     ActionButton {
                         width: 104
                         height: 30
-                        label: "REFRESH"
+                        repeatArtwork: true; label: "REFRESH"
                         labelPixelSize: 10
                         available: !space.solarImageLoading
                         onClicked: space.refreshSolarImage()

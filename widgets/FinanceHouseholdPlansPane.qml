@@ -288,7 +288,7 @@ Item {
         ActionButton {
             width: parent.width
             height: 27
-            label: "REFRESH LOCAL PLANS"
+            repeatArtwork: true; label: "REFRESH LOCAL PLANS"
             labelPixelSize: 9
             accentColor: Colors.cyan
             available: savedPlans.state!=="pending"

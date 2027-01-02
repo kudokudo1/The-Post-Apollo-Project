@@ -38,7 +38,7 @@ Item {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 30
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 10
                     accentColor: Colors.white
                     available: !TimeSettings.hostRefreshing

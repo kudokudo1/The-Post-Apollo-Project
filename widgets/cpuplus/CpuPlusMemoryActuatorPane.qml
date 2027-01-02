@@ -473,7 +473,7 @@ Item {
                 idleBorderColor: Colors.orange
                 width: 68
                 height: parent.height
-                label: "REFRESH"
+                repeatArtwork: true; label: "REFRESH"
                 contentPadding: 2
                 available: sharedHeader.canRefresh
                 onLeftClicked: sharedHeader.refreshRequested()
@@ -1149,7 +1149,7 @@ Item {
                             id: priorityRefresh
                             width: 78
                             height: parent.height
-                            label: "REFRESH"
+                            repeatArtwork: true; label: "REFRESH"
                             accentColor: Colors.yellow
                             idleFillColor: Colors.yellow
                             idleForegroundColor: Colors.magenta

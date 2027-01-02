@@ -186,7 +186,7 @@ Rectangle {
                 ActionButton {
                     width: parent.width * 0.36 - parent.spacing
                     height: 33
-                    label: "RELOAD"
+                    repeatArtwork: true; label: "RELOAD"
                     accentColor: Colors.cyan
                     available: PublisherAccessIntentStore.storageState !== "saving"
                     onTriggered: {

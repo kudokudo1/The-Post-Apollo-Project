@@ -113,7 +113,7 @@ Rectangle {
                 ActionButton {
                     width: 84
                     height: 25
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 9
                     contentPadding: 1
                     accentColor: Colors.orange
@@ -449,7 +449,7 @@ Rectangle {
                     width: 70
                     height: 23
                     contentPadding: 1
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 9
                     available: !!solarFocus.xray && !solarFocus.xray.loading
                     onClicked: {
@@ -631,7 +631,7 @@ Rectangle {
                         width: 68
                         height: 22
                         contentPadding: 1
-                        label: "REFRESH"
+                        repeatArtwork: true; label: "REFRESH"
                         labelPixelSize: 9
                         available: !!solarFocus.flares && !solarFocus.flares.loading
                         onClicked: {
@@ -726,7 +726,7 @@ Rectangle {
                     width: 65
                     height: 23
                     contentPadding: 1
-                    label: "REFRESH"
+                    repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 9
                     available: !!solarFocus.cycle && !solarFocus.cycle.loading
                     onClicked: {

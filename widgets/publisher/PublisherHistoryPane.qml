@@ -158,7 +158,7 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing)/2
                     height: 33
-                    label: "RELOAD HISTORY"
+                    repeatArtwork: true; label: "RELOAD HISTORY"
                     accentColor: Colors.cyan
                     available: !historyPane.busy
                     onTriggered: historyPane.command("history")

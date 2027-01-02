@@ -417,7 +417,9 @@ Item {
                         width: (parent.width - parent.spacing) / 2
                         height: 32
                         actionRole: "sync"
-                        label: "⟳ RESYNC"
+                        objectName: "timeCompactResyncPrepare"
+                        resetArtwork: true
+                        label: "RESYNC"
                         labelPixelSize: 10
                         available: TimeSettings.resyncStatus !== "working"
                                    && !TimeSettings.resyncAuthPending
@@ -581,6 +583,7 @@ Item {
             TimeActionButton {
                 width: (parent.width - parent.spacing) / 2
                 height: 31
+                objectName: "timeCompactResyncConfirm"
                 label: "CONFIRM RESYNC"
                 actionRole: "sync"
                 labelPixelSize: 10
@@ -589,6 +592,7 @@ Item {
             CancelButton { keyboardActivationSignal:"leftClicked";
                 width: (parent.width - parent.spacing) / 2
                 height: 31
+                objectName: "timeCompactResyncCancel"
                 label: "CANCEL"
 
                 labelPixelSize: 10

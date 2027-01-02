@@ -33,6 +33,21 @@ class TimeResyncPopupContracts(unittest.TestCase):
         sync = TIMEW.split("id: syncButton", 1)[1].split(
             "id: chassis", 1)[0]
         self.assertIn("onReloadRequested: timew.toggleResyncPopup()", sync)
+        self.assertIn("rerunArtworkEnabled: true", sync)
+        self.assertIn("loadingArtworkEnabled: false", sync)
+        self.assertNotIn("repeatLifecycle:", sync)
+        for filename, names in (("TimeSettingsCompact.qml", ("timeCompactResyncPrepare",)),
+                                ("TimeSettingsPane.qml", ("timeFullDialResyncPrepare", "timeFullResyncPrepare"))):
+            source = (ROOT / "widgets" / filename).read_text()
+            for name in names:
+                control = source.split(f'objectName: "{name}"', 1)[1].split('onLeftClicked: TimeSettings.prepareResync()', 1)[0]
+                self.assertIn('resetArtwork: true', control)
+                self.assertIn('label: "RESYNC"', control)
+                self.assertNotIn('repeatLifecycle:', control)
+                self.assertNotIn('requestResync()', control)
+            self.assertNotIn('label: "⟳ RESYNC"', source)
+            self.assertIn('label: "CONFIRM RESYNC"', source)
+            self.assertIn('onLeftClicked: TimeSettings.requestResync()', source)
         self.assertIn("ReloadButton {", TIMEW)
         self.assertIn("signal reloadRequested()", RELOAD)
         self.assertNotIn("TimeSettings.", RELOAD)

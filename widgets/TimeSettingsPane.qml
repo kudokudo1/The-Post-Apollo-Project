@@ -552,7 +552,9 @@ Item {
                                 height: 34
                                 visible: pane.settingsSection !== "all"
                                 actionRole: "sync"
-                                label: "⟳ RESYNC"
+                                objectName: "timeFullDialResyncPrepare"
+                                resetArtwork: true
+                                label: "RESYNC"
                                 labelPixelSize: 10
                                 available: pane.showResyncTrigger
                                            && TimeSettings.resyncStatus !== "working"
@@ -652,7 +654,9 @@ Item {
                     visible: pane.showResyncTrigger
                     width: 76
                     height: 30
-                    label: "⟳ RESYNC"
+                    objectName: "timeFullResyncPrepare"
+                    resetArtwork: true
+                    label: "RESYNC"
                     labelPixelSize: 10
                     contentPadding: 3
                     available: TimeSettings.resyncStatus !== "working"
@@ -666,7 +670,7 @@ Item {
                 wrapMode: Text.WordWrap
                 text: pane.showResyncTrigger
                       ? "RESYNC opens confirmation. Active Chrony gets new samples; stopped Chrony may perform a one-shot jump. Polkit authorization may be required. NTP stays as configured."
-                      : "Top-right ⟳ opens this confirmation. Active Chrony gets fresh samples; if stopped, a one-shot Chrony process may jump system time. A Polkit prompt may appear. NTP is never permanently enabled."
+                      : "Top-right resync control opens this confirmation. Active Chrony gets fresh samples; if stopped, a one-shot Chrony process may jump system time. A Polkit prompt may appear. NTP is never permanently enabled."
                 font.pixelSize: 10
                 color: Colors.white
             }
@@ -688,6 +692,7 @@ Item {
                     actionRole: "sync"
                     width: (parent.width - parent.spacing) / 2
                     height: 33
+                    objectName: "timeFullResyncConfirm"
                     label: "CONFIRM RESYNC"
                     labelPixelSize: 10
                     onLeftClicked: TimeSettings.requestResync()
@@ -696,6 +701,7 @@ Item {
 
                     width: (parent.width - parent.spacing) / 2
                     height: 33
+                    objectName: "timeFullResyncCancel"
                     label: "CANCEL"
                     labelPixelSize: 10
                     onLeftClicked: TimeSettings.cancelResync()

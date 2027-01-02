@@ -10,6 +10,9 @@ on:
       - 'widgets/TimeResyncAuthW.qml'
       - 'tests/time/test_clock_login_sync.py'
       - 'tests/fixtures/ClockLoginSyncNative.qml'
+      - 'tests/fixtures/ClockResyncArtworkNative.qml'
+      - 'widgets/TimeSettingsPane.qml'
+      - 'components/ReloadButton.qml'
       - 'tests/time/clock_login_private_pointer.py'
       - '.github/workflows/clock-login-sync-native.yml'
 permissions:
@@ -58,3 +61,20 @@ jobs:
           grep -q CLOCK_LOGIN_NATIVE_PASS "$work/native.log"
           env PA_CLOCK_EXPECT_ENABLED=1 HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session PA_MANIFEST_OUT="$work/out" PA_CLOCK_PRIVATE_POINTER=HEADLESS_TEST_ONLY QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=${{ matrix.backend }} LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/cold.log"
           grep -q CLOCK_LOGIN_COLD_PASS "$work/cold.log"
+          # Fresh independent private preferences, and a strict subprocess tripwire.
+          mkdir "$work/resync-data" "$work/resync-config" "$work/resync-cache" "$work/resync-bin"
+          cat > "$work/resync-bin/python3" <<'SH'
+          #!/bin/sh
+          if [ "${3##*/}" = TimeHostControl.py ]; then
+            case "${4:-}:${5:-}" in
+              status:|login-sync:off) ;;
+              *) printf '%s\n' 'unexpected protected time operation' >> "$PA_RESYNC_TRIPWIRE"; exit 97 ;;
+            esac
+          fi
+          exec /usr/bin/python3 "$@"
+          SH
+          chmod 755 "$work/resync-bin/python3"
+          cp tests/fixtures/ClockResyncArtworkNative.qml "$fixture"
+          env PATH="$work/resync-bin:$PATH" PA_RESYNC_TRIPWIRE="$work/resync-tripwire" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/resync-data" XDG_CONFIG_HOME="$work/resync-config" XDG_CACHE_HOME="$work/resync-cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=${{ matrix.backend }} LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/resync.log"
+          grep -q CLOCK_RESYNC_ARTWORK_NATIVE_PASS "$work/resync.log"
+          [ ! -s "$work/resync-tripwire" ]

@@ -233,3 +233,7 @@ LoadingOuroboros 1.0 LoadingOuroboros.qml
 LoadingActionButton 1.0 LoadingActionButton.qml
 ResetActionContent 1.0 ResetActionContent.qml
 ResetButton 1.0 ResetButton.qml
+
+ConfirmationArtwork 1.0 ConfirmationArtwork.qml
+ConfirmationActionContent 1.0 ConfirmationActionContent.qml
+ConfirmModeButton 1.0 ConfirmModeButton.qml

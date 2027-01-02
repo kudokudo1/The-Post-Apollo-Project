@@ -210,7 +210,7 @@ Item{
             Accessible.description:"No additional project types connected"
         }
         Item{width:Math.max(0,header.width-7*header.projectWidth-9*header.spacing-100);height:26;visible:width>0}
-        ModeButton{objectName:"soulNewOkay";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";enabled:!root.printPending;onTriggered:root.submit()}
+        ConfirmModeButton{objectName:"soulNewOkay";confirmationCaption:"Confirm new canvas";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";enabled:!root.printPending;onTriggered:root.submit()}
         SoulCancelButton{objectName:"soulNewCancel";width:55;height:26;label:"CANCEL";labelPixelSize:9;available:!root.printPending;enabled:available;onTriggered:root.canceled()}
     }
     Item{
@@ -518,7 +518,7 @@ Item{
                 }
                 Row{
                     width:parent.width;spacing:3
-                    ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";interactive:hex.acceptableInput;onTriggered:if(hex.acceptableInput&&root.commitPaperChoice(paperDraft.selectedHex))colorPopup.close();}
+                    ConfirmModeButton{objectName:"soulNewPaperApply";confirmationCaption:"Confirm paper color";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";interactive:hex.acceptableInput;onTriggered:if(hex.acceptableInput&&root.commitPaperChoice(paperDraft.selectedHex))colorPopup.close();}
                     SoulCancelButton{objectName:"soulNewPaperCancel";width:(parent.width-3)/2;height:22;label:"CANCEL";onTriggered:colorPopup.close()}
                 }
             }

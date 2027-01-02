@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -6 76 76">
+<title>Post Apollo — Right-hand like, conventional gesture with star cuff</title>
+<defs><clipPath id="underCuff"><rect x="0" y="0" width="53" height="64"/></clipPath></defs>
+<g clip-path="url(#underCuff)" fill="none" stroke="#DCF3FA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M27 23Q23 15 24 9Q25 3 30 3Q34 3 34 7Q34 13 38 17Q42 20 43 24Q44 28 48 28H58V51H47Q38 57 25 57H20"/>
+<path d="M27 23Q22 20 15 20Q8 20 8 25.5Q8 31 15 31H23Q29 31 29 26Q29 24 27 23Z M15 31H12Q6 31 6 36Q6 41 12 41H23Q29 41 29 36Q29 31 23 31 M14 41Q9 41 9 45.5Q9 50 15 50H23Q28 50 28 45.5Q28 41 23 41 M18 50Q14 50 14 53.5Q14 57 20 57H24Q28 57 28 53.5Q28 50 23 50 M29 31Q31 37 37 40"/>
+</g>
+<path transform="translate(-5 3)" fill="#DCF3FA" fill-rule="evenodd" d="M58 22L71.8 17.8Q74.4 17 74.4 19.6V50.2Q74.4 52.8 71.8 51.9L58 51Z M65.8 24.5Q66.35714285714286 28.957142857142856 71.0 29.7Q66.35714285714286 30.442857142857143 65.8 34.9Q65.24285714285713 30.442857142857143 60.599999999999994 29.7Q65.24285714285713 28.957142857142856 65.8 24.5Z"/>
+</svg>

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/TimeW.qml'
+      - 'widgets/MachineCheckpointRetentionTransport.qml'
+      - 'services/time/MachineGeometryStoreV2.py'
       - 'services/time/MachineRestoreCheckpoint.py'
       - 'services/time/MachineCheckpointStore.py'
       - 'services/time/MachineWindowResolver.py'

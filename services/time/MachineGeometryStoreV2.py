@@ -336,8 +336,8 @@ def load_geometry(checkpoint_id):
         raise GeometryStoreError("CHECKPOINT NOT FOUND")
     try:
         old = conn.execute("SELECT * FROM checkpoints WHERE id=?", (cid,)).fetchone()
-        if old is None:
-            raise GeometryStoreError("CHECKPOINT NOT FOUND")
+        if old is None or legacy._trashed(conn,cid):
+            raise GeometryStoreError("CHECKPOINT NOT FOUND OR IN TRASH")
         table = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
             (TABLE,)).fetchone()

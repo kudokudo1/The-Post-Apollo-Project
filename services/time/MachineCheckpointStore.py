@@ -242,14 +242,70 @@ def save(payload):
         conn.close()
 
 
+TRASH_TABLE = "machine_checkpoint_trash_v1"
+
+def _has_trash(conn):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (TRASH_TABLE,)).fetchone() is not None
+
+def _trashed(conn, cid):
+    return _has_trash(conn) and conn.execute(f"SELECT 1 FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,)).fetchone() is not None
+
+def _list_rows(conn, trashed=False):
+    if _has_trash(conn):
+        where=f"WHERE {'EXISTS' if trashed else 'NOT EXISTS'} (SELECT 1 FROM {TRASH_TABLE} t WHERE t.checkpoint_id=checkpoints.id)"
+    elif trashed:return []
+    else:where=""
+    return conn.execute(f"SELECT * FROM checkpoints {where} ORDER BY saved_at_utc DESC, id DESC LIMIT ?",(MAX_LIST,)).fetchall()
+
+def retention(action, cid=None, expected_trashed=False):
+    """Exact reversible custody; permanent burn refuses every dependent record.
+
+    The native checkpoint DB and app-owned external stores are distinct. Do
+    not delete geometry, durable identities, external app receipts or journals
+    by guessing their ownership. Metadata-only independent records can burn.
+    """
+    if action=="list-trash":
+        conn=connect(writable=False)
+        if conn is None:return {"status":"listed-trash","checkpoints":[]}
+        try:return {"status":"listed-trash","checkpoints":[_summary(r) for r in _list_rows(conn,True)]}
+        finally:conn.close()
+    if action not in ("trash","untrash","burn") or type(expected_trashed) is not bool:raise StoreError("INVALID RETENTION REQUEST")
+    try:
+        if str(uuid.UUID(cid))!=cid:raise ValueError()
+    except (ValueError,TypeError,AttributeError):raise StoreError("INVALID CHECKPOINT ID") from None
+    if not db_path().exists():raise StoreError("CHECKPOINT NOT FOUND")
+    conn=connect(writable=True)
+    try:
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {TRASH_TABLE} (checkpoint_id TEXT PRIMARY KEY REFERENCES checkpoints(id) ON DELETE CASCADE, trashed_at_utc TEXT NOT NULL)")
+        if conn.execute("SELECT 1 FROM checkpoints WHERE id=?",(cid,)).fetchone() is None:raise StoreError("CHECKPOINT NOT FOUND")
+        actual=_trashed(conn,cid)
+        if actual!=expected_trashed or action=="trash" and actual or action=="untrash" and not actual:raise StoreError("CHECKPOINT STATE CHANGED // REFRESH")
+        if action=="trash":conn.execute(f"INSERT INTO {TRASH_TABLE} VALUES (?,?)",(cid,dt.datetime.now(dt.timezone.utc).isoformat()))
+        elif action=="untrash":conn.execute(f"DELETE FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,))
+        else:
+            # Every currently known modern checkpoint has geometry/identity
+            # custody. Refuse dependent or unknown schema records rather than
+            # orphaning an external receipt or inventing cross-owner deletion.
+            known={"checkpoints",TRASH_TABLE,"machine_checkpoint_annotations","machine_checkpoint_geometry_v2","machine_checkpoint_same_session_v1","machine_checkpoint_durable_window_v1"}
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+                table=row[0]
+                if table not in known:raise StoreError("PROTECTED CHECKPOINT STORE // BURN UNAVAILABLE")
+                if table not in {"checkpoints",TRASH_TABLE,"machine_checkpoint_annotations"} and conn.execute(f"SELECT 1 FROM {table} WHERE checkpoint_id=?",(cid,)).fetchone():raise StoreError("DEPENDENT CHECKPOINT RECEIPTS // BURN UNAVAILABLE")
+            conn.execute(f"DELETE FROM {TRASH_TABLE} WHERE checkpoint_id=?",(cid,))
+            conn.execute("DELETE FROM checkpoints WHERE id=?",(cid,))
+        conn.commit()
+        view=expected_trashed
+        return {"status":{"trash":"trashed","untrash":"untrashed","burn":"burned"}[action],"checkpoint_id":cid,"checkpoints":[_summary(r) for r in _list_rows(conn,view)]}
+    finally:conn.close()
+
 def listing():
     conn = connect(writable=False)
     if conn is None:
         return {"status": "listed", "checkpoints": []}
     try:
-        rows = conn.execute(
-            "SELECT * FROM checkpoints ORDER BY saved_at_utc DESC, id DESC LIMIT ?",
-            (MAX_LIST,)).fetchall()
+        rows = _list_rows(conn)
         return {"status": "listed", "checkpoints": [_summary(row) for row in rows]}
     finally:
         conn.close()
@@ -265,8 +321,8 @@ def load(checkpoint_id):
         raise StoreError("CHECKPOINT NOT FOUND")
     try:
         row = conn.execute("SELECT * FROM checkpoints WHERE id=?", (checkpoint_id,)).fetchone()
-        if row is None:
-            raise StoreError("CHECKPOINT NOT FOUND")
+        if row is None or _trashed(conn,checkpoint_id):
+            raise StoreError("CHECKPOINT NOT FOUND OR IN TRASH")
         document = validate(json.loads(row["document_json"]))
         return {"status": "loaded", "checkpoint": _summary(row),
                 "document": document, "read_only": True}
@@ -290,6 +346,9 @@ def main(argv=None):
     choices = parser.add_subparsers(dest="command", required=True)
     choices.add_parser("save")
     choices.add_parser("list")
+    choices.add_parser("list-trash")
+    for command in ("trash","untrash","burn"):
+        sub=choices.add_parser(command);sub.add_argument("id");sub.add_argument("expected",choices=("active","trashed"))
     load_parser = choices.add_parser("load")
     load_parser.add_argument("id")
     args = parser.parse_args(argv)
@@ -298,6 +357,8 @@ def main(argv=None):
             result = save(_decode_input())
         elif args.command == "list":
             result = listing()
+        elif args.command=="list-trash":result=retention("list-trash")
+        elif args.command in ("trash","untrash","burn"):result=retention(args.command,args.id,args.expected=="trashed")
         else:
             result = load(args.id)
         print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

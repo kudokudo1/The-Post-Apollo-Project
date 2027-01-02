@@ -148,3 +148,34 @@ if old_xdg is None:
 else:
     os.environ["XDG_DATA_HOME"] = old_xdg
 print("TIMEW MACHINE SQLITE: PASS / PRIVATE STORAGE / ROUNDTRIP / NO RESTORE")
+
+# Retention is an independent real isolated database, with exact refusal of
+# a modern dependent geometry receipt and unchanged sibling/annotation.
+with tempfile.TemporaryDirectory() as temp:
+    old=os.environ.get("XDG_DATA_HOME");os.environ["XDG_DATA_HOME"]=temp
+    try:
+        a=m.save(preview)["checkpoint"]["id"];b=m.save(preview)["checkpoint"]["id"]
+        assert m.retention("trash",a,False)["status"]=="trashed"
+        assert [r["id"] for r in m.listing()["checkpoints"]]==[b]
+        assert [r["id"] for r in m.retention("list-trash")["checkpoints"]]==[a]
+        try:m.load(a)
+        except m.StoreError:pass
+        else:raise AssertionError("trashed restore admitted")
+        try:m.retention("burn",a,False)
+        except m.StoreError:pass
+        else:raise AssertionError("stale state burn admitted")
+        assert m.retention("untrash",a,True)["status"]=="untrashed" and m.load(a)["checkpoint"]["id"]==a
+        c=m.connect(writable=True)
+        with c:
+            c.execute("CREATE TABLE machine_checkpoint_geometry_v2 (checkpoint_id TEXT PRIMARY KEY REFERENCES checkpoints(id) ON DELETE RESTRICT)")
+            c.execute("INSERT INTO machine_checkpoint_geometry_v2 VALUES (?)",(b,))
+        c.close()
+        try:m.retention("burn",b,False)
+        except m.StoreError as e:assert "DEPENDENT" in str(e)
+        else:raise AssertionError("protected geometry deleted")
+        assert m.retention("burn",a,False)["status"]=="burned" and m.load(b)["checkpoint"]["id"]==b
+        assert m.retention("trash",b,False)["status"]=="trashed" and m.retention("untrash",b,True)["status"]=="untrashed"
+    finally:
+        if old is None:os.environ.pop("XDG_DATA_HOME",None)
+        else:os.environ["XDG_DATA_HOME"]=old
+print("MACHINE CHECKPOINT RETENTION PASS exact reversible Trash, stale Burn refusal, dependent custody preserved")

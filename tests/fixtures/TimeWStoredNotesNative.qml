@@ -9,6 +9,7 @@ ShellRoot {
     property int ticks: 0
     property string originalId: ""
     property string originalName: ""
+    property int burnDelay:0
     TestEvent { id: pointer }
     TimeW { id: panel; menuOpen: false; screen: Quickshell.screens[0]; keyboardActive: true }
     function find(item,predicate) {
@@ -106,6 +107,33 @@ ShellRoot {
             case 15:
                 if(!note)return;
                 if(!h.check(note.text==="n" && !panel.machineNotesDirty,"exact saved note still present"))return;
+                const trash=h.get("machineCheckpointTrash"),burn=h.get("machineCheckpointBurn"),restore=h.get("machineCheckpointRestore");
+                if(!h.check(trash&&burn&&restore&&trash.parent===restore.parent&&burn.parent===restore.parent&&restore.x+restore.width<=trash.x&&trash.x+trash.width<=burn.x&&burn.x+burn.width<=burn.parent.width+1,"Restore adjacent exact compact Trash / Burn bounds"))return;
+                if(!panel.machineRetentionReady)return;
+                if(!h.check(h.click(trash),"actual selected checkpoint Trash pointer"))return;h.stage++;return;
+            case 16:
+                if(panel.machineStoreBusy||panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineSavedCheckpoints.length===1&&panel.machineSavedItem.id!==h.originalId,"exact active record removed; sibling retained"))return;
+                if(!h.check(h.click(h.get("machineCheckpointTrashView")),"open recoverable Trash"))return;h.stage++;return;
+            case 17:
+                if(panel.machineStoreBusy)return;
+                if(!h.check(panel.machineTrashView&&panel.machineSavedItem===null&&panel.machineRetentionItem.id===h.originalId&&panel.machineSavedCheckpoints.length===1,"trashed checkpoint exact; no desktop restore"))return;
+                if(!h.check(h.click(h.get("machineCheckpointRecover")),"actual Recover pointer"))return;h.stage++;return;
+            case 18:
+                if(panel.machineStoreBusy)return;
+                if(!h.check(panel.machineTrashView&&panel.machineSavedCheckpoints.length===0,"recovery removed from Trash"))return;
+                if(!h.check(h.click(h.get("machineCheckpointTrashView")),"back to stored"))return;h.stage++;return;
+            case 19:
+                if(!panel.machineNotesEditable||panel.machineStoreBusy||panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineSavedCheckpoints.length===2&&panel.machineSavedItem.id===h.originalId&&panel.machineNotesLoaded.note==="n","recovered exact note and record"))return;
+                if(!h.check(h.click(h.get("machineCheckpointBurn")),"first Burn pointer arms"))return;h.stage++;return;
+            case 20:
+                if(!h.check(h.get("machineCheckpointBurn").burnArmedState&&panel.machineSavedCheckpoints.length===2,"first click does not burn"))return;
+                if(++h.burnDelay<2)return;
+                if(!h.check(h.click(h.get("machineCheckpointBurn")),"second deliberate Burn pointer"))return;h.stage++;return;
+            case 21:
+                if(panel.machineStoreBusy||panel.machineSaveBridgeBusy)return;
+                if(!h.check(panel.machineSavedCheckpoints.length===1&&panel.machineSavedItem.id!==h.originalId,"exact Burn removed selected; sibling retained"))return;
                 console.info("TIMEW_STORED_NOTES_NATIVE_PASS");Qt.quit();return;
             }
         }

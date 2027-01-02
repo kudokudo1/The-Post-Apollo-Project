@@ -1598,9 +1598,42 @@ PanelWindow {
     property var machineSavedCheckpoints: []
     property int machineSavedIndex: 0
     property var machineOpenedCheckpoint: null
-    readonly property var machineSavedItem:
+    property bool machineTrashView: false
+    readonly property var machineRetentionItem:
         machineSavedIndex >= 0 && machineSavedIndex < machineSavedCheckpoints.length
         ? machineSavedCheckpoints[machineSavedIndex] : null
+    readonly property var machineSavedItem: machineTrashView ? null : machineRetentionItem
+    readonly property bool machineRetentionReady: menuOpen && selectedMode === "machine" && machineStoredViewOpen && !machineNotesDirty && !machineStoreBusy && !machineSaveBridgeBusy && !machineAutoRestoreBusy && !machineApplyBusy && !machineV2ReviewBusy && !machineResolverBusy && !machineCaptureBusy && !machineMoveReviewBusy && !machineConfirmationBusy && !machineM5PreviewBusy
+    property var machineRetentionFlight: null
+    property bool machineRetentionStreamed: false
+    property bool machineRetentionExited: false
+    property int machineRetentionExitCode: -1
+    property string machineRetentionOutput: ""
+    function machineRetention(action, key="", token="") {
+        if (!machineRetentionReady || machineRetentionProcess.running || machineRetentionFlight) return false;
+        const item=machineRetentionItem;
+        if (action!=="list-trash" && (!item || item.id!==key)) return false;
+        if (action==="trash" && machineTrashView || action==="untrash" && !machineTrashView) return false;
+        machineRetentionFlight={action:action,id:key,token:token,wasTrash:machineTrashView};
+        machineStoreBusy=true;machineRetentionStreamed=false;machineRetentionExited=false;machineRetentionExitCode=-1;machineRetentionOutput="";
+        machineStoreStatus="CHECKPOINT // WAITING FOR STORAGE";
+        const argv=["python3","-B","-I",Quickshell.shellPath("services/time/MachineCheckpointStore.py"),action];
+        if(action!=="list-trash")argv.push(key,machineTrashView?"trashed":"active");
+        machineRetentionProcess.exec(argv);return true;
+    }
+    function settleMachineRetention(){
+        if(!machineRetentionFlight||!machineRetentionExited||!machineRetentionStreamed)return;
+        const q=machineRetentionFlight;let r=null;try{r=JSON.parse(machineRetentionOutput)}catch(_){}
+        const expected={"list-trash":"listed-trash",trash:"trashed",untrash:"untrashed",burn:"burned"}[q.action];
+        const ok=machineRetentionExitCode===0&&r?.status===expected&&Array.isArray(r.checkpoints)&&(q.action==="list-trash"||r.checkpoint_id===q.id);
+        machineRetentionFlight=null;machineStoreBusy=false;machineRetentionOutput="";
+        if(q.action==="burn"){const control=q.wasTrash?machineTrashBurn:machineActiveBurn;control.finishBurn(q.id,q.token,ok,r?.reason??"BURN OUTCOME UNKNOWN");}
+        if(!ok){machineStoreStatus="STORAGE ERROR // "+String(r?.reason??"OUTCOME UNKNOWN // REFRESH");return;}
+        machineNotesDiscard();machineInvalidateV2Review();machineInvalidateM5Preview();machineOpenedCheckpoint=null;machineRestorePlan=null;machineLayoutComparison=null;machineInvalidateResolver();
+        machineTrashView=q.action==="list-trash"||q.wasTrash;machineSavedCheckpoints=r.checkpoints.slice(0,30);machineSavedIndex=0;
+        machineStoreStatus=q.action==="list-trash"?"TRASH // "+machineSavedCheckpoints.length:q.action==="trash"?"CHECKPOINT MOVED TO TRASH":q.action==="untrash"?"CHECKPOINT RECOVERED":"CHECKPOINT BURNED";
+        if(!machineTrashView&&machineSavedCheckpoints.length)machineRequestNotesList();
+    }
 
     // M5: one explicit click reads ordinary M3 local fractional captures for
     // the selected stored checkpoint. No Save, Restore, C5, Sway or authority.
@@ -2025,6 +2058,7 @@ PanelWindow {
     }
 
     function machineShowSavedCheckpoints() {
+        machineTrashView=false;
         machineStoredViewOpen = true;
         machineListCheckpoints();
     }
@@ -2033,6 +2067,7 @@ PanelWindow {
             machineNotesStatus = "UNSAVED NOTES // SAVE OR CANCEL FIRST";
             return;
         }
+        machineTrashView=false;
         machineNotesDiscard();
         machineInvalidateV2Review();
         machineInvalidateM5Preview();
@@ -2510,6 +2545,12 @@ PanelWindow {
                 timew.machineCaptureStatus = "CAPTURE UNAVAILABLE";
             }
         }
+    }
+
+    MachineCheckpointRetentionTransport {
+        id: machineRetentionProcess
+        onOutputReceived: text=>{timew.machineRetentionOutput=text;timew.machineRetentionStreamed=true;timew.settleMachineRetention();}
+        onExited:code=>{timew.machineRetentionExitCode=code;timew.machineRetentionExited=true;timew.settleMachineRetention();}
     }
 
     // CLI save uses stdin; checkpoint contents never appear in argv.
@@ -6544,6 +6585,31 @@ PanelWindow {
                             }
                         }
                         Row {
+                            width: parent.width;height:32;spacing:6
+                            ActionButton {
+                                objectName:"machineCheckpointTrashView";width:parent.width;height:parent.height
+                                label:timew.machineTrashView?"BACK TO STORED":"VIEW CHECKPOINT TRASH";labelPixelSize:10;accentColor:Colors.green
+                                available:timew.machineRetentionReady
+                                onLeftClicked:if(timew.machineTrashView)timew.machineListCheckpoints();else timew.machineRetention("list-trash")
+                            }
+                        }
+                        Row {
+                            visible:timew.machineTrashView;width:parent.width;height:32;spacing:6
+                            ActionButton {
+                                objectName:"machineCheckpointRecover";width:Math.max(0,parent.width-46);height:parent.height
+                                label:"RECOVER CHECKPOINT";labelPixelSize:10;accentColor:Colors.green
+                                available:timew.machineRetentionReady&&!!timew.machineRetentionItem
+                                onLeftClicked:timew.machineRetention("untrash",timew.machineRetentionItem.id)
+                            }
+                            BurnButton {
+                                id:machineTrashBurn;objectName:"machineTrashBurn";width:40;height:parent.height
+                                burnTargetKey:timew.machineRetentionItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineRetentionItem
+                                immediateBurnAllowed:false
+                                onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}
+                            }
+                        }
+                        TimeHashText {visible:timew.machineTrashView;width:parent.width;text:timew.machineRetentionItem?.label??"NO TRASHED CHECKPOINTS";color:Colors.green;font.pixelSize:11;wrapMode:Text.Wrap}
+                        Row {
                             visible: !!timew.machineSavedItem
                             width: parent.width
                             height: 34
@@ -6720,7 +6786,7 @@ PanelWindow {
                                 }
                                 ActionButton {
                                     objectName: "machineCheckpointRestore"
-                                    width: Math.max(0, parent.width - 104)
+                                    width: Math.max(0, parent.width - 184)
                                     height: parent.height
                                     label: "RESTORE DESKTOP"
                                     Accessible.name: "Restore Desktop"
@@ -6736,6 +6802,18 @@ PanelWindow {
                                     onLeftClicked: timew.machineRestoreSelectedCheckpoint()
                                     interiorGlowEnabled: timew.menuOpen
                                     labelTextFormatter: TimePunctuation.plain
+                                }
+                                TrashActionButton {
+                                    objectName:"machineCheckpointTrash";width:34;height:parent.height
+                                    available:timew.machineRetentionReady&&!!timew.machineSavedItem
+                                    Accessible.name:"Move selected saved checkpoint to recoverable Trash"
+                                    onLeftClicked:timew.machineRetention("trash",timew.machineSavedItem.id)
+                                }
+                                BurnButton {
+                                    id:machineActiveBurn;objectName:"machineCheckpointBurn";width:34;height:parent.height
+                                    burnTargetKey:timew.machineSavedItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineSavedItem
+                                    immediateBurnAllowed:false
+                                    onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}
                                 }
                             }
                         }
@@ -6771,7 +6849,7 @@ PanelWindow {
                         TimeHashText {
                             glowActive: timew.menuOpen
                             width: parent.width
-                            visible: timew.machineStoreStatus.startsWith("STORAGE ERROR")
+                            visible: timew.machineStoreStatus.startsWith("CHECKPOINT ") || timew.machineStoreStatus.startsWith("TRASH //") || timew.machineStoreStatus.startsWith("STORAGE ERROR")
                                      || timew.machineStoreStatus === "STORAGE UNAVAILABLE"
                                      || timew.machineStoreStatus === "INVALID STORE RESPONSE"
                                      || timew.machineStoreStatus === "UNEXPECTED STORE RESPONSE"

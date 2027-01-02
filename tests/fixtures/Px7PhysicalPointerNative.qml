@@ -93,9 +93,9 @@ ShellRoot {
             const disc=deck.px7TopPoint();
             console.info("PX7_PHYSICAL_STATE",JSON.stringify({
                 busy:!idleSent,slotStage:slot.stage,transferred:slot.transferred,
-                seated:deck.px7CassetteAtMouth===inserted,sibling:deck.px7Magazine.includes(sibling),
-                staged:deck.px7MagazineStage?.object===inserted,verified:!!deck.px7MagazineStage?.directory,
-                token:loose.token===inserted,pose:rect(loose.pose),grip:rect(g),target,mouth:mouthPoint,
+                seated:!!inserted&&deck.px7CassetteAtMouth===inserted,sibling:!!sibling&&deck.px7Magazine.includes(sibling),
+                staged:!!inserted&&deck.px7MagazineStage?.object===inserted,verified:!!deck.px7MagazineStage?.directory,
+                token:!!inserted&&loose.token===inserted,pose:rect(loose.pose),grip:rect(g),target,mouth:mouthPoint,
                 lid:menu?.lidRaised,settled:menu?.glassSettled,capEnabled:cap?.enabled,
                 capCenter:center,capRim:rim,disc,hasDisc:!!discReceipt&&deck.px7TopSeat===discReceipt,
                 parkedDisc:parkedDisc?rect(parkedDisc.parkedRect):null,

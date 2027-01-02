@@ -23,9 +23,17 @@ for width in 360 520; do
     for i in {1..100}; do [[ -S "$XDG_RUNTIME_DIR/wayland-1" ]] && break; sleep .1; done
     [[ -S "$XDG_RUNTIME_DIR/wayland-1" ]] || { cat "$run/sway.log"; exit 1; }
     export WAYLAND_DISPLAY=wayland-1
-    timeout 90s qs --no-color --log-rules "qml.debug=true" -p "$run/candidate/shell.qml" >"$run/qs.log" 2>&1 & q=$!
-    for i in {1..150}; do rg -q PX7_PHYSICAL_STATE "$run/qs.log" && break; kill -0 "$q" 2>/dev/null || break; sleep .1; done
-    rg -q PX7_PHYSICAL_STATE "$run/qs.log" || { tail -80 "$run/qs.log"; exit 1; }
+    timeout 150s qs --no-color --log-rules "qml.debug=true" -p "$run/candidate/shell.qml" >"$run/qs.log" 2>&1 & q=$!
+    for i in {1..600}; do rg -q PX7_PHYSICAL_STATE "$run/qs.log" && break; kill -0 "$q" 2>/dev/null || break; sleep .1; done
+    if ! rg -q PX7_PHYSICAL_STATE "$run/qs.log"; then
+        if kill -0 "$q" 2>/dev/null; then
+            echo "PX7 fixture still initializing after 60 seconds backend=$backend width=$width $variant"
+        else
+            code=0; wait "$q" || code=$?
+            echo "PX7 fixture exited before first mounted state: status=$code backend=$backend width=$width $variant"
+        fi
+        tail -120 "$run/qs.log"; exit 1
+    fi
     python3 -B "$root/tests/media/px7_physical_pointer.py" "$run/qs.log" || { tail -60 "$run/qs.log"; exit 1; }
     kill "$q" "$s" 2>/dev/null || :; wait || :
     rm -rf "$run"

@@ -133,7 +133,14 @@ test("production Hub Mini old write path is still default, readonly-disabled new
     for(const method of ["addTask","renameTask","setTaskDone","removeTask"])
         assert.match(mini,new RegExp("todoStore\\."+method+"\\("));
     assert.match(mini,/if \(!todoStore\.removeTask\(task\.id, true\)\)/);
-    assert.match(mini,/if \(!todoStore\.setTaskDone\(task\.id, task\.done !== true\)\)/);
+    // The existing checklist receipt guard stages the exact selected task
+    // and value before the same legacy owner call. Never infer completion
+    // from the click, and never admit the disabled ticket path.
+    const done=mini.slice(mini.indexOf("function toggleDone(task)"),mini.indexOf("function requestDelete(task)"));
+    assert.match(done,/if \(!writable \|\| !task\)\s*return;/);
+    assert.match(done,/if \(ticketUiEnabled\) \{[\s\S]*?return;\s*\}/);
+    assert.match(done,/pendingDoneId = String\(task\.id\);\s*pendingDoneValue = task\.done !== true;\s*pendingWriteKind = "done";\s*if \(!todoStore\.setTaskDone\(task\.id, pendingDoneValue\)\) \{\s*pendingDoneId = "";\s*pendingWriteKind = "";/);
+    assert.equal((done.match(/todoStore\.setTaskDone\(/g)||[]).length,1);
     assert.match(mini,/if \(pendingWriteKind === "remove"\)/);
     assert.equal((store.match(/\bFileView\s*\{/g)||[]).length,1);
     assert.equal((store.match(/return stage\(TodoPolicy\./g)||[]).length,9);

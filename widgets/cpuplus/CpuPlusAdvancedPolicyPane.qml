@@ -213,7 +213,8 @@ Column {
                             }
                         }
                     }
-                    ActionButton {
+                    ResetButton {
+                        objectName:"cpuplusAdvancedReset_"+policyCard.modelData.key
                         width: parent.width
                         height: 26
                         label: "RESET TARGET"

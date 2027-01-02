@@ -31,11 +31,24 @@ ActionButton {
     Accessible.name: caption
     Accessible.role: Accessible.Button
     Accessible.onPressAction: if (interactive) leftClicked(null)
-    contentGlowSource: captionText
+    readonly property bool retryArtwork: phase === "RETRY" && progress <= 0
+        && width >= captionText.implicitWidth + Math.min(24,height-4) + 8
+    contentGlowSource: retryArtwork ? null : captionText
+    Loader {
+        anchors.fill:parent
+        active:root.retryArtwork
+        sourceComponent:ResetActionContent {
+            caption:root.caption
+            captionPixelSize:11
+            ink:captionText.color
+            glowEnabled:root.interactive && root.available && !root.pressed
+        }
+    }
     contentGlowEnabled: !pressed
     idleFillColor: preparationFace ? steadyWashColor : Colors.dark
     GohuText {
         id: captionText
+        visible:!root.retryArtwork
         anchors.fill: parent
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

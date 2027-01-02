@@ -19,7 +19,9 @@ with tempfile.TemporaryDirectory(prefix="cpu-memory-ui-") as tmp:
         shutil.copy2(ROOT / "widgets/cpuplus" / name, config / "widgets/cpuplus" / name)
     for name in ("CpuPlusProcessPane.qml", "CpuPlusProcessPresentation.js", "CpuPlusProfilePane.qml", "CpuPlusProfilePreview.js", "CpuPlusProfileCatalog.js", "CpuPlusProfileCatalogStore.qml", "CpuPlusProfileComparison.js", "CpuPlusProfileComparison.qml", "CpuPlusAutoWorkspace.qml", "CpuPlusQueueHistoryPane.qml", "CpuPlusQueueHistory.js", "CpuPlusQueueRecoveryPane.qml", "CpuPlusQueueRecovery.js"):
         shutil.copy2(ROOT / "widgets/cpuplus" / name, config / "widgets/cpuplus" / name)
-    shutil.copy2(ROOT / "tests/fixtures/CpuPlusMemoryUiNative.qml", config / "smoke.qml")
+    reset_guard = os.environ.get("POST_APOLLO_MEMORY_RESET_GUARD") == "1"
+    fixture_name = "CpuPlusMemoryResetGuardNative.qml" if reset_guard else "CpuPlusMemoryUiNative.qml"
+    shutil.copy2(ROOT / "tests/fixtures" / fixture_name, config / "smoke.qml")
     shutil.copytree(ROOT / "services/diagnostics", config / "services/diagnostics")
     service = config / "services/memory"
     service.mkdir(parents=True)
@@ -46,10 +48,17 @@ Scope {
     env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                LIBGL_ALWAYS_SOFTWARE="1", QS_DISABLE_FILE_WATCHER="1",
                WAYLAND_DISPLAY="", DISPLAY="")
+    if reset_guard:
+        env.update(DBUS_SESSION_BUS_ADDRESS="unix:path="+str(base/"no-session"),
+                   DBUS_SYSTEM_BUS_ADDRESS="unix:path="+str(base/"no-system"))
     proc = subprocess.run(["qs", "-p", str(config / "smoke.qml"), "--no-color"],
                           cwd=config, env=env, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, timeout=25, check=False)
     print(proc.stdout)
+    if reset_guard:
+        if proc.returncode or "CPU_MEMORY_RESET_GUARD_PASS" not in proc.stdout or "CPU_MEMORY_RESET_GUARD_FAIL" in proc.stdout:
+            raise SystemExit("Native memory reset guard fixture failed; exit="+str(proc.returncode))
+        raise SystemExit(0)
     if proc.returncode or "CPU_MEMORY_UI_NATIVE_PASS" not in proc.stdout or "CPU_M11B_PINNED_PALETTE_PASS" not in proc.stdout or "CPU_M11C_COMPACT_CARDS_PASS" not in proc.stdout or "CPU_M11D_INSTRUMENT_PASS" not in proc.stdout or "CPU_PROFILE_NATIVE_PASS" not in proc.stdout or "CPU_MEMORY_UI_NATIVE_FAIL" in proc.stdout:
         raise SystemExit("Native UI fixture failed")
 

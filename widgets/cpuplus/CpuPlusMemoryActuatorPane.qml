@@ -776,7 +776,8 @@ Item {
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
             }
-            ActionButton {
+            ResetButton {
+                objectName:"cpuplusCapacityReset"
                 width: parent.width
                 height: 28
                 label: "RESET TARGET"
@@ -1095,7 +1096,7 @@ Item {
                             width: Math.max(0, policyInstrument.width - policyDial.width - policyInstrument.spacing)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 8
-                            ActionButton {
+                            ResetButton {
                                 objectName: "cpuplusPolicyReset"
                                 width: parent.width
                                 height: 30
@@ -1274,10 +1275,12 @@ Item {
                                     onLeftClicked: root.stagePriority(root.stagedPriority + modelData)
                                 }
                             }
-                            ActionButton {
+                            ResetButton {
+                                objectName:"cpuplusPriorityReset"
                                 width: parent.width
                                 height: 26
                                 label: root.stagedPriority < 0 ? "SET 0" : "RESET"
+                                resetArtworkEnabled: root.stagedPriority >= 0
                                 contentPadding: 2
                                 available: root.priorityEditable
                                 onLeftClicked: {

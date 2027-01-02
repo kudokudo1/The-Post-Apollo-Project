@@ -68,7 +68,7 @@ Item {
         GohuText{width:parent.width;text:"TABLET CALIBRATION // "+root.targetOutput;color:Colors.yellow;font.pixelSize:18;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap}
         GohuText{objectName:"tabletCalibrationNotice";width:parent.width;text:root.notice;color:Colors.cyan;font.pixelSize:14;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap}
         Row{anchors.horizontalCenter:parent.horizontalCenter;spacing:6
-            ModeButton{objectName:"tabletCalibrationRestart";width:100;height:34;labelText:"RESTART";textOnly:true;enabled:root.stable;onTriggered:root.reset()}
+            ModeButton{resetArtwork:true;objectName:"tabletCalibrationRestart";width:100;height:34;labelText:"RESTART";textOnly:true;enabled:root.stable;onTriggered:root.reset()}
             ModeButton{objectName:"tabletCalibrationReview";width:100;height:34;labelText:"REVIEW";textOnly:true;enabled:root.stable&&root.complete;onTriggered:root.acceptRequested(root.result)}
             CancelButton{objectName:"tabletCalibrationCancel";width:100;height:34;label:"CANCEL";onTriggered:root.cancelRequested()}
         }

@@ -33,6 +33,8 @@ on:
       - 'tests/cpuplus_memory_navigation_test.js'
       - 'tests/cpuplus_memory_ui_native.py'
       - 'tests/fixtures/CpuPlusMemoryUiNative.qml'
+      - 'tests/fixtures/CpuPlusMemoryResetGuardNative.qml'
+      - 'components/ResetButton.qml'
       - 'tests/fixtures/CpuPlusProfileApplicationNative.qml'
       - 'components/SelectorSlider.qml'
       - 'components/SelectorDial.qml'
@@ -62,8 +64,13 @@ jobs:
             git ca-certificates python3 quickshell=0.3.2-1 qt6-qpa-plugins \
             qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts qml6-module-qtquick-effects qml6-module-qtquick-shapes \
-            qml6-module-qt5compat-graphicaleffects qml6-module-qtqml
+            qml6-module-qt5compat-graphicaleffects qml6-module-qtqml qml6-module-qttest
       - uses: actions/checkout@v4
+      - name: Verify guarded Reset/Retry preview targets without memory operations
+        env:
+          POST_APOLLO_MEMORY_UI_SMOKE: CI_DISPOSABLE_ONLY
+          POST_APOLLO_MEMORY_RESET_GUARD: "1"
+        run: python3 -B tests/cpuplus_memory_ui_native.py
       - name: Load actual memory pane and selector components offscreen
         env:
           POST_APOLLO_MEMORY_UI_SMOKE: CI_DISPOSABLE_ONLY

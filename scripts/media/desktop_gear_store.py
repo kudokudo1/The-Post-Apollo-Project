@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 KINDS = {"analog", "analog-mode", "usb-c", "usb-c-rs232", "hdmi", "ethernet", "rca:right", "rca:video", "rca:left",
-         "microphone", "speaker", "antenna"}
-ONE = {"microphone", "speaker", "antenna"}
+         "microphone", "speaker", "antenna", "save-card-volume"}
+ONE = {"microphone", "speaker", "antenna", "save-card-volume"}
 LIMIT = 32
 MAX = 32 * 1024
 
@@ -23,7 +23,8 @@ def checked(row):
     if kind not in KINDS or not isinstance(key, str) or not isinstance(output, str):
         raise ValueError("invalid gear metadata")
     if not ((kind == "antenna" and key == "px3-antenna") or
-            (kind != "antenna" and re.fullmatch(r"apollosong-gear-[1-9][0-9]{0,8}", key))):
+            (kind == "save-card-volume" and re.fullmatch(r"save-card:volume:[0-9a-f]{32}", key)) or
+            (kind not in {"antenna", "save-card-volume"} and re.fullmatch(r"apollosong-gear-[1-9][0-9]{0,8}", key))):
         raise ValueError("invalid gear identity")
     if not re.fullmatch(r"[\w. :+()/-]{1,128}", output) or not isinstance(ends, list) or len(ends) != (1 if kind in ONE else 2):
         raise ValueError("invalid display or pose")

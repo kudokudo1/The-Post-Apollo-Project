@@ -3,8 +3,8 @@ import "MediaDeckPortableOrientation.js" as Orientation
 
 // Session inventory: one exact physical receipt per card, separately from
 // temporary viewer grants and from the actual database owner. No file paths,
-// database rows or authority travel in the visual receipt. Until a qualified
-// durable settings owner exists, this inventory intentionally does not persist.
+// database rows or authority travel in the visual receipt. Only an existing
+// validated PX-5 volume can be reissued from an exact durable desktop pose.
 QtObject {
     id: inventory
     property var slots: []
@@ -88,6 +88,33 @@ QtObject {
         if(!unit) return false;
         activeCards=[...activeCards,unit];
         park(unit,landing,0);
+        return true;
+    }
+    function volumeIdentity(id) {
+        return typeof id==="string" && /^save-card:volume:[0-9a-f]{32}$/.test(id)
+            && slots.filter(slot=>slot.volumeReceiptId===id
+                && slot.storageKey==="hi-fi:px5:storage" && !!slot.storageOwner
+                && slot.allowedOperations?.includes("read") && slot.allowedOperations?.includes("write")).length===1;
+    }
+    // A desktop row is a location only, never a volume or storage grant.
+    // It cannot create a receipt unless the actual validated owner manifest
+    // currently supplies that exact volume identity.
+    function restoreVolumePose(row,screen) {
+        if (row?.type!=="save-card-volume" || !volumeIdentity(row.id)
+                || !screen || screen.name!==row.output || row.ends?.length!==1
+                || [...activeCards,...returnedCards].some(unit=>unit.receiptId===row.id)) return false;
+        const end=row.ends[0], angle=end.angle;
+        if (![end.x,end.y,angle].every(Number.isFinite) || end.x<0 || end.y<0
+                || end.x>16384 || end.y>16384 || Math.abs(angle)>360) return false;
+        const bounds=Orientation.bounds(60,76,angle);
+        if (bounds.right-bounds.left>screen.width || bounds.bottom-bounds.top>screen.height) return false;
+        const pose=Orientation.clampOrigin(Qt.point(end.x,end.y),60,76,angle,screen.width,screen.height);
+        const unit=receiptFactory.createObject(inventory,{serial:row.id,initialScreen:screen,
+            initialPosition:Qt.point(pose.x,pose.y)});
+        if (!unit) return false;
+        // Publish the pose before the Variants model can construct its card.
+        poses=Object.assign({},poses,{[unit.receiptId]:Object.freeze({unit,x:pose.x,y:pose.y,angle})});
+        activeCards=[...activeCards,unit];
         return true;
     }
     function returnCard(unit) {

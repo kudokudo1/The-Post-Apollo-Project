@@ -14,6 +14,14 @@ PanelWindow {
     property var inventory: null
     property var visualSocket: null
     property bool visuallySeated: false
+    property bool desktopParked:false
+    property bool desktopSaveEnabled:false
+    property bool desktopSavePending:false
+    signal desktopSaveRequested()
+    // A saved desktop location is a passive home pose, not a mounted grant.
+    onDesktopParkedChanged: if (desktopParked && grip && looseLayerState && !grip.captureActive) looseLayerState.raisedForWork=false
+    readonly property var initialPose: inventory?.poseFor(unit) ?? {x:unit.position.x,y:unit.position.y,angle:0}
+    readonly property var initialOrigin: Orientation.clampOrigin(initialPose,60,76,initialPose.angle,width,height)
     readonly property int exposureOffset: 0
     // The unchamfered, flat lower edge feeds downward into the upper mouth.
     readonly property int flatEdgeY: 74
@@ -95,7 +103,7 @@ PanelWindow {
         keepOnOutput(p.x,p.y,true);
     }
     function rotateLoose(step) {
-        if (visuallySeated || grip.captureActive || !step) return false;
+        if (visuallySeated || desktopSavePending || grip.captureActive || !step) return false;
         const next=RigidRotation.next(grip.rotation,step);
         if (!next) return false;
         const angle=Orientation.shortArc(0,next.quarterTurns*90+next.offset);
@@ -120,7 +128,7 @@ PanelWindow {
     }
     function tryVisualSeat() {
         const tip=feedPoint({x:grip.x,y:grip.y},grip.rotation);
-        if (!visualSocketReady || visuallySeated || !atFeedAngle(grip.rotation)
+        if (!visualSocketReady || visuallySeated || desktopSavePending || !atFeedAngle(grip.rotation)
                 || Math.abs(tip.x-visualSocket.point.x)>4
                 || Math.abs(tip.y-visualSocket.point.y)>8) return false;
         visuallySeated=true;
@@ -155,6 +163,7 @@ PanelWindow {
     property bool workingMode: true
     property QtObject looseLayerState: MediaDeckPortableLayerState {
         eligible: !window.visuallySeated
+        raiseOnAcquire: !window.desktopParked
         workingMode: window.workingMode
         grabActive: grip.captureActive
     }
@@ -185,18 +194,21 @@ PanelWindow {
     MediaDeckJackPullArea {
         id: grip
         objectName: "apolloSongLooseSaveCardGrip"
-        x: Math.max(0,Math.min(window.width-width, (window.inventory?.poseFor(window.unit)?.x ?? window.unit.position.x)))
-        y: Math.max(0,Math.min(window.height-height, (window.inventory?.poseFor(window.unit)?.y ?? window.unit.position.y)))
+        x: window.initialOrigin.x
+        y: window.initialOrigin.y
         width: 60
         height: window.visuallySeated ? window.exposedCardHeight : window.fullCardHeight
         clip: window.visuallySeated
         transformOrigin: Item.TopLeft
-        rotation: window.inventory?.poseFor(window.unit)?.angle ?? 0
+        rotation: window.initialPose.angle
         property point before
         property point localContact
         property bool captureActive: false
         pointerSpace: window.contentItem
-        pickerAvailable: true
+        pickerAvailable: !window.desktopSavePending
+        pickupAllowed: !window.desktopSavePending
+        desktopSaveAvailable: window.desktopSaveEnabled
+        onDesktopSave: window.desktopSaveRequested()
         Accessible.name: window.visuallySeated
             ? (window.storageMounted ? (window.assignedLabel || "Storage") + (storageHost?.allowedOperations?.includes("write") ? " card. Left click to view mounted storage; pull up or right click to eject." : " card. Left click to view read-only storage; pull up or right click to eject.")
                 : "Seated SAVE card. Pull up or right click to release.")
@@ -226,6 +238,17 @@ PanelWindow {
         onClicked: mouse => { if (mouse.button===Qt.LeftButton && window.visuallySeated) window.openStorageView(); }
         onPickOutput: {
             if (!window.ejectVisualSeat()) window.returned();
+        }
+        HoverHandler { id: desktopSaveHover }
+        MediaDeckDesktopSaveKey {
+            objectName:"saveCardDesktopSave"
+            anchors.horizontalCenter:parent.horizontalCenter
+            y:parent.height*.54
+            z:1
+            pending:window.desktopSavePending
+            visible:!window.visuallySeated && (window.desktopSaveEnabled || pending)
+                && (desktopSaveHover.hovered || pending) && !grip.pressed
+            onRequested: if (window.desktopSaveEnabled && !pending) window.desktopSaveRequested()
         }
         SaveCardHardware {
             y: -window.exposureOffset

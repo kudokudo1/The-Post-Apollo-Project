@@ -28,14 +28,14 @@ class DesktopGear(unittest.TestCase):
     @staticmethod
     def item(kind, serial=1):
         ends=[{"x":61.5,"y":17,"angle":90}]
-        if kind not in {"speaker","microphone","antenna"}:
+        if kind not in {"speaker","microphone","antenna","save-card-volume"}:
             ends.append({"x":99,"y":35,"angle":180})
-        return {"id":"px3-antenna" if kind=="antenna" else f"apollosong-gear-{serial}",
+        return {"id":"px3-antenna" if kind=="antenna" else "save-card:volume:"+("a"*32) if kind=="save-card-volume" else f"apollosong-gear-{serial}",
             "type":kind,"output":"DP-1","ends":ends}
 
     def test_restart_reposition_and_resume_exact_objects(self):
         originals=[self.item(kind,i+1) for i,kind in enumerate(
-            ["analog","hdmi","usb-c","usb-c-rs232","ethernet","rca:video","speaker","microphone","antenna"])]
+            ["analog","hdmi","usb-c","usb-c-rs232","ethernet","rca:video","speaker","microphone","antenna","save-card-volume"])]
         self.assertEqual(self.invoke("load"),[])
         for row in originals:
             self.assertIn(row,self.invoke("park",row=row,expected=None))
@@ -48,9 +48,21 @@ class DesktopGear(unittest.TestCase):
         self.assertNotIn(new,self.invoke("resume",row=new,expected=new))
         self.assertEqual(self.invoke("load"),originals[1:])
 
+    def test_save_card_pose_is_not_a_generic_or_granted_identity(self):
+        row=self.item("save-card-volume")
+        self.assertEqual(self.invoke("park",row=row,expected=None),[row])
+        for key in ("save-card:1","save-card:volume:bad","apollosong-gear-1"):
+            other=copy.deepcopy(row); other["id"]=key
+            self.invoke("park",row=other,expected=None,refused=True)
+        for field in ("storageKey","storagePath","label","grant","mounted"):
+            other=copy.deepcopy(row); other[field]=True
+            self.invoke("park",row=other,expected=row,refused=True)
+        self.assertEqual(self.invoke("load"),[row])
+        self.assertEqual(self.invoke("resume",row=row,expected=row),[])
+
     def test_desktop_record_cannot_contain_socket_or_permissions(self):
         for field in ("socket","route","internet","stream","data"):
-            for kind in ("hdmi","usb-c-rs232","microphone","antenna"):
+            for kind in ("hdmi","usb-c-rs232","microphone","antenna","save-card-volume"):
                 row=self.item(kind); row["ends"][0][field]="tray:hdmi"
                 self.invoke("park",row=row,expected=None,refused=True)
         row=self.item("antenna")

@@ -65,14 +65,23 @@ Item {
     property bool exited: false
     property bool exitOk: false
     property var pendingSample: null
+    property var explicitReadbackTicket: null
+    readonly property bool canExplicitReadback: !probe.running && status!=="READING"
+    signal explicitReadbackSettled(var ticket, bool ok)
+    function requestExplicitReadback(ticket) {
+        if(!ticket||!canExplicitReadback)return false;
+        return startScan(ticket);
+    }
     function finish() {
         if (!received || !exited) return;
+        const exact=explicitReadbackTicket;explicitReadbackTicket=null;
         scanRows=pendingReport ? pendingReport.rows : Snapshot.scanReport("").rows;
         scanReason=exitOk&&pendingReport?pendingReport.reason:"Scanner exited unsuccessfully; snapshot not published";
         const result=exitOk?pendingSample:null;
         if(result){lastGoodSample=result;scanLastSuccessMs=Date.now();}
         sample = scanLive ? result : null;
         status = result ? "OBSERVED" : "UNAVAILABLE";
+        if(exact)explicitReadbackSettled(exact,!!result);
         scheduleScan();
     }
     // Draft belongs to this memory pane, not the demand-loaded PROF subpage.
@@ -215,8 +224,10 @@ Item {
             stagedSwappiness = sample.swappiness;
     }
     function gib(kib) { return (kib / 1048576).toFixed(2) + " GiB"; }
-    function refresh() {
-        if (probe.running || (status === "READING" && (received || exited))) return;
+    function refresh() { startScan(null); }
+    function startScan(ticket) {
+        if (probe.running || (status === "READING" && (received || exited))) return false;
+        explicitReadbackTicket=ticket;
         received = false;
         exited = false;
         exitOk = false;
@@ -228,6 +239,7 @@ Item {
         scanNextMs=0;
         status = "READING";
         probe.running = true;
+        return true;
     }
     Component.onCompleted: refresh()
     onVisibleChanged: { if(visible&&scanLive&&status!=="READING")refresh(); else if(!visible)scanTimer.stop(); }

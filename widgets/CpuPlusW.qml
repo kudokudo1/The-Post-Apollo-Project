@@ -723,10 +723,14 @@ PanelWindow {
         target: StorageReclaim
         function onRevisionChanged() { cpuPlusWindow.refreshSharedMonitors(); }
     }
-    function refreshCpuMenu() {
-        refreshSharedMonitors();
-        if(activeMemoryPane) activeMemoryPane.refresh();
+    CpuPlusRefreshAggregate {
+        id: headerReadback
+        telemetryOwner:cpuPlusWindow.systemTelemetry
+        memoryOwner:cpuPlusWindow.activeMemoryPane
+        scopeOpen:cpuPlusWindow.menuOpen && (!memoryActuatorLoader.active || !!cpuPlusWindow.activeMemoryPane)
+        scopeIdentity:cpuPlusWindow.selectedModeIndex+":"+cpuPlusWindow.systemSubMode
     }
+    function refreshCpuMenu() { return headerReadback.request(); }
     function refreshSharedMonitors() {
         if (systemTelemetry)
             systemTelemetry.refresh();
@@ -1381,7 +1385,7 @@ PanelWindow {
             // refresh path. Retain availability and the signal contract;
             // the duplicate header Reload key is no longer mounted visibly.
             reloadSupported: false
-            reloadAvailable: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)
+            reloadAvailable: headerReadback.available
             managedReloadAccessibleName: "Refresh " + cpuPlusWindow.displayName + " observations"
             onManagedReloadRequested: cpuPlusWindow.refreshCpuMenu()
             managedHeaderExtrasItem: cpuHeaderExtras
@@ -1444,6 +1448,7 @@ PanelWindow {
             signalIdentity: cpuPlusWindow.selectedModeIndex + ":" + cpuPlusWindow.cpuFluoroscopeObservation.label + ":" + cpuPlusWindow.cpuFluoroscopeObservation.metric + ":" + String((cpuPlusWindow.selectedMonitorEntry() || {}).id || "")
             diagnosticEnabled: cpuPlusWindow.menuOpen && !!cpuPlusWindow.activeMemoryPane
             refreshEnabled: cpuChrome.reloadAvailable
+            refreshLifecycle: headerReadback.lifecycle
             onDiagnosticRequested: if(cpuPlusWindow.activeMemoryPane)
                 cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen = !cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
             onRefreshRequested: cpuPlusWindow.refreshCpuMenu()

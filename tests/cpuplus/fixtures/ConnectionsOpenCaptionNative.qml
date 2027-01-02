@@ -40,13 +40,40 @@ ShellRoot {
         }
         return null
     }
+    function openLabels(item, out) {
+        if (item.openArtworkEnabled === true) out.push(item.label)
+        for (const kid of item.children || []) openLabels(kid,out)
+    }
     function ready(pane, name, marker) {
         const btn = find(pane, i => i.label === name && i.openArtworkEnabled === true)
+        // Inspect the actual selected control through the loaded visual hierarchy,
+        // not a model or caption-only fixture. Emit precise diagnostics if the
+        // window/geometry/formatting differs on a native runner.
+        const art = btn ? find(btn,i => i.objectName === "openControlArtwork") : null
+        const label = btn ? btn.labelItem : null
+        if (root.ticks % 10 === 0 && !btn) {
+            const labels=[]
+            openLabels(pane,labels)
+            console.log("CAPTION_OPEN_LABELS "+JSON.stringify(labels))
+        }
+        if (root.ticks % 10 === 0)
+            console.log("CAPTION_GEOMETRY "+JSON.stringify({
+                name:name, paneVisible:pane.visible, paneWidth:pane.width,
+                paneHeight:pane.height, windowVisible:win.visible, windowWidth:win.width,
+                buttonFound:!!btn, buttonVisible:btn?btn.visible:false,
+                buttonWidth:btn?btn.width:0, buttonHeight:btn?btn.height:0,
+                available:btn?btn.available:false, fits:btn?btn.captionFits:false,
+                caption:btn?btn.actionCaption:"",
+                labelVisible:label?label.visible:false, labelText:label?label.text:"",
+                rawText:label?label.documentSelectionValue:"",
+                artFound:!!art, artVisible:art?art.visible:false,
+                artHorizontal:art?art.horizontal:false, artWidth:art?art.width:0
+            }))
         if (!btn || !btn.visible || !btn.available || !btn.captionFits
-                || btn.actionCaption !== "OPEN " + name || !btn.labelItem.visible
-                || btn.labelItem.text !== name) return false
-        const art = find(btn,i => i.objectName === "openControlArtwork")
-        if (!art || !art.visible || !art.horizontal || art.width < 10) return false
+                || btn.actionCaption !== "OPEN " + name || !label || !label.visible
+                || label.documentSelectionValue !== name
+                || label.text.indexOf("OPEN") >= 0 || label.text.indexOf(name) < 0
+                || !art || !art.visible || !art.horizontal || art.width < 10) return false
         for (let p=btn.parent; p; p=p.parent) {
             if (p.contentY === undefined || p.contentItem === undefined) continue
             const pt=btn.mapToItem(p,btn.width/2,btn.height/2)
@@ -67,7 +94,7 @@ ShellRoot {
             if (++root.ticks > 60 || root.ids>1 || root.telegrams>1
                     || ConnectionsBroker.credentialActionsEnabled
                     || ConnectionsRequestStatus.hostAuthenticated) {
-                console.error("CAPTION_FAIL"); Qt.quit(); return
+                console.error("CAPTION_FAIL stage="+root.stage+" ticks="+root.ticks+" ids="+root.ids+" telegrams="+root.telegrams+" broker="+ConnectionsBroker.credentialActionsEnabled+" host="+ConnectionsRequestStatus.hostAuthenticated); Qt.quit(); return
             }
             if (root.stage===0 && root.ticks>5
                     && root.ready(header,"ID MANAGEMENT","ID_READY")) root.stage=1

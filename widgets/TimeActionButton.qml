@@ -9,6 +9,8 @@ ActionButton {
 
     property bool compactPerimeter: false
     property bool resetArtwork: false
+    // Exact center display-offset reset, not an ordinary cancel or host resync.
+    property bool calibrationResetFace: false
     showLabel: !resetArtwork && label.length>0
     contentGlowSource: resetArtwork ? null : labelItem
     Accessible.name: label
@@ -38,20 +40,20 @@ ActionButton {
     accentColor: roleColor
     trackLabelGlowLocally: true
     idleFillColor: Colors.black
-    hoverFillColor: Colors.black
-    pressedFillColor: Colors.black
+    hoverFillColor: calibrationResetFace ? Colors.yellow : Colors.black
+    pressedFillColor: calibrationResetFace ? destructiveColor : Colors.black
     selectedFillColor: Colors.yellow
     keyboardSelectedFillColor: selectedFillColor
 
     idleForegroundColor: roleColor
     hoverForegroundColor: roleColor
-    pressedForegroundColor: roleColor
+    pressedForegroundColor: calibrationResetFace ? Colors.black : roleColor
     selectedForegroundColor: Colors.magenta
     keyboardSelectedForegroundColor: Colors.magenta
 
     idleBorderColor: roleColor
     hoverBorderColor: roleColor
-    pressedBorderColor: roleColor
+    pressedBorderColor: calibrationResetFace ? Colors.black : roleColor
     selectedBorderColor: Colors.magenta
     keyboardSelectedBorderColor: Colors.magenta
 

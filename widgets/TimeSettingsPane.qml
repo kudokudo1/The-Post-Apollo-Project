@@ -164,6 +164,8 @@ Item {
                         required property var modelData
                         actionRole: modelData.reset ? "cancel" : "time"
                         resetArtwork: modelData.reset === true
+                        calibrationResetFace: modelData.reset === true
+                        objectName: modelData.reset ? "timeCalibrationFullReset" : "timeCalibrationFull" + modelData.label
                         width: (fullOffsetControls.width - 6 * fullOffsetControls.spacing) / 7
                         height: 32
                         label: modelData.label

@@ -19,18 +19,19 @@ import "../../components/TimePunctuation.js" as TimePunctuation
 Window{id:timew;width:360;height:100;visible:true
  property bool menuOpen:true;property bool machineNotesEditable:true;property bool machineNotesDirty:false;property bool machineNotesInputValid:true
  property string machineNotesStatus:"NOTES SAVED";property bool machineSaveBridgeBusy:false;property bool machineStoreBusy:false;property bool machineAutoRestoreBusy:false;property bool machineV2ReviewBusy:false;property bool machineApplyBusy:false;property bool machineNoteExpanded:false;property bool machineNotesLoaded:true
- property var machineSavedItem:({id:"synthetic-id"});property bool machineRetentionReady:!machineNotesDirty;property string last:"";property int calls:0
+ property var machineSavedItem:({id:"synthetic-id"});property bool machineRetentionReady:!machineNotesDirty;property string last:"";property string lastToken:"";property int calls:0
  function machineRestoreSelectedCheckpoint(){last="restore"}
  function machineSaveNotes(){} function machineNotesCancel(){}
- function machineRetention(action,key,token=""){last=action+":"+key;calls++;return true}
+ function machineRetention(action,key,token=""){last=action+":"+key;lastToken=token;calls++;return true}
+ function completeSyntheticBurn(){machineActiveBurn.finishBurn("synthetic-id",lastToken,true);machineSavedItem={id:"next-id"};}
  Item{width:timew.width;height:60
  '''+row+'''}}
 '''
     c.setData(qml.encode(),QUrl.fromLocalFile(str(ROOT/'tests/fixtures/TimeWRetentionRowFixture.qml')));assert c.isReady(),c.errorString();w=c.create();assert w;QTest.qWait(120)
     def find(name):
         obj=w.findChild(QQuickItem,name);assert obj,name;return obj
-    def click(obj):
-        p=obj.mapToScene(QPointF(obj.width()/2,obj.height()/2)).toPoint();QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(100)
+    def click(obj,button=Qt.LeftButton):
+        p=obj.mapToScene(QPointF(obj.width()/2,obj.height()/2)).toPoint();QTest.mouseClick(w,button,Qt.NoModifier,p);QTest.qWait(100)
     restore=find('machineCheckpointRestore');trash=find('machineCheckpointTrash');burn=find('machineCheckpointBurn')
     for size in (360,620):
         w.setWidth(size);QTest.qWait(100)
@@ -38,5 +39,9 @@ Window{id:timew;width:360;height:100;visible:true
     click(trash);assert w.property('last')=='trash:synthetic-id' and w.property('calls')==1
     click(burn);assert burn.property('burnArmedState') and w.property('calls')==1
     QTest.qWait(300);click(burn);assert w.property('last')=='burn:synthetic-id' and w.property('calls')==2
+    w.completeSyntheticBurn();QTest.qWait(100)
+    assert burn.property("burnTargetKey")=="next-id" and w.property("calls")==2
+    click(burn,Qt.RightButton)
+    assert w.property("last")=="burn:next-id" and w.property("calls")==3
     w.close()
-print('TIMEW RETENTION actual native row pointer, geometry 360/620, exact Trash and two-click Burn PASS')
+print('TIMEW RETENTION actual native row pointer, geometry 360/620, exact Trash, two-click left and one-click right Burn PASS')

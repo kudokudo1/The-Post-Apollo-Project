@@ -5,7 +5,7 @@ set -euo pipefail
 backend=${1:-software}
 [[ $backend == software || $backend == rhi ]]
 mode=${2:-passive}
-[[ $mode == passive || $mode == notes ]]
+[[ $mode == passive || $mode == notes || $mode == retention ]]
 work=$(mktemp -d)
 fixture="$PWD/ci-timew-passive-open.qml"
 sway_pid=""
@@ -47,6 +47,30 @@ print(json.dumps(save_pair(v,g)))
 PYMARK
 fi
 /usr/bin/python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="saved"' "$work/saved.json"
+if [[ $mode == retention ]]; then
+/usr/bin/python3 -B -I - "$PWD" "$work/saved.json" "$work/retention-ids.json" <<'PYRETENTION'
+import json,sys,time
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1])/"services/time"))
+import MachineCheckpointStore as store
+from MachineCheckpointAnnotations import set_annotation
+first=json.load(open(sys.argv[2]))["checkpoint"]["id"]
+document=store.load(first)["document"]
+ids=[first]
+for i in range(1,7):
+    ids.append(store.save(dict(document,label=f"Synthetic Mark {i}"))["checkpoint"]["id"])
+for cid in ids:
+    original=store.load(cid)["checkpoint"]["label"]
+    set_annotation(cid,display_name="EDIT "+original,note="NOTE "+original,expected_revision=0)
+for cid in ids[-2:]:
+    assert store.retention("trash",cid,False)["status"]=="trashed"
+active=[r["id"] for r in store.listing()["checkpoints"]]
+trash=[r["id"] for r in store.retention("list-trash")["checkpoints"]]
+assert len(active)==5 and len(trash)==2
+Path(sys.argv[3]).write_text(json.dumps({"active":active,"trash":trash}))
+PYRETENTION
+    export PA_TIMEW_RETENTION_FIXTURE="$work"
+fi
 export PA_TIMEW_PASSIVE_TRACE="$work/launch.trace"
 cat > "$work/bin/gtk-launch" <<'SH'
 #!/bin/sh
@@ -65,6 +89,22 @@ cat > "$work/bin/python3" <<'SH'
 #!/bin/sh
 # Record the entry seam without recording arguments, titles or checkpoint IDs.
 case "${3##*/}" in MachineRestoreCheckpoint.py) printf 'restore-helper\n' >> "$PA_TIMEW_PASSIVE_TRACE" ;; esac
+if [ -n "${PA_TIMEW_RETENTION_FIXTURE:-}" ] && [ "${3##*/}" = MachineCheckpointStore.py ] && [ "${4:-}" = burn ]; then
+    # Only the private CI synthetic database. First real Burn invokes the
+    # existing cross-store protected-custody refusal; remove only our own
+    # synthetic guard marker after that actual backend response.
+    test "$XDG_DATA_HOME" = "$PA_TIMEW_RETENTION_FIXTURE/data" || exit 96
+    printf '%s\n' "$5" >> "$PA_TIMEW_RETENTION_FIXTURE/burn-attempts"
+    if [ ! -e "$PA_TIMEW_RETENTION_FIXTURE/held-first" ]; then
+        hold="$XDG_DATA_HOME/post-apollo/machine/v3-exact-local-captures.db"
+        test ! -e "$hold" || exit 96
+        : > "$PA_TIMEW_RETENTION_FIXTURE/held-first"
+        : > "$hold"
+        /usr/bin/python3 "$@"; result=$?
+        rm -- "$hold"
+        exit "$result"
+    fi
+fi
 exec /usr/bin/python3 "$@"
 SH
 cat > "$work/bin/gio" <<'SH'
@@ -78,6 +118,8 @@ chmod 755 "$work/bin/gtk-launch" "$work/bin/blocked-launch" "$work/bin/python3" 
 for launcher in firefox firefox-bin xdg-open sensible-browser; do ln -s blocked-launch "$work/bin/$launcher"; done
 if [[ $mode == notes ]]; then
     cp tests/fixtures/TimeWStoredNotesNative.qml "$fixture"
+elif [[ $mode == retention ]]; then
+    cp tests/fixtures/TimeWRetentionNavigationNative.qml "$fixture"
 else
     cp tests/fixtures/TimeWPassiveOpenNative.qml "$fixture"
 fi
@@ -98,6 +140,31 @@ with connect(writable=False) as c:
 print("TIMEW MODERN MARK NATIVE BURN DB PASS")
 PYCHECK
     echo TIMEW_STORED_NOTES_NO_EXTERNAL_LAUNCH_PASS
+    exit 0
+fi
+if [[ $mode == retention ]]; then
+    grep -q TIMEW_RETENTION_NAVIGATION_NATIVE_PASS "$work/native.log"
+    [[ ! -s "$work/launch.trace" ]]
+    /usr/bin/python3 -B -I - "$PWD" "$work/retention-ids.json" "$work/burn-attempts" <<'PYRETENTIONCHECK'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1])/"services/time"))
+import MachineCheckpointStore as store
+from MachineCheckpointAnnotations import get_annotation
+ids=json.load(open(sys.argv[2]));a,t=ids["active"],ids["trash"]
+attempts=Path(sys.argv[3]).read_text().splitlines()
+assert attempts==[a[2],a[2],a[4],t[1],t[0]],attempts
+assert [r["id"] for r in store.listing()["checkpoints"]]==[a[0],a[1],a[3]]
+assert not store.retention("list-trash")["checkpoints"]
+with store.connect(writable=False) as c:
+    burned={r["checkpoint_id"] for r in c.execute("SELECT checkpoint_id FROM machine_checkpoint_burn_receipts_v1")}
+assert burned=={a[2],a[4],t[1],t[0]}
+for cid in [a[0],a[1],a[3]]:
+    annotation=get_annotation(cid)
+    assert annotation["revision"]==1 and annotation["note"]=="NOTE "+annotation["original_label"]
+print("TIMEW_RETENTION_NAVIGATION_DB_PASS exact protected refusal, no adjacent repeat, recovered annotations intact")
+PYRETENTIONCHECK
+    echo TIMEW_RETENTION_NAVIGATION_NO_EXTERNAL_LAUNCH_PASS
     exit 0
 fi
 # Explicit positive control proves our real launcher tripwire is armed. All other

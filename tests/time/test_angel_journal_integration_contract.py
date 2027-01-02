@@ -17,6 +17,27 @@ NOTES = (ROOT / "services/hub/ApolloHubNotesStore.qml").read_text(encoding="utf-
 
 
 class AngelJournalContracts(unittest.TestCase):
+    def assert_note_dismiss_contract(self):
+        # The shared Cancel art is a distinct component, not a change to the
+        # note transaction. Review-close and edit-cancel are mutually exclusive
+        # Loader branches with the same actual predicate and callback.
+        dismiss = PANE.split('id:cancelNoteButton', 1)[1].split(
+            'id: cancelDelete', 1)[0]
+        self.assertRegex(dismiss, r'sourceComponent:\s*pane\.reviewingDraft\s*\?\s*closeReview\s*:\s*cancelDraft')
+        review = dismiss.split('id:closeReview', 1)[1].split('id:cancelDraft', 1)[0]
+        cancel = dismiss.split('id:cancelDraft', 1)[1].split('        Row {', 1)[0]
+        self.assertIn('AngelActionButton {', review)
+        self.assertRegex(review, r'label:\s*"CLOSE"')
+        self.assertIn('accentColor:Colors.cyan', review)
+        self.assertIn('CancelButton {', cancel)
+        self.assertRegex(cancel, r'label:\s*"CANCEL"')
+        self.assertRegex(cancel, r'keyboardActivationSignal:\s*"leftClicked"')
+        for branch in (review, cancel):
+            self.assertRegex(branch, r'available:\s*pane\.reviewingDraft\s*\|\|\s*pane\.noteInFlightId\s*===\s*""')
+            self.assertRegex(branch, r'onLeftClicked:\s*pane\.closeNoteEditor\(\)')
+            for forbidden in ('saveObservationNote(', 'retryNoteDraft(', 'clearVerifiedDraft('):
+                self.assertNotIn(forbidden, branch)
+
     def test_placeholder_replaced_without_reordering_other_modes(self):
         self.assertIn('id: "planned", name: "ANGEL"', WINDOW)
         self.assertIn('id: "settings", name: "SETTINGS"', WINDOW)
@@ -143,7 +164,7 @@ class AngelJournalContracts(unittest.TestCase):
         self.assertIn('AngelObservationsStore.clearVerifiedDraft()', PANE)
         self.assertIn('AngelObservationsStore.retryNoteDraft()', PANE)
         self.assertIn('readOnly: pane.reviewingDraft || pane.noteInFlightId !== ""', PANE)
-        self.assertIn('available: pane.reviewingDraft || pane.noteInFlightId === ""', PANE)
+        self.assert_note_dismiss_contract()
         save = PANE.split('function saveNote() {', 1)[1].split(
             'function retryDraft() {', 1)[0]
         self.assertIn('else if (AngelObservationsStore.lastNoteUnchanged)', save)
@@ -185,8 +206,7 @@ class AngelJournalContracts(unittest.TestCase):
         self.assertIn('pane.noteInFlightId !== "" && !pane.reviewingDraft', close)
         self.assertIn('REVIEW CLOSED // NO WRITE', close)
         self.assertIn('label: pane.reviewingDraft ? "CLOSE REVIEW" : "REVIEW"', PANE)
-        self.assertIn('label: pane.reviewingDraft ? "CLOSE" : "CANCEL"', PANE)
-        self.assertIn('available: pane.reviewingDraft || pane.noteInFlightId === ""', PANE)
+        self.assert_note_dismiss_contract()
         self.assertIn('WRITE STALLED // RESTART TO CHECK DISK // NO RETRY', PANE)
 
     def test_recording_is_explicit_and_preserves_utc_context(self):
@@ -369,7 +389,13 @@ class AngelJournalContracts(unittest.TestCase):
         for content in (PANE, meaning):
             self.assertNotIn("FillColor:", content)
             self.assertIn("AngelActionButton {", content)
-        self.assertEqual(PANE.count("AngelActionButton {"), 16)
+        # One read-only review close and one shared edit cancel are Loader
+        # alternatives: 16 mounted actions, not 17 simultaneously active.
+        self.assertEqual(PANE.count("AngelActionButton {"), 15)
+        self.assertEqual(PANE.count("CancelButton {"), 2)
+        self.assert_note_dismiss_contract()
+        self.assertIn('id: cancelDelete', PANE)
+        self.assertIn('onLeftClicked: pane.pendingDeleteId = ""', PANE)
         self.assertEqual(meaning.count("AngelActionButton {"), 2)
         self.assertIn("x: 0", PANE.split("id: favoriteObservation", 1)[1]
                       .split("id: noteObservation", 1)[0])

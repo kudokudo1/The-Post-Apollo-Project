@@ -10,11 +10,20 @@ on:
       - 'services/time/MachineWindowResolver.py'
       - 'tests/fixtures/TimeWPassiveOpenNative.qml'
       - 'tests/fixtures/TimeWStoredNotesNative.qml'
+      - 'tests/fixtures/TimeWRetentionNavigationNative.qml'
+      - 'tests/timew/test_machine_retention_selection.cjs'
       - 'tests/timew/run_machine_passive_open_native.sh'
       - '.github/workflows/timew-passive-open-native.yml'
 permissions:
   contents: read
 jobs:
+  selection-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/timew/test_machine_retention_selection.cjs
   native:
     runs-on: ubuntu-latest
     container: fedora:44
@@ -33,3 +42,4 @@ jobs:
           persist-credentials: false
       - run: bash tests/timew/run_machine_passive_open_native.sh ${{ matrix.backend }}
       - run: bash tests/timew/run_machine_passive_open_native.sh ${{ matrix.backend }} notes
+      - run: bash tests/timew/run_machine_passive_open_native.sh ${{ matrix.backend }} retention

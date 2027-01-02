@@ -1588,7 +1588,7 @@ PanelWindow {
     }
 
     // The saved database is separate from Hospital and the current desktop.
-    // Only SAVE writes; list/load are explicitly requested and read-only.
+    // SAVE / explicit retention write; list/load are requested and read-only.
     property bool machineStoredViewOpen: false
     property bool machineStoreBusy: false
     property string machineStoreAction: ""
@@ -1603,7 +1603,16 @@ PanelWindow {
         machineSavedIndex >= 0 && machineSavedIndex < machineSavedCheckpoints.length
         ? machineSavedCheckpoints[machineSavedIndex] : null
     readonly property var machineSavedItem: machineTrashView ? null : machineRetentionItem
-    readonly property bool machineRetentionReady: menuOpen && selectedMode === "machine" && machineStoredViewOpen && !machineNotesDirty && !machineStoreBusy && !machineSaveBridgeBusy && !machineAutoRestoreBusy && !machineApplyBusy && !machineV2ReviewBusy && !machineResolverBusy && !machineCaptureBusy && !machineMoveReviewBusy && !machineConfirmationBusy && !machineM5PreviewBusy
+    // A completed Burn shifts the control onto a different exact target.
+    // Briefly retire the old gesture before admitting another deliberate
+    // action, including a rapid repeated right-click on the same position.
+    property bool machineRetentionAdvanceGuard: false
+    Timer {
+        id: machineRetentionAdvanceTimer
+        interval: 350
+        onTriggered: timew.machineRetentionAdvanceGuard=false
+    }
+    readonly property bool machineRetentionReady: !machineRetentionAdvanceGuard && menuOpen && selectedMode === "machine" && machineStoredViewOpen && !machineNotesDirty && !machineStoreBusy && !machineSaveBridgeBusy && !machineAutoRestoreBusy && !machineApplyBusy && !machineV2ReviewBusy && !machineResolverBusy && !machineCaptureBusy && !machineMoveReviewBusy && !machineConfirmationBusy && !machineM5PreviewBusy
     property var machineRetentionFlight: null
     property bool machineRetentionStreamed: false
     property bool machineRetentionExited: false
@@ -1614,25 +1623,74 @@ PanelWindow {
         const item=machineRetentionItem;
         if (action!=="list-trash" && (!item || item.id!==key)) return false;
         if (action==="trash" && machineTrashView || action==="untrash" && !machineTrashView) return false;
-        machineRetentionFlight={action:action,id:key,token:token,wasTrash:machineTrashView};
+        // Capture the visible ordering of this exact action. An adjacent
+        // survivor is a specific receipt, not whichever row occupies slot 0.
+        machineRetentionFlight={action:action,id:key,token:token,wasTrash:machineTrashView,
+            selectedIndex:machineSavedIndex, orderedIds:machineSavedCheckpoints.map(row=>row.id)};
         machineStoreBusy=true;machineRetentionStreamed=false;machineRetentionExited=false;machineRetentionExitCode=-1;machineRetentionOutput="";
         machineStoreStatus="CHECKPOINT // WAITING FOR STORAGE";
         const argv=["python3","-B","-I",Quickshell.shellPath("services/time/MachineCheckpointStore.py"),action];
         if(action!=="list-trash")argv.push(key,machineTrashView?"trashed":"active");
         machineRetentionProcess.exec(argv);return true;
     }
+    function machineRetentionNextIndex(flight, rows) {
+        if (!rows.length) return -1;
+        if (flight.action==="list-trash") return 0;
+        const ids=flight.orderedIds;
+        const index=ids.indexOf(flight.id);
+        if (index>=0) {
+            // Next in the previously visible order, then the previous
+            // survivor if the final item (or more) disappeared.
+            for (let i=index+1;i<ids.length;i++) {
+                const next=rows.findIndex(row=>row.id===ids[i]);
+                if (next>=0) return next;
+            }
+            for (let i=index-1;i>=0;i--) {
+                const previous=rows.findIndex(row=>row.id===ids[i]);
+                if (previous>=0) return previous;
+            }
+        }
+        // A concurrent refresh can leave only newly added records.
+        return Math.max(0,Math.min(flight.selectedIndex,rows.length-1));
+    }
     function settleMachineRetention(){
         if(!machineRetentionFlight||!machineRetentionExited||!machineRetentionStreamed)return;
         const q=machineRetentionFlight;let r=null;try{r=JSON.parse(machineRetentionOutput)}catch(_){}
         const expected={"list-trash":"listed-trash",trash:"trashed",untrash:"untrashed",burn:"burned"}[q.action];
-        const ok=machineRetentionExitCode===0&&r?.status===expected&&Array.isArray(r.checkpoints)&&(q.action==="list-trash"||r.checkpoint_id===q.id);
-        machineRetentionFlight=null;machineStoreBusy=false;machineRetentionOutput="";
+        const rows=Array.isArray(r?.checkpoints)?r.checkpoints.slice(0,30):null;
+        const validRows=rows!==null && rows.every(row=>row && typeof row.id==="string" && row.id.length>0)
+            && new Set(rows.map(row=>row.id)).size===rows.length;
+        const ok=machineRetentionExitCode===0&&r?.status===expected&&validRows
+            &&(q.action==="list-trash"||(r.checkpoint_id===q.id&&!rows.some(row=>row.id===q.id)));
+        machineRetentionFlight=null;machineRetentionOutput="";
         if(q.action==="burn"){const control=q.wasTrash?machineTrashBurn:machineActiveBurn;control.finishBurn(q.id,q.token,ok,r?.reason??"BURN OUTCOME UNKNOWN");}
-        if(!ok){machineStoreStatus="STORAGE ERROR // "+String(r?.reason??"OUTCOME UNKNOWN // REFRESH");return;}
-        machineNotesDiscard();machineInvalidateV2Review();machineInvalidateM5Preview();machineOpenedCheckpoint=null;machineRestorePlan=null;machineLayoutComparison=null;machineInvalidateResolver();
-        machineTrashView=q.action==="list-trash"||q.wasTrash;machineSavedCheckpoints=r.checkpoints.slice(0,30);machineSavedIndex=0;
-        machineStoreStatus=q.action==="list-trash"?"TRASH // "+machineSavedCheckpoints.length:q.action==="trash"?"CHECKPOINT MOVED TO TRASH":q.action==="untrash"?"CHECKPOINT RECOVERED":"CHECKPOINT BURNED // APP ARCHIVES RETAINED";
-        if(!machineTrashView&&machineSavedCheckpoints.length)machineRequestNotesList();
+        if(!ok){
+            machineStoreBusy=false;
+            machineStoreStatus="STORAGE ERROR // "+String(r?.reason??"OUTCOME UNKNOWN // REFRESH");
+            return;
+        }
+        machineNotesDiscard();machineInvalidateV2Review();machineInvalidateM5Preview();
+        machineGeometryVerifyId="";
+        machineGeometryVerifyResult=null;
+        machineGeometryVerifyStatus="NOT VERIFIED // READ-ONLY CHECK AVAILABLE";
+        machineAutoRestoreResult=null;
+        machineAutoRestoreStatus="READY TO RESTORE";
+        machineOpenedCheckpoint=null;machineRestorePlan=null;machineLayoutComparison=null;machineInvalidateResolver();
+        if(q.action==="burn") {
+            machineRetentionAdvanceGuard=true;
+            machineRetentionAdvanceTimer.restart();
+            const overlay=Object.assign({},machineNotesNameOverlay);
+            delete overlay[q.id];
+            machineNotesNameOverlay=overlay;
+        }
+        machineTrashView=q.action==="list-trash"||q.wasTrash;
+        // Hold the busy fence while clearing the stale note/preview and
+        // updating list and index. This action cannot submit the adjacent ID.
+        machineSavedCheckpoints=rows;
+        machineSavedIndex=machineRetentionNextIndex(q,rows);
+        machineStoreStatus=q.action==="list-trash"?"TRASH // "+rows.length:q.action==="trash"?"CHECKPOINT MOVED TO TRASH":q.action==="untrash"?"CHECKPOINT RECOVERED":"CHECKPOINT BURNED // APP ARCHIVES RETAINED";
+        machineStoreBusy=false;
+        if(!machineTrashView&&rows.length)machineRequestNotesList();
     }
 
     // M5: one explicit click reads ordinary M3 local fractional captures for
@@ -6606,7 +6664,7 @@ PanelWindow {
                                 id:machineTrashBurn;objectName:"machineTrashBurn";width:40;height:parent.height
                                 Accessible.name:"Permanently burn only this Time Machine checkpoint; app archives retained"
                                 burnTargetKey:timew.machineRetentionItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineRetentionItem
-                                immediateBurnAllowed:false
+                                immediateBurnAllowed:true
                                 onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}
                             }
                         }
@@ -6815,7 +6873,7 @@ PanelWindow {
                                     id:machineActiveBurn;objectName:"machineCheckpointBurn";width:34;height:parent.height
                                     Accessible.name:"Permanently burn only this Time Machine checkpoint; app archives retained"
                                     burnTargetKey:timew.machineSavedItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineSavedItem
-                                    immediateBurnAllowed:false
+                                    immediateBurnAllowed:true
                                     onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}
                                 }
                             }

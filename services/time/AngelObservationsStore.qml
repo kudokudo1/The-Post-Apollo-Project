@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../../components" as Shared
 import "AngelObservationPolicy.js" as Journal
 import "AngelNoteDraftPolicy.js" as Draft
 
@@ -37,6 +38,15 @@ Scope {
     property var pendingNoteDraft: null
     property bool recoveryDiskChecked: false
     property bool recoveryCheckPending: false
+    Shared.RepeatOperationLifecycle { id: noteRetry }
+    readonly property var noteRetryLifecycle: noteRetry
+    property var noteRetryTicket: null
+    property string noteRetryTarget: ""
+    readonly property string noteDraftIdentity: noteDraft ? noteDraft.id + ":" + noteDraft.stagedAtMs : ""
+    // A stalled FileView write is still unconfirmed and may acknowledge late.
+    // Freeze animation, keep exact ticket pending, never permit another retry.
+    readonly property var noteRetryPresentation: ({ phase: noteRetry.phase,
+        progress: noteRetry.progress, reducedMotion: storageState === "stalled" })
     readonly property var observations: document.observations
     readonly property int total: observations.length
     readonly property bool writable:
@@ -213,7 +223,21 @@ Scope {
         const next = Journal.setNote(document, noteDraft.id, noteDraft.after);
         if (!next.ok)
             return false;
+        const ticket = noteRetry.begin(noteDraftIdentity);
+        if (!ticket)
+            return false;
+        noteRetryTicket = ticket;
+        noteRetryTarget = noteDraftIdentity;
         return beginJournalWrite(next.document, "note", noteDraft.id);
+    }
+
+    function completeNoteRetry(id, outcome) {
+        if (!noteRetryTicket || !noteDraft || id !== noteDraft.id
+                || noteRetryTarget !== noteDraftIdentity)
+            return;
+        const ticket = noteRetryTicket;
+        noteRetryTicket = null;
+        noteRetry.complete(ticket, outcome);
     }
 
     function clearVerifiedDraft() {
@@ -276,6 +300,7 @@ Scope {
             angel.errorCode = "";
             angel.feedback = "SAVED TO LOCAL JOURNAL";
             if (kind === "note") {
+                angel.completeNoteRetry(id, "success");
                 angel.noteSaved(id);
                 angel.beginDraftClear();
             }
@@ -294,8 +319,10 @@ Scope {
             angel.storageState = "error";
             angel.errorCode = "FILE_SAVE_FAILED";
             angel.feedback = "SAVE FAILED // LAST CONFIRMED DATA RETAINED";
-            if (kind === "note")
+            if (kind === "note") {
+                angel.completeNoteRetry(id, "failure");
                 angel.noteSaveFailed(id, "FILE_SAVE_FAILED");
+            }
         }
     }
 

@@ -218,6 +218,8 @@ Item {
                     repeatArtwork: true; label: "REFRESH"
                     labelPixelSize: 9
                     accentColor: Colors.orange
+                    objectName: "timeHostRefreshFull"
+                    repeatLifecycle: TimeSettings.hostReadLifecycle
                     available: !TimeSettings.hostRefreshing
                     onLeftClicked: TimeSettings.refreshHostStatus()
                 }

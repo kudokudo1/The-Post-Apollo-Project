@@ -607,6 +607,10 @@ Item {
                     // Only a genuinely recoverable draft is a Retry. CLEAR and
                     // conflict/unverified text retain the original presentation.
                     readonly property bool retryArtwork: AngelObservationsStore.noteDraftDisposition === "recoverable"
+                        || AngelObservationsStore.noteRetryLifecycle.phase === "running"
+                        || (AngelObservationsStore.noteRetryLifecycle.phase === "failure"
+                            && AngelObservationsStore.noteRetryTarget === AngelObservationsStore.noteDraftIdentity
+                            && AngelObservationsStore.noteDraftDisposition !== "already-saved")
                     showLabel: !retryArtwork
                     Accessible.name: label
                     contentGlowEnabled: !retryArtwork
@@ -615,6 +619,7 @@ Item {
                         active: recoveryRetryButton.retryArtwork
                         sourceComponent: ResetActionContent {
                             caption: recoveryRetryButton.label
+                            repeatLifecycle: AngelObservationsStore.noteRetryPresentation
                             captionPixelSize: recoveryRetryButton.labelPixelSize
                             ink: recoveryRetryButton.foregroundColor
                             glowEnabled: recoveryRetryButton.available && !recoveryRetryButton.pressed

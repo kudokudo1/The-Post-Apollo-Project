@@ -1,0 +1,60 @@
+name: Hi-Fi direct speaker extraction
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckJackPullArea.qml'
+      - 'widgets/MediaDeckAccessoryExtraction.js'
+      - 'widgets/MediaDeckCordGrip.qml'
+      - 'widgets/MediaDeckVisualPatchRegistry.qml'
+      - 'tests/fixtures/HifiSpeakerExtractionNative.qml'
+      - 'tests/media/test_accessory_extraction.cjs'
+      - '.github/workflows/hifi-speaker-extraction-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git nodejs
+      - uses: actions/checkout@v4
+      - run: node tests/media/test_accessory_extraction.cjs
+      - name: Actual Hi-Fi mounted speakers and native pointer reattachment
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$(mktemp -d)"
+          fixture="$PWD/ci-hifi-speaker-extract.qml"
+          swaypid=""
+          qpid=""
+          trap 'if [ -n "$qpid" ];then kill "$qpid" 2>/dev/null || true;fi;if [ -n "$swaypid" ];then kill "$swaypid" 2>/dev/null || true;fi; rm -f "$fixture";rm -rf "$p"' EXIT
+          chmod 755 "$p"
+          mkdir -p "$p/runtime" "$p/home" "$p/data" "$p/config" "$p/cache" "$p/bin"
+          chmod 700 "$p/runtime"
+          printf '#!/bin/sh\nexit 96\n' > "$p/bin/git"
+          cp "$p/bin/git" "$p/bin/gh"
+          chmod +x "$p/bin/git" "$p/bin/gh"
+          cp tests/fixtures/HifiSpeakerExtractionNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1360x768' 'focus_follows_mouse no' > "$p/sway.conf"
+          chown -R nobody "$p/home" "$p/runtime"
+          install -m 755 "$(command -v sway)" "$p/sway-headless"
+          runuser -u nobody -- env HOME="$p/home" XDG_RUNTIME_DIR="$p/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman "$p/sway-headless" --config "$p/sway.conf" > "$p/sway.log" 2>&1 &
+          swaypid="$!"
+          socket="";ipc=""
+          for i in {1..80};do
+            socket=$(find "$p/runtime" -type s -name 'wayland-*' -print -quit)
+            ipc=$(find "$p/runtime" -type s -name 'sway-ipc.*.sock' -print -quit)
+            if [ -n "$socket" ] && [ -n "$ipc" ];then break;fi
+            sleep .25
+          done
+          [ -n "$socket" ]&&[ -n "$ipc" ]||{ cat "$p/sway.log";exit 1; }
+          export HOME="$p/home" XDG_RUNTIME_DIR="$p/runtime" XDG_DATA_HOME="$p/data" XDG_CONFIG_HOME="$p/config" XDG_CACHE_HOME="$p/cache" SWAYSOCK="$ipc" WAYLAND_DISPLAY="$socket" DISPLAY= QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 PIPEWIRE_RUNTIME_DIR="$p/runtime" PIPEWIRE_REMOTE=no-pipewire PULSE_SERVER="unix:$p/no-pulse" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$p/no-system-bus"
+          env PATH="$p/bin:$PATH" timeout 100s dbus-run-session quickshell --no-color -p "$fixture" > "$p/q.log" 2>&1 || { tail -50 "$p/q.log";exit 1; }
+          test "$(grep -c HIFI_EXTRACTION_NATIVE_PASS "$p/q.log")" -eq 3
+          ! grep -q HIFI_EXTRACTION_FAIL "$p/q.log"
+          grep HIFI_EXTRACTION_NATIVE_PASS "$p/q.log"

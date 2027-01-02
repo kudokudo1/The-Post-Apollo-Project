@@ -1631,7 +1631,7 @@ PanelWindow {
         if(!ok){machineStoreStatus="STORAGE ERROR // "+String(r?.reason??"OUTCOME UNKNOWN // REFRESH");return;}
         machineNotesDiscard();machineInvalidateV2Review();machineInvalidateM5Preview();machineOpenedCheckpoint=null;machineRestorePlan=null;machineLayoutComparison=null;machineInvalidateResolver();
         machineTrashView=q.action==="list-trash"||q.wasTrash;machineSavedCheckpoints=r.checkpoints.slice(0,30);machineSavedIndex=0;
-        machineStoreStatus=q.action==="list-trash"?"TRASH // "+machineSavedCheckpoints.length:q.action==="trash"?"CHECKPOINT MOVED TO TRASH":q.action==="untrash"?"CHECKPOINT RECOVERED":"CHECKPOINT BURNED";
+        machineStoreStatus=q.action==="list-trash"?"TRASH // "+machineSavedCheckpoints.length:q.action==="trash"?"CHECKPOINT MOVED TO TRASH":q.action==="untrash"?"CHECKPOINT RECOVERED":"CHECKPOINT BURNED // APP ARCHIVES RETAINED";
         if(!machineTrashView&&machineSavedCheckpoints.length)machineRequestNotesList();
     }
 
@@ -6603,6 +6603,7 @@ PanelWindow {
                             }
                             BurnButton {
                                 id:machineTrashBurn;objectName:"machineTrashBurn";width:40;height:parent.height
+                                Accessible.name:"Permanently burn only this Time Machine checkpoint; app archives retained"
                                 burnTargetKey:timew.machineRetentionItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineRetentionItem
                                 immediateBurnAllowed:false
                                 onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}
@@ -6811,6 +6812,7 @@ PanelWindow {
                                 }
                                 BurnButton {
                                     id:machineActiveBurn;objectName:"machineCheckpointBurn";width:34;height:parent.height
+                                    Accessible.name:"Permanently burn only this Time Machine checkpoint; app archives retained"
                                     burnTargetKey:timew.machineSavedItem?.id??"";available:timew.machineRetentionReady&&!!timew.machineSavedItem
                                     immediateBurnAllowed:false
                                     onBurnCommitRequested:(key,token)=>{if(!timew.machineRetention("burn",key,token))finishBurn(key,token,false,"BURN REFUSED")}

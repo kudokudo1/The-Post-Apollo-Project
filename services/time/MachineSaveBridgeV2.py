@@ -34,7 +34,7 @@ from MachineCaptureSelectionV2 import SelectionError
 from MachineSwayRead import PreviewError
 from MachineGeometryV2 import GeometryError
 from MachineGeometryStoreV2 import GeometryStoreError, load_geometry
-from MachineCheckpointStore import StoreError, load as load_legacy
+from MachineCheckpointStore import StoreError, load as load_legacy, checkpoint_lifecycle_lock
 from MachineSameSessionWindowIdentity import load_receipt, IdentityError
 import MachineDurableWindowIdentity as durable
 from MachineCheckpointAnnotations import (
@@ -254,6 +254,18 @@ def _decode_request():
 
 from MachineKittyCheckpointBridge import attach_mark
 
+def attach_mark_guarded(request,result,*,adapter=attach_mark):
+    # Local Save already committed and verified. The independent Kitty
+    # mark must not be created after another process has burned/trashed
+    # that exact checkpoint. Do not retry or misreport a local rollback.
+    if request.get("review") is not None or request.get("selection") is not None or result.get("status")!="saved" or result.get("verification",{}).get("status")!="readback_verified":return result
+    try:
+        with checkpoint_lifecycle_lock():
+            load_legacy(result["checkpoint"]["id"])
+            return adapter(request,result)
+    except (StoreError,OSError,sqlite3.Error):
+        return dict(result,status="saved_unverified",verification={"status":"readback_not_verified","reason":"CHECKPOINT LIFECYCLE CHANGED // CHECK STORED"})
+
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
@@ -278,7 +290,7 @@ def main(argv=None):
                 expected_revision=request["expected_revision"])
         else:
             request = _decode_request()
-            result = attach_mark(request, save_request(request))
+            result = attach_mark_guarded(request, save_request(request))
         raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         if len(raw.encode("utf-8")) > MAX_RESPONSE_BYTES:
             raise BridgeError("RESPONSE TOO LARGE")

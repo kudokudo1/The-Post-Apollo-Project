@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from MachineCheckpointStore import load as load_checkpoint, validate
+from MachineCheckpointStore import load as load_checkpoint, validate, checkpoint_lifecycle_lock
 from MachineMoveApproval import MoveApprovalGate
 from MachineMoveJournal import MoveJournal, suggested_path
 from MachineMoveReviewRead import _candidate_request
@@ -97,9 +97,10 @@ def main(argv=None, *, read_runner=subprocess.run,
         if not raw or len(raw) > MAX_REQUEST_BYTES or not raw.endswith(b"\n"):
             raise ApplyError("INVALID REQUEST SIZE")
         payload = json.loads(raw)
-        outcome = apply_one(
-            payload, read_runner=read_runner, command_runner=command_runner,
-            checkpoint_loader=checkpoint_loader, journal_factory=journal_factory)
+        with checkpoint_lifecycle_lock():
+            outcome = apply_one(
+                payload, read_runner=read_runner, command_runner=command_runner,
+                checkpoint_loader=checkpoint_loader, journal_factory=journal_factory)
     except Exception:
         # Intentionally never echo raw Sway response, private document or token.
         print(json.dumps({"status": "error", "reason": "MOVE REFUSED OR NEEDS REVIEW"}))

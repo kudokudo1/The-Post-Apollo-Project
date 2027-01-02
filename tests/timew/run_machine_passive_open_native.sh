@@ -30,7 +30,21 @@ done
 export XDG_DATA_HOME="$work/data"
 printf '%s\n' '{"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":true,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Synthetic browser","outputs":[{"connector":"HEADLESS-1","rect":{"x":0,"y":0,"width":1024,"height":768}}],"workspaces":[{"name":"1","output":"HEADLESS-1"}],"windows":[{"app_id":"firefox","workspace":"1","floating":false}]}' | /usr/bin/python3 -B -I services/time/MachineCheckpointStore.py save > "$work/saved.json"
 if [[ $mode == notes ]]; then
-printf '%s\n' '{"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":true,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Second synthetic browser","outputs":[{"connector":"HEADLESS-1","rect":{"x":0,"y":0,"width":1024,"height":768}}],"workspaces":[{"name":"1","output":"HEADLESS-1"}],"windows":[{"app_id":"firefox","workspace":"1","floating":false}]}' | /usr/bin/python3 -B -I services/time/MachineCheckpointStore.py save > "$work/saved-second.json"
+/usr/bin/python3 -B -I - "$PWD" > "$work/saved-second.json" <<'PYMARK'
+import sys,json,uuid
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1])/"services/time"))
+from MachineGeometryV2 import project_geometry
+from MachineGeometryStoreV2 import save_pair
+r={"x":0,"y":0,"width":1024,"height":768}
+leaf={"type":"con","id":101,"app_id":"firefox","rect":r,"percent":1.0,"layout":"none","floating":"auto_off","nodes":[],"floating_nodes":[],"window_rect":None,"deco_rect":None,"geometry":None,"fullscreen_mode":0}
+outputs=[{"name":"HEADLESS-1","active":True,"rect":r,"scale":1.0,"transform":"normal"}]
+workspaces=[{"name":"1","output":"HEADLESS-1"}]
+tree={"type":"root","nodes":[{"type":"output","name":"HEADLESS-1","nodes":[{"type":"workspace","name":"1","layout":"splith","rect":r,"nodes":[leaf],"floating_nodes":[]}]}]}
+g=project_geometry(outputs,workspaces,tree,window_keys={101:str(uuid.uuid4())})
+v={"schema_version":1,"kind":"sway-layout-selection-preview","preview_only":True,"captured_at_utc":"2026-12-31T00:00:00+00:00","label":"Second synthetic browser","outputs":[{"connector":o["connector"],"rect":o["rect"]} for o in g["outputs"]],"workspaces":[{"name":w["name"],"output":w["output"]} for w in g["workspaces"]],"windows":[{"app_id":w["app_id"],"workspace":w["workspace"],"floating":w["floating"]} for w in g["windows"]]}
+print(json.dumps(save_pair(v,g)))
+PYMARK
 fi
 /usr/bin/python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"]=="saved"' "$work/saved.json"
 export PA_TIMEW_PASSIVE_TRACE="$work/launch.trace"
@@ -71,6 +85,18 @@ env PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG
 if [[ $mode == notes ]]; then
     grep -q TIMEW_STORED_NOTES_NATIVE_PASS "$work/native.log"
     [[ ! -s "$work/launch.trace" ]]
+    /usr/bin/python3 -B -I - "$PWD" "$work/saved.json" "$work/saved-second.json" <<'PYCHECK'
+import sys,json
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[1])/"services/time"))
+from MachineCheckpointStore import connect,listing
+first=json.load(open(sys.argv[2]))["checkpoint"]["id"];second=json.load(open(sys.argv[3]))["checkpoint"]["id"]
+assert [r["id"] for r in listing()["checkpoints"]]==[first]
+with connect(writable=False) as c:
+    assert not c.execute("SELECT 1 FROM machine_checkpoint_geometry_v2 WHERE checkpoint_id=?",(second,)).fetchone()
+    assert c.execute("SELECT 1 FROM machine_checkpoint_burn_receipts_v1 WHERE checkpoint_id=?",(second,)).fetchone()
+print("TIMEW MODERN MARK NATIVE BURN DB PASS")
+PYCHECK
     echo TIMEW_STORED_NOTES_NO_EXTERNAL_LAUNCH_PASS
     exit 0
 fi

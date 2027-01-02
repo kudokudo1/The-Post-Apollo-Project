@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from MachineCheckpointStore import load as load_checkpoint
+from MachineCheckpointStore import load as load_checkpoint, checkpoint_lifecycle_lock
 from MachineWindowResolver import capture_and_resolve
 from MachineMoveApproval import MoveApprovalGate
 from MachineMoveReviewRead import _candidate_request
@@ -341,7 +341,8 @@ def main(argv=None):
         print(json.dumps({"status": "error", "reason": "INVALID RESTORE REQUEST"}))
         return 2
     try:
-        result = restore_checkpoint(args[1], kitty_select_adapter=select_checkpoint)
+        with checkpoint_lifecycle_lock():
+            result = restore_checkpoint(args[1], kitty_select_adapter=select_checkpoint)
     except (RestoreError, ValueError, KeyError, TypeError, OSError,
             subprocess.SubprocessError):
         result = {"status": "error", "reason": "SAVED DESKTOP CANNOT BE RESTORED"}

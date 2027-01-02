@@ -231,12 +231,22 @@ with tempfile.TemporaryDirectory() as temp:
         try:load_geometry(cid)
         except GeometryStoreError:pass
         else:raise AssertionError("trashed geometry admitted")
-        try:legacy.retention("burn",cid,True)
-        except legacy.StoreError as e:assert "DEPENDENT" in str(e)
-        else:raise AssertionError("modern geometry destroyed")
         assert legacy.retention("untrash",cid,True)["status"]=="untrashed"
         assert load_geometry(cid)==original
+        second=save_pair(old,geo)["checkpoint"]["id"];second_before=load_geometry(second)
+        # Independent V3/V2 custody holds, even if a separate owner DB is
+        # present but cannot yet establish a cross-store deletion contract.
+        hold=legacy.db_path().parent/"v3-exact-local-captures.db";hold.write_bytes(b"fixture owner")
+        try:legacy.retention("burn",cid,False)
+        except legacy.StoreError as e:assert "CUSTODY" in str(e)
+        else:raise AssertionError("separate owner ignored")
+        assert hold.read_bytes()==b"fixture owner";hold.unlink()
+        assert legacy.retention("burn",cid,False)["status"]=="burned"
+        try:load_geometry(cid)
+        except GeometryStoreError:pass
+        else:raise AssertionError("burned geometry remains")
+        assert load_geometry(second)==second_before
     finally:
         if previous is None:os.environ.pop("XDG_DATA_HOME",None)
         else:os.environ["XDG_DATA_HOME"]=previous
-print("MACHINE MODERN GEOMETRY TRASH/RECOVER receipt preserved; BURN refused PASS")
+print("MACHINE MODERN GEOMETRY TRASH/RECOVER, exact Mark Burn, separate owner hold, sibling preserved PASS")

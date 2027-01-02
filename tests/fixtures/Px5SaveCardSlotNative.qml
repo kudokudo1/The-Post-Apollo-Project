@@ -9,6 +9,8 @@ ShellRoot {
     TestEvent { id: pointer }
     readonly property string volumeFixture: Quickshell.env("PA_PX5_CARD_FIXTURE_DATA") || ""
     readonly property bool mountedVolumeTest: !!volumeFixture
+    readonly property bool poseTest: Quickshell.env("PA_SD_DESKTOP_POSE_TEST")==="1"
+    readonly property bool coldPoseRun: poseTest && Quickshell.env("PA_SD_SLOT_TOP")==="45"
     MediaDeckW {
         id: deck
         menuOpen:false
@@ -45,6 +47,7 @@ ShellRoot {
     property bool wroteCard: false
     property bool wrongAngleTested:false
     property bool didRailEject:false
+    property point savedPose
     function cardWindow(unit) {
         return fixtureWorkspace.saveCardWindows.find(window=>window.unit===unit) ?? null;
     }
@@ -58,6 +61,12 @@ ShellRoot {
         return null;
     }
     function require(ok,why) { if (!ok) throw Error(why); }
+    function refuseUnmountedWrite() {
+        const store=find(deck.contentItem,"mediaDeckLibraryFavoriteStore") || find(deck,"mediaDeckLibraryFavoriteStore");
+        require(store && !store.storageDirectory && !store.ready && !store.tracks.length
+            && !store.toggle({folder:"/test-only",path:"/test-only/refused.ogg",title:"Refused outside mount"}),
+            "unmounted owner exposed or admitted write");
+    }
     property int phase:0
     property int ticks:0
     property bool ticking:false
@@ -79,7 +88,11 @@ ShellRoot {
                     && deck.saveCardStorageRows.length===0,"closing host retained a card grant");
                 witness.require(card.visible && card.looseLayerState.layer==="bottom","closed card must survive and return to desktop layer");
                 pointer.mouseClick(card.cardGrip,25,30,Qt.RightButton,Qt.NoModifier,0);
-                witness.require(!witness.cardInventory.active(witness.firstUnit),"loose card return failed");
+                witness.phase=61; return;
+            }
+            if (witness.phase===61) {
+                if (witness.cardInventory.active(witness.firstUnit)) return;
+                witness.require(!fixtureWorkspace.desktopSaveCardRow(witness.firstUnit),"return retained a durable desktop pose");
                 witness.require(witness.cardInventory.association(witness.firstUnit)?.label===deck.deckModelName
                     && !witness.cardInventory.active(witness.firstUnit),"returned card lost owned association");
                 witness.require(witness.cardInventory.active(witness.secondUnit),"return removed independent blank");
@@ -93,6 +106,28 @@ ShellRoot {
                 witness.require(card.unit===witness.firstUnit && card.assignedLabel===deck.deckModelName
                     && !card.storageMounted,"resummoned receipt or label changed or improperly regained grant");
                 witness.require(witness.cardWindow(witness.secondUnit)?.unit===witness.secondUnit && witness.cardWindow(witness.secondUnit)?.assignedLabel==="","second blank contaminated");
+                if (witness.poseTest && !witness.coldPoseRun) {
+                    witness.require(card.desktopSaveEnabled,"admitted durable volume cannot save desktop pose");
+                    witness.require(!witness.cardWindow(witness.secondUnit).desktopSaveEnabled,"generic blank gained persistent save affordance");
+                    pointer.mouseWheel(card.cardGrip,30,35,Qt.NoButton,Qt.NoModifier,0,120,0);
+                    witness.require(card.cardAngle===15,"durable card manual wheel step failed");
+                    witness.savedPose=card.cardPosition;
+                    pointer.mouseMove(card.cardGrip,30,42,20,Qt.NoButton,Qt.NoModifier);
+                    const key=find(card.cardGrip,"saveCardDesktopSave");
+                    witness.require(key?.visible,"shared hover Save to Desktop affordance not visible");
+                    pointer.mouseClick(key,key.width/2,key.height/2,Qt.LeftButton,Qt.NoModifier,0);
+                    witness.phase=8; return;
+                }
+                console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth);
+                timer.running=false; Qt.quit(); return;
+            }
+            if (witness.phase===8) {
+                const card=witness.cardWindow(witness.firstUnit), row=fixtureWorkspace.desktopSaveCardRow(witness.firstUnit);
+                if (!row || card.desktopSavePending) return;
+                witness.require(card.desktopParked && !card.storageMounted && row.id===socket.volumeReceiptId
+                    && row.ends.length===1 && row.ends[0].angle===15 && Math.abs(row.ends[0].x-witness.savedPose.x)<.1
+                    && Math.abs(row.ends[0].y-witness.savedPose.y)<.1 && card.looseLayerState.layer==="bottom","real park receipt does not match exact loose pose");
+                console.warn("PX5_DESKTOP_POSE_SAVED_PASS");
                 console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth);
                 timer.running=false; Qt.quit(); return;
             }
@@ -114,6 +149,25 @@ ShellRoot {
                 if (witness.mountedVolumeTest) {
                     if (!deck.px5CardBacked) return;
                     witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"card data visible while unmounted");
+                }
+                if (!fixtureWorkspace.loadedDesktopGear) return;
+                if (witness.coldPoseRun) {
+                    const row=fixtureWorkspace.desktopSaveCardRow({receiptId:socket.volumeReceiptId});
+                    const unit=witness.cardInventory.activeCards.find(unit=>unit.receiptId===socket.volumeReceiptId);
+                    if (!row || !unit) return;
+                    const restored=witness.cardWindow(unit);
+                    if (!restored?.visible) return;
+                    witness.require(witness.cardInventory.activeCards.filter(u=>u.receiptId===socket.volumeReceiptId).length===1
+                        && restored.desktopParked && restored.cardAngle===15 && restored.assignedLabel===deck.deckModelName
+                        && Math.abs(restored.cardPosition.x-row.ends[0].x)<.1
+                        && Math.abs(restored.cardPosition.y-row.ends[0].y)<.1
+                        && !restored.visuallySeated && !restored.storageMounted && !deck.saveCardStorageMounted,"cold exact card pose did not restore as loose");
+                    witness.refuseUnmountedWrite();
+                    pointer.mouseWheel(restored.cardGrip,30,35,Qt.NoButton,Qt.NoModifier,0,-120,0);
+                    witness.require(restored.cardAngle===0,"restored card cannot rotate");
+                    witness.firstUnit=unit;
+                    console.warn("PX5_DESKTOP_POSE_COLD_PASS");
+                    witness.phase=1;return;
                 }
                 witness.require(socket.point.y>2,"fixture needs visible card edge");
                 const expected=deck.outputSocketPoint(mouth,mouth.width/2,mouth.openingTop+mouth.openingDepth/2);
@@ -183,6 +237,7 @@ ShellRoot {
                     witness.require(deck.px5StorageFolder===witness.volumeFixture+"/save-card-volumes/"+socket.volumeReceiptId.split(":").pop(),"store not mounted on exact durable directory");
                     witness.require(store && store.ready,"mounted store unavailable");
                     if (!store.tracks.some(row=>row.title==="Written on Card")) {
+                        witness.require(!witness.coldPoseRun,"cold pose mounted a volume without its previously written favorite");
                         witness.require(store.toggle({folder:"/test-only",path:"/test-only/new.ogg",title:"Written on Card"}),"mounted store write rejected");
                     } else console.info("PX5_CARD_VOLUME_RESTART_PASS",witness.firstUnit.receiptId);
                     witness.wroteCard=true;
@@ -223,7 +278,20 @@ ShellRoot {
                 witness.require(blankEngraving && !blankEngraving.visible && blankEngraving.text==="","blank card acquired an engraving");
                 witness.require(!witness.cardInventory.slotFor(witness.secondUnit),"eject permitted duplicate owner association");
                 witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
-                if (witness.mountedVolumeTest) witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"eject retained storage source");
+                if (witness.mountedVolumeTest) {
+                    witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"eject retained storage source");
+                    witness.refuseUnmountedWrite();
+                    const blank=witness.cardWindow(witness.secondUnit), grip=blank.cardGrip;
+                    const dx=socket.point.x-blank.cardPosition.x-30;
+                    const dy=socket.point.y-blank.cardPosition.y-blank.flatEdgeY;
+                    pointer.mousePress(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    pointer.mouseMove(grip,30+dx,35+dy,10,Qt.LeftButton,Qt.NoModifier);
+                    pointer.mouseRelease(grip,30,35,Qt.LeftButton,Qt.NoModifier,0);
+                    witness.require(!blank.visuallySeated && !blank.storageMounted && !deck.saveCardStorageMounted,
+                        "blank attempted actual aperture and mounted an existing volume");
+                    witness.refuseUnmountedWrite();
+                    if (witness.coldPoseRun) console.warn("PX5_DESKTOP_POSE_NO_GRANT_PASS");
+                }
                 // Reinsert and verify a disappearing host independently
                 // revokes access (the actual pointer insertion/eject was
                 // already witnessed above).

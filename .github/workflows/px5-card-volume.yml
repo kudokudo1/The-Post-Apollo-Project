@@ -8,6 +8,11 @@ on:
       - 'widgets/MediaDeckLibraryFavorites.qml'
       - 'widgets/MediaDeckDockedLayoutStore.qml'
       - 'widgets/ApolloSongLooseSaveCard.qml'
+      - 'widgets/ApolloSongGearWorkspace.qml'
+      - 'scripts/media/desktop_gear_store.py'
+      - 'tests/media/test_desktop_gear_store.py'
+      - 'tests/media/run_px5_card_volume_private.sh'
+      - 'tests/fixtures/Px5SaveCardSlotNative.qml'
       - 'services/media/Px5CardVolume.py'
       - 'tests/media/test_px5_card_volume.py'
       - 'tests/media/test_px5_sd_storage.cjs'
@@ -21,4 +26,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/media/test_px5_card_volume.py
+      - run: python3 tests/media/test_desktop_gear_store.py
       - run: node tests/media/test_px5_sd_storage.cjs && node tests/media/test_save_card_pilot.js

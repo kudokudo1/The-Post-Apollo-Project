@@ -5,7 +5,9 @@ p=Path(sys.argv[1])
 if '--verify' in sys.argv:
     vol=json.loads((p/'px5-card-volume-v1.json').read_text())['id']
     assert not (p/'hi-fi-library-favorites.json').exists()
-    assert any(row['title']=='Written on Card' for row in json.loads((p/'save-card-volumes'/vol/'hi-fi-library-favorites.json').read_text())['tracks'])
+    rows=json.loads((p/'save-card-volumes'/vol/'hi-fi-library-favorites.json').read_text())['tracks']
+    assert any(row['title']=='Written on Card' for row in rows)
+    assert not any(row['title']=='Refused outside mount' for row in rows)
     print('PX5_CARD_VOLUME_WRITE_PASS')
 else:
     (p/'hi-fi-radio-favorites.json').write_text(json.dumps({'version':1,'stations':[{'id':'11111111-1111-1111-1111-111111111111','title':'Fixture Radio','artist':''}]}))

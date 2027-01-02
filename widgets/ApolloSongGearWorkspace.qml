@@ -22,6 +22,7 @@ Scope {
     property var units: []
     property int nextSerial: 1
     property var pendingPose: null
+    property var pendingCardReturn:null
     property bool loadedDesktopGear: false
     readonly property var parkedAntenna: desktop.rows.find(row=>row.type==="antenna") ?? null
     readonly property string desktopNotice: desktop.notice
@@ -33,6 +34,10 @@ Scope {
         onCompleted: (packet,ok) => {
             const hand=workspace.pendingPose;
             workspace.pendingPose=null;
+            const returning=workspace.pendingCardReturn;
+            workspace.pendingCardReturn=null;
+            if (ok && returning && packet.action==="resume" && packet.row.id===returning.receiptId)
+                saveCards.returnCard(returning);
             if (packet.action==="load") workspace.loadedDesktopGear=true;
             if (!ok) { workspace.importDesktopRows(); return; }
             if (packet.action === "resume" && hand?.id === packet.row.id && hand.type !== "antenna")
@@ -51,7 +56,7 @@ Scope {
         const active=units.filter(unit=>!unit.desktopRow && !desktop.rows.some(row=>row.id===unit.id));
         const parked=[];
         for (const row of desktop.rows) {
-            if (row.type==="antenna") continue;
+            if (row.type==="antenna" || row.type==="save-card-volume") continue;
             const serial=Number(row.id.split("-").pop());
             nextSerial=Math.max(nextSerial,serial+1);
             const outputs=Quickshell.screens.filter(screen=>screen.name===row.output);
@@ -64,6 +69,7 @@ Scope {
                 layoutEnds:ends,desktopRow:row}));
         }
         units=[...active,...parked];
+        importDesktopSaveCards();
     }
     function parkGear(unit, ends) {
         if (!unit || !ends || !unit.screen?.name || layoutRosterBusy) return false;
@@ -201,14 +207,49 @@ Scope {
     // Independent physical card receipts, not entries in the cord roster.
     readonly property alias saveCardInventory: saveCards
     readonly property var saveCardWindows: cardSurfaces.instances
+    function desktopSaveCardRow(unit) {
+        return desktop.rows.find(row=>row.type==="save-card-volume" && row.id===unit?.receiptId) ?? null;
+    }
+    function importDesktopSaveCards() {
+        if (!loadedDesktopGear) return;
+        for (const row of desktop.rows) {
+            if (row.type!=="save-card-volume" || !saveCards.volumeIdentity(row.id)) continue;
+            const outputs=Quickshell.screens.filter(screen=>screen.name===row.output);
+            if (outputs.length===1) saveCards.restoreVolumePose(row,outputs[0]);
+        }
+    }
+    function canSaveCard(card) {
+        return loadedDesktopGear && !desktop.busy && !layoutRosterBusy && !card.visuallySeated
+            && !card.cardGrip.pressed && !card.cardGrip.captureActive && saveCards.active(card.unit)
+            && saveCards.volumeIdentity(card.unit.receiptId) && !!card.unit.screen?.name;
+    }
+    function parkSaveCard(card) {
+        if (!canSaveCard(card)) return false;
+        const unit=card.unit, pos=card.cardPosition, angle=card.cardAngle;
+        return desktop.request("park",{id:unit.receiptId,type:"save-card-volume",output:unit.screen.name,
+            ends:[{x:pos.x,y:pos.y,angle}]},desktopSaveCardRow(unit));
+    }
+    function returnSaveCard(unit) {
+        if (!saveCards.active(unit)) return false;
+        const row=desktopSaveCardRow(unit);
+        if (!row) return saveCards.returnCard(unit);
+        if (desktop.busy) return false;
+        // Returning to stock explicitly retires the saved desktop pose.
+        // Keep the exact card until the optimistic store acknowledges.
+        if (!desktop.request("resume",row,row)) return false;
+        pendingCardReturn=unit;
+        return true;
+    }
     ApolloSongSaveCardInventory {
         id: saveCards
         slots: workspace.deck?.saveCardVisualSocket ? [workspace.deck.saveCardVisualSocket] : []
+        onSlotsChanged: workspace.importDesktopSaveCards()
     }
     function ownsSaveCard(unit) { return saveCards.active(unit); }
     function associateSaveCardStorage(unit,slot) { return saveCards.associate(unit,slot); }
     function summonSaveCard(screen, landing) {
         if (!screen || screen.width < 60 || screen.height < 76) return false;
+        if (!loadedDesktopGear && saveCards.slots.some(slot=>slot.volumeReceiptId)) return false;
         const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,
             saveCards.activeCards.filter(unit=>unit.screen===screen).map(unit=>unit.position))
             ?? {x:Math.max(0,Math.floor(screen.width/2-30)),y:Math.max(0,Math.floor(screen.height/2-38))};
@@ -229,13 +270,18 @@ Scope {
         id: cardSurfaces
         model: saveCards.activeCards
         ApolloSongLooseSaveCard {
+            id:cardSurface
             required property var modelData
             unit: modelData
             workingMode: workspace.workOn(modelData.screen)
             inventory: saveCards
             visualSocket: workspace.onDeckOutput(modelData.screen)
                 ? saveCards.slotFor(modelData) : null
-            onReturned: saveCards.returnCard(modelData)
+            desktopParked: !!workspace.desktopSaveCardRow(modelData)
+            desktopSaveEnabled: workspace.canSaveCard(cardSurface)
+            desktopSavePending: desktop.pending?.row?.id===modelData.receiptId
+            onDesktopSaveRequested: workspace.parkSaveCard(cardSurface)
+            onReturned: workspace.returnSaveCard(modelData)
         }
     }
 

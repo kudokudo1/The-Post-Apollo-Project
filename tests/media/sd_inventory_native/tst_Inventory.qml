@@ -4,8 +4,31 @@ import "../../../widgets" as Device
 TestCase {
     name: "ExactSDInventory"
     Device.ApolloSongSaveCardInventory { id: cards }
-    QtObject { id: screen; property int width: 1024; property int height: 768 }
-    QtObject { id: otherScreen; property int width:1024; property int height:768 }
+    Device.ApolloSongSaveCardInventory { id: durableCards }
+    QtObject { id: screen; property string name:"DP-1"; property int width: 1024; property int height: 768 }
+    QtObject { id: otherScreen; property string name:"DP-2"; property int width:1024; property int height:768 }
+    function test_durablePoseRequiresExactManifest() {
+        const id="save-card:volume:"+"a".repeat(32);
+        const row={id,type:"save-card-volume",output:screen.name,ends:[{x:300,y:200,angle:15}]};
+        verify(!durableCards.restoreVolumePose(row,screen),"no manifest cannot reissue a volume");
+        const owner=({});
+        const slot={volumeReceiptId:id,storageKey:"hi-fi:px5:storage",storageLabel:"PX-5",
+            storageOwner:owner,allowedOperations:["read"],visible:false,screen};
+        durableCards.slots=[slot];
+        verify(!durableCards.restoreVolumePose(row,screen),"legacy-style reader does not reissue a writable volume");
+        durableCards.slots=[Object.assign({},slot,{allowedOperations:["read","write"]})];
+        verify(!durableCards.restoreVolumePose(row,otherScreen),"wrong output cannot relocate a saved card");
+        verify(!durableCards.restoreVolumePose(Object.assign({},row,{id:"save-card:volume:"+"b".repeat(32)}),screen),"foreign volume is inert");
+        verify(durableCards.restoreVolumePose(row,screen));
+        const unit=durableCards.activeCards[0];
+        compare(unit.receiptId,id);
+        compare(durableCards.poseFor(unit).angle,15);
+        compare(durableCards.poseFor(unit).x,300);
+        compare(durableCards.association(unit).label,"PX-5");
+        compare(durableCards.slotFor(unit),null,"closed aperture cannot mount");
+        verify(!durableCards.restoreVolumePose(row,screen),"duplicate saved row cannot create another card");
+        compare(durableCards.activeCards.length,1);
+    }
     function test_realInventory() {
         const owner=({});
         const slot={storageKey:"hi-fi:px5:storage",storageLabel:"PX-5",storageOwner:owner,

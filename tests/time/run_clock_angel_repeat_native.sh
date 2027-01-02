@@ -22,7 +22,7 @@ mkdir "$work/source/services" "$work/source/services/time"
 for entry in "$root"/services/*; do [[ ${entry##*/} == time ]] || ln -s "$entry" "$work/source/services/${entry##*/}"; done
 for entry in "$root"/services/time/*; do [[ ${entry##*/} == TimeHostControl.py ]] || ln -s "$entry" "$work/source/services/time/${entry##*/}"; done
 cp "$root/tests/time/clock_host_repeat_fixture.py" "$work/source/services/time/TimeHostControl.py"
-for mode in host recoverable already-saved conflict write-failure; do
+for mode in host recoverable already-saved conflict write-failure disk-missing; do
     state="$work/$mode"; mkdir "$state" "$state/data" "$state/config" "$state/cache"
     if [[ $mode == host ]]; then cp "$root/tests/fixtures/ClockHostRepeatNative.qml" "$work/source/shell.qml"; else cp "$root/tests/fixtures/AngelRecoveryRetryNative.qml" "$work/source/shell.qml"; fi
     env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$state/data" XDG_CONFIG_HOME="$state/config" XDG_CACHE_HOME="$state/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session PA_CLOCK_HOST_REPEAT=PRIVATE_SYNTHETIC_ONLY PA_CLOCK_REPEAT_ROOT="$work" PA_ANGEL_RECOVERY_TEST="$mode" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 40s dbus-run-session quickshell --no-color -p "$work/source/shell.qml" > "$state/native.log" 2>&1 || { tail -100 "$state/native.log"; exit 1; }
@@ -37,9 +37,11 @@ PY
         grep "ANGEL_RETRY_NATIVE_PASS $mode" "$state/native.log"
         python3 -B - "$state/data" "$mode" <<'PY'
 import pathlib,json,sys
-root=pathlib.Path(sys.argv[1]);mode=sys.argv[2];files=list(root.rglob('angel-observations-v1.json'));assert len(files)==1
-journal=files[0];p=journal.parent;draft=p/'angel-note-draft-v1.json';j0=(p/'fixture-original-journal.json').read_bytes();d0=(p/'fixture-original-draft.json').read_bytes()
-if mode=='write-failure':
+root=pathlib.Path(sys.argv[1]);mode=sys.argv[2];files=list(root.rglob('fixture-original-journal.json'));assert len(files)==1
+p=files[0].parent;journal=p/'angel-observations-v1.json';draft=p/'angel-note-draft-v1.json';j0=files[0].read_bytes();d0=(p/'fixture-original-draft.json').read_bytes()
+if mode=='disk-missing':
+    assert not journal.exists() and (p/'fixture-blocked-original-journal.json').read_bytes()==j0 and draft.read_bytes()==d0
+elif mode=='write-failure':
     assert journal.is_dir() and (p/'fixture-blocked-original-journal.json').read_bytes()==j0 and draft.read_bytes()==d0
 else:
     row=json.loads(journal.read_text())['observations'];assert len(row)==1 and row[0]['id']=='a1'

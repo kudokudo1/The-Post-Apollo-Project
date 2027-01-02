@@ -2,7 +2,7 @@
 # Real native owner/UI in three independent fictional and isolated stores.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-for mode in recoverable already-saved conflict write-failure; do
+for mode in recoverable already-saved conflict write-failure disk-missing; do
     run=$(mktemp -d /var/tmp/angel-recovery-retry.XXXXXXXX)
     trap 'rm -rf "$run"' EXIT
     cp "$root/tests/fixtures/AngelRecoveryRetryNative.qml" "$run/shell.qml"
@@ -19,10 +19,13 @@ for mode in recoverable already-saved conflict write-failure; do
     python3 - "$run/data" "$2" <<PY
 import json,pathlib,sys
 data=pathlib.Path(sys.argv[1]);mode=sys.argv[2]
-files=list(data.rglob("angel-observations-v1.json"));assert len(files)==1
-p=files[0].parent;journal=files[0];draft=p/"angel-note-draft-v1.json"
+files=list(data.rglob("fixture-original-journal.json"));assert len(files)==1
+p=files[0].parent;journal=p/"angel-observations-v1.json";draft=p/"angel-note-draft-v1.json"
 original_journal=(p/"fixture-original-journal.json").read_bytes();original_draft=(p/"fixture-original-draft.json").read_bytes()
-if mode=="write-failure":
+if mode=="disk-missing":
+    assert not journal.exists() and (p/"fixture-blocked-original-journal.json").read_bytes()==original_journal and draft.read_bytes()==original_draft
+    journal=p/"fixture-blocked-original-journal.json"
+elif mode=="write-failure":
     assert journal.is_dir() and (p/"fixture-blocked-original-journal.json").read_bytes()==original_journal and draft.read_bytes()==original_draft
     journal=p/"fixture-blocked-original-journal.json"
 doc=json.loads(journal.read_text());assert len(doc["observations"])==1 and doc["observations"][0]["id"]=="a1"

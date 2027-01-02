@@ -184,8 +184,10 @@ def main():
             p = work / sub
             p.mkdir(mode=0o700)
             env[key] = str(p)
+        backend = os.environ.get("TIMEW_M11C_RENDERER", "software")
+        assert backend in ("software", "rhi")
         env.update({
-            "QT_QPA_PLATFORM": "xcb", "QT_QUICK_BACKEND": "software",
+            "QT_QPA_PLATFORM": "xcb", "QT_QUICK_BACKEND": backend, "QSG_RHI_BACKEND": "opengl",
             "LIBGL_ALWAYS_SOFTWARE": "1", "WAYLAND_DISPLAY": "",
             "NO_COLOR": "1", "POST_APOLLO_TIMEW_M11C": "CI_DISPOSABLE_ONLY",
             "TIMEW_M11C_ROOT": str(work), "TIMEW_M11C_TRACE": str(work / "trace.jsonl"),

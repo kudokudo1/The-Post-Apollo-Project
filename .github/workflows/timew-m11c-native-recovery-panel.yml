@@ -21,20 +21,25 @@ jobs:
   real-native-panel:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [software, rhi]
     container:
       image: debian:unstable-slim
     env:
       POST_APOLLO_M11C_DISPOSABLE_CI: '1'
+      TIMEW_M11C_RENDERER: ${{ matrix.backend }}
     steps:
       - name: Install same Debian Quickshell 0.3.2 runtime as existing native smoke
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates python3 quickshell=0.3.2-1 \
-            qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 \
+            qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 libgl1-mesa-dri \
             qml6-module-qtquick qml6-module-qtquick-window \
-            qml6-module-qtquick-layouts qml6-module-qtquick-effects \
-            qml6-module-qt5compat-graphicaleffects qml6-module-qtqml
+            qml6-module-qtquick-layouts qml6-module-qtquick-effects qml6-module-qtquick-shapes qml6-module-qtquick-controls \
+            qml6-module-qt5compat-graphicaleffects qml6-module-qtqml qml6-module-qttest
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

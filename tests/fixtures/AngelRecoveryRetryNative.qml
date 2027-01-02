@@ -15,6 +15,8 @@ ShellRoot {
     property int ticks:0
     property bool blockReady:false
     property string retryPhases:""
+    property string diskPhases:""
+    Connections { target:fixture.seeded ? AngelObservationsStore.recoveryDiskLifecycle : null;function onPhaseChanged(){fixture.diskPhases += ":" + AngelObservationsStore.recoveryDiskLifecycle.phase} }
     Connections { target:fixture.seeded ? AngelObservationsStore.noteRetryLifecycle : null; function onPhaseChanged(){fixture.retryPhases += ":" + AngelObservationsStore.noteRetryLifecycle.phase} }
     Process { id:blockWrite; onExited:(code,status)=>{ if(code!==0||status!==0){console.error("ANGEL_RETRY_NATIVE_FAIL block fixture");Qt.exit(1);}else fixture.blockReady=true; } }
     TestEvent{id:pointer}
@@ -27,8 +29,8 @@ ShellRoot {
     }
     Process {
         id:seed
-        running:["recoverable","already-saved","conflict","write-failure"].includes(fixture.mode)
-        command:["/usr/bin/python3","-I","-B","-c","import json,os,sys,pathlib\np=pathlib.Path(sys.argv[1]).resolve(); x=pathlib.Path(os.environ['XDG_DATA_HOME']).resolve(); assert p==x or x in p.parents\np.mkdir(parents=True,exist_ok=True)\nmode=sys.argv[2]; before='Fixture original note'; after='Fixture recovered note'; note=before if mode in ('recoverable','write-failure') else after if mode=='already-saved' else 'Fixture external edit'\nrow=dict(id='a1',digits='347',observedAtMs=1793802120002,displayTime='3:47 PM',zoneId='UTC',utcOffsetMinutes=0,displayCalibrationMs=0,captureMode='manual',errMarked=False,note=note)\n(p/'angel-observations-v1.json').write_text(json.dumps(dict(version=1,nextId=2,observations=[row]))+'\\n')\n(p/'angel-note-draft-v1.json').write_text(json.dumps(dict(version=1,draft=dict(id='a1',digits='347',observedAtMs=1793802120002,stagedAtMs=1793802120003,before=before,after=after)))+'\\n')\n(p/'fixture-original-journal.json').write_bytes((p/'angel-observations-v1.json').read_bytes()); (p/'fixture-original-draft.json').write_bytes((p/'angel-note-draft-v1.json').read_bytes())",Quickshell.dataDir,fixture.mode]
+        running:["recoverable","already-saved","conflict","write-failure","disk-missing"].includes(fixture.mode)
+        command:["/usr/bin/python3","-I","-B","-c","import json,os,sys,pathlib\np=pathlib.Path(sys.argv[1]).resolve(); x=pathlib.Path(os.environ['XDG_DATA_HOME']).resolve(); assert p==x or x in p.parents\np.mkdir(parents=True,exist_ok=True)\nmode=sys.argv[2]; before='Fixture original note'; after='Fixture recovered note'; note=before if mode in ('recoverable','write-failure','disk-missing') else after if mode=='already-saved' else 'Fixture external edit'\nrow=dict(id='a1',digits='347',observedAtMs=1793802120002,displayTime='3:47 PM',zoneId='UTC',utcOffsetMinutes=0,displayCalibrationMs=0,captureMode='manual',errMarked=False,note=note)\n(p/'angel-observations-v1.json').write_text(json.dumps(dict(version=1,nextId=2,observations=[row]))+'\\n')\n(p/'angel-note-draft-v1.json').write_text(json.dumps(dict(version=1,draft=dict(id='a1',digits='347',observedAtMs=1793802120002,stagedAtMs=1793802120003,before=before,after=after)))+'\\n')\n(p/'fixture-original-journal.json').write_bytes((p/'angel-observations-v1.json').read_bytes()); (p/'fixture-original-draft.json').write_bytes((p/'angel-note-draft-v1.json').read_bytes())",Quickshell.dataDir,fixture.mode]
         onExited:(code,status)=>{
             if(code!==0||status!==0){console.error("ANGEL_RETRY_NATIVE_FAIL seed");Qt.exit(1);return}
             fixture.seeded=true
@@ -50,8 +52,8 @@ ShellRoot {
                 const store=AngelObservationsStore
                 if(fixture.phase===0){
                     if(store.storageState!=="ready"||store.draftState!=="ready")return
-                    fixture.need(store.noteDraftDisposition===(fixture.mode==="write-failure"?"recoverable":fixture.mode)&&store.total===1,"exact durable fixture")
-                    const retry=fixture.mode==="recoverable"||fixture.mode==="write-failure"
+                    fixture.need(store.noteDraftDisposition===((fixture.mode==="write-failure"||fixture.mode==="disk-missing")?"recoverable":fixture.mode)&&store.total===1,"exact durable fixture")
+                    const retry=fixture.mode==="recoverable"||fixture.mode==="write-failure"||fixture.mode==="disk-missing"
                     fixture.need(button.retryArtwork===retry&&!!fixture.find(button,"repeatLoadingOuroborosArtwork")===retry
                         && store.noteRetryLifecycle.phase==="idle",
                         "lifecycle C10 only genuine recoverable Retry")
@@ -62,11 +64,29 @@ ShellRoot {
                     pointer.mouseClick(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0)
                     fixture.need(store.writePhase===""&&store.draftState==="ready"&&store.observations[0].note===original,
                         "pre-check pointer cannot write or clear")
+                    fixture.need(store.recoveryDiskLifecycle.phase==="idle"&&fixture.find(check,"repeatLoadingOuroborosArtwork")?.phase==="idle","initial load does not indicate verified check")
+                    if(fixture.mode==="disk-missing"&&!fixture.blockReady){
+                        if(!blockWrite.running)blockWrite.exec(["/usr/bin/python3","-I","-B","-c","import os,pathlib,sys; p=pathlib.Path(sys.argv[1]).resolve(); root=pathlib.Path(os.environ['XDG_DATA_HOME']).resolve(); assert root in p.parents and p.name=='angel-observations-v1.json' and p.is_file(); p.rename(p.with_name('fixture-blocked-original-journal.json'))",store.storagePath]);
+                        return;
+                    }
                     fixture.need(pointer.mouseClick(check,check.width/2,check.height/2,Qt.LeftButton,Qt.NoModifier,0),"actual CHECK DISK pointer")
+                    fixture.need(fixture.diskPhases.includes(":running"),"actual Check Disk request begins read lifecycle")
+                    if(store.recoveryDiskLifecycle.phase==="running"){
+                        fixture.need(!check.available&&!store.recoveryDiskChecked,"in-flight fresh check does not arm writer")
+                        pointer.mouseClick(check,check.width/2,check.height/2,Qt.LeftButton,Qt.NoModifier,0)
+                        fixture.need(store.recoveryDiskLifecycle.generation===1,"duplicate check refused")
+                    }
                     fixture.phase++;return
                 }
                 if(fixture.phase===1){
+                    if(store.recoveryCheckPending)return;
+                    if(fixture.mode==="disk-missing"){
+                        fixture.need(store.recoveryDiskLifecycle.phase==="failure"&&!store.recoveryDiskChecked&&!button.available
+                            &&store.noteDraft.id==="a1"&&store.writePhase==="", "missing actual journal refuses fresh check authority; draft intact")
+                        console.info("ANGEL_RETRY_NATIVE_PASS",fixture.mode);Qt.exit(0);return
+                    }
                     if(store.storageState!=="ready"||!store.recoveryDiskChecked)return
+                    fixture.need(store.recoveryDiskLifecycle.phase==="success"&&fixture.find(check,"repeatLoadingOuroborosArtwork")?.filledTailCount===6,"actual validated FileView check receipt only")
                     if(fixture.mode==="conflict"){
                         fixture.need(!button.available&&!button.retryArtwork&&button.showLabel,"conflicting draft still blocked")
                         pointer.mouseClick(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0)

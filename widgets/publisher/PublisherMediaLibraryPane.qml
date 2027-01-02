@@ -222,9 +222,10 @@ Rectangle {
             ActionButton {
                 width: (parent.width - parent.spacing) * 0.42
                 height: 32
-                repeatArtwork: true; label: "RELOAD"
+                objectName: "publisherMediaRefresh"
+                    repeatArtwork: true; repeatLifecycle: PublisherMediaStore.reloadLifecycle; label: "RELOAD"
                 accentColor: Colors.cyan
-                available: PublisherMediaStore.storageState !== "saving"
+                available: PublisherMediaStore.canReload
                            && !mediaProbe.running
                 onTriggered: {
                     mediaPane.clearPreview();

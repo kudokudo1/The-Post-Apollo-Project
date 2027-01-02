@@ -186,9 +186,10 @@ Rectangle {
                 ActionButton {
                     width: parent.width * 0.36 - parent.spacing
                     height: 33
-                    repeatArtwork: true; label: "RELOAD"
+                    objectName: "publisherAccessRefresh"
+                    repeatArtwork: true; repeatLifecycle: PublisherAccessIntentStore.reloadLifecycle; label: "RELOAD"
                     accentColor: Colors.cyan
-                    available: PublisherAccessIntentStore.storageState !== "saving"
+                    available: PublisherAccessIntentStore.canReload
                     onTriggered: {
                         if (PublisherAccessIntentStore.reloadFromDisk())
                             access.feedback = "RELOADING REQUESTS";

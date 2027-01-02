@@ -18,7 +18,12 @@ Rectangle {
     property string runningAction: ""
     property string responseText: ""
     property bool reconcileArmed: false
-    readonly property bool busy: historyProcess.running
+    readonly property bool busy: runningAction !== "" || historyProcess.running
+    property string readPhase: "idle"
+    readonly property var readLifecycle: ({phase:readPhase,progress:-1})
+    property bool responseStreamed: false
+    property bool responseExited: false
+    property int responseCode: -1
 
     function command(action) {
         if (busy) {
@@ -26,6 +31,8 @@ Rectangle {
             return false;
         }
         runningAction = action;
+        if(action === "history") readPhase = "running";
+        responseStreamed=false; responseExited=false; responseCode=-1;
         responseText = "";
         historyProcess.exec(["python3","-I","-B",
             Quickshell.shellPath("services/publisher/PublisherQueueCli.py"),
@@ -54,6 +61,7 @@ Rectangle {
         command("reconcile");
     }
     function accept(action,exitCode,raw) {
+        if(action === "history") readPhase="failure";
         if (exitCode !== 0 || !raw) {
             feedback = "LOCAL HISTORY ENGINE UNAVAILABLE";
             return;
@@ -77,6 +85,7 @@ Rectangle {
                 return;
             }
             events = result.events;
+            readPhase = "success";
             feedback = "LOCAL EVENTS LOADED // " + events.length
                        + " // NOT PUBLISHED";
         } else if (action === "audit") {
@@ -104,16 +113,19 @@ Rectangle {
         }
     }
 
+    function settleResponse() {
+        if(!runningAction || !responseStreamed || !responseExited) return;
+        const action=runningAction;
+        runningAction="";
+        accept(action,responseCode,responseText);
+    }
     Process {
         id: historyProcess
         stdout: StdioCollector {
-            onStreamFinished: historyPane.responseText=String(text || "").trim()
+            onStreamFinished: { historyPane.responseText=String(text || "").trim(); historyPane.responseStreamed=true; historyPane.settleResponse(); }
         }
         onExited: function(exitCode, exitStatus) {
-            var action=historyPane.runningAction;
-            Qt.callLater(function() {
-                historyPane.accept(action,exitCode,historyPane.responseText);
-            });
+            historyPane.responseCode=exitCode; historyPane.responseExited=true; historyPane.settleResponse();
         }
     }
     onVisibleChanged: {
@@ -158,7 +170,8 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing)/2
                     height: 33
-                    repeatArtwork: true; label: "RELOAD HISTORY"
+                    objectName: "publisherHistoryRefresh"
+                    repeatArtwork: true; repeatLifecycle: historyPane.readLifecycle; label: "RELOAD HISTORY"
                     accentColor: Colors.cyan
                     available: !historyPane.busy
                     onTriggered: historyPane.command("history")

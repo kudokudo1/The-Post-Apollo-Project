@@ -74,6 +74,15 @@ ShellRoot {
             case 3:{
                 const pane=h.find(surface,"creationStationArchivePane");
                 if(!pane)return;
+                const reload=h.find(pane,"creationStationArchiveRefresh");
+                if(!h.require(reload?.repeatLifecycle?.phase==="success" && h.click(reload)
+                    && reader.readPhase==="running" && !reader.read(),"actual catalog refresh one-flight"))return;
+                h.phase=31;break;
+            }
+            case 31:{
+                const pane=h.find(surface,"creationStationArchivePane");
+                const reload=h.find(pane,"creationStationArchiveRefresh");
+                if(!h.require(reader.readPhase==="success" && reload?.repeatLifecycle?.phase==="success","actual archive read receipt"))return;
                 if(h.reopening) {
                     const row=h.find(surface,"creationStationArchiveEntry_"+h.expectedId);
                     if(!h.require(row?.label===h.title+" // R1","fresh native catalog title"))return;

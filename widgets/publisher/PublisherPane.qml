@@ -263,9 +263,10 @@ Rectangle {
                     ActionButton {
                         width: parent.width
                         height: 34
-                        repeatArtwork: true; label: "RELOAD LOCAL FILE"
+                        objectName: "publisherDraftRefresh"
+                    repeatArtwork: true; repeatLifecycle: PublisherDraftStore.reloadLifecycle; label: "RELOAD LOCAL FILE"
                         accentColor: Colors.cyan
-                        available: PublisherDraftStore.storageState !== "saving"
+                        available: PublisherDraftStore.canReload
                         onTriggered: {
                             if (!PublisherDraftStore.reloadFromDisk())
                                 publisher.feedback = "RELOAD REFUSED // SAVE IN PROGRESS";

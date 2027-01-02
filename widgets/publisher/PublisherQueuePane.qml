@@ -22,7 +22,12 @@ Rectangle {
     property string feedback: "SCHEDULER LOCAL // OUTBOUND PUBLISHING DISABLED"
     property string runningAction: ""
     property string sourceResponse: ""
-    readonly property bool busy: queueProcess.running
+    readonly property bool busy: runningAction !== "" || queueProcess.running
+    property string readPhase: "idle"
+    readonly property var readLifecycle: ({phase:readPhase,progress:-1})
+    property bool responseStreamed: false
+    property bool responseExited: false
+    property int responseCode: -1
     readonly property var currentDraft: {
         var drafts = PublisherDraftStore.snapshot.drafts;
         for (var i = 0; i < drafts.length; i++)
@@ -41,6 +46,8 @@ Rectangle {
             return false;
         }
         runningAction = action;
+        if(action === "status") readPhase = "running";
+        responseStreamed=false; responseExited=false; responseCode=-1;
         sourceResponse = "";
         var argv = ["python3", "-I", "-B",
             Quickshell.shellPath("services/publisher/PublisherQueueCli.py"),
@@ -76,6 +83,7 @@ Rectangle {
         issue(operation, ["--id", String(selectedJob.id)]);
     }
     function acceptResult(action, code, raw) {
+        if(action === "status") readPhase="failure";
         if (code !== 0 || !raw) {
             feedback = "QUEUE ENGINE UNAVAILABLE // NO ACTION CONFIRMED";
             return;
@@ -96,6 +104,7 @@ Rectangle {
                 return;
             }
             jobs = result.jobs;
+            readPhase = "success";
             feedback = "QUEUE LOADED // " + jobs.length
                 + " RECORDS // NO PROVIDER DISPATCH";
         } else {
@@ -108,16 +117,19 @@ Rectangle {
         }
     }
 
+    function settleResponse() {
+        if(!runningAction || !responseStreamed || !responseExited) return;
+        const action=runningAction;
+        runningAction="";
+        acceptResult(action,responseCode,sourceResponse);
+    }
     Process {
         id: queueProcess
         stdout: StdioCollector {
-            onStreamFinished: queuePane.sourceResponse = String(text || "").trim()
+            onStreamFinished: { queuePane.sourceResponse=String(text || "").trim(); queuePane.responseStreamed=true; queuePane.settleResponse(); }
         }
         onExited: function(exitCode, exitStatus) {
-            var op = queuePane.runningAction;
-            Qt.callLater(function() {
-                queuePane.acceptResult(op, exitCode, queuePane.sourceResponse);
-            });
+            queuePane.responseCode=exitCode; queuePane.responseExited=true; queuePane.settleResponse();
         }
     }
     Timer {
@@ -179,7 +191,8 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 33
-                    repeatArtwork: true; label: "REFRESH"
+                    objectName: "publisherQueueRefresh"
+                    repeatArtwork: true; repeatLifecycle: queuePane.readLifecycle; label: "REFRESH"
                     accentColor: Colors.cyan
                     available: !queuePane.busy
                     onTriggered: queuePane.refresh()

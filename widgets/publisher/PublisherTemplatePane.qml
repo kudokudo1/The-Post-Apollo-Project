@@ -140,9 +140,10 @@ Rectangle {
                 ActionButton {
                     width: (parent.width - parent.spacing) / 2
                     height: 32
-                    repeatArtwork: true; label: "RELOAD SAVED"
+                    objectName: "publisherTemplateRefresh"
+                    repeatArtwork: true; repeatLifecycle: PublisherTemplateStore.reloadLifecycle; label: "RELOAD SAVED"
                     accentColor: Colors.cyan
-                    available: PublisherTemplateStore.storageState !== "saving"
+                    available: PublisherTemplateStore.canReload
                     onTriggered: {
                         templatePane.invalidatePreview();
                         if (PublisherTemplateStore.reloadFromDisk())

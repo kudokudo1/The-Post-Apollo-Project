@@ -63,7 +63,7 @@ Item {
         ModeButton {
             id:refresh;objectName:"creationStationLoadoutRefresh"
             anchors.top:parent.top;anchors.right:parent.right;width:64;height:21
-            textOnly:true;bordered:false;resetArtwork: true; labelText:"Refresh";labelFontSize:10
+            textOnly:true;bordered:false;resetArtwork: true; repeatLifecycle: pane.owner?.readLifecycle ?? null; labelText:"Refresh";labelFontSize:10
             enabled:!!pane.owner&&!pane.owner.busy;onTriggered:pane.owner.read()
         }
         Item {

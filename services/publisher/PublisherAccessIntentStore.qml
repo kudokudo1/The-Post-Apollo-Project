@@ -12,6 +12,14 @@ Scope {
     readonly property string storagePath:
         Quickshell.dataDir + "/publisher-access-intents-v1.json"
     property string storageState: "loading"
+    property string reloadPhase: "idle"
+    readonly property bool canReload: storageState !== "saving" && storageState !== "loading" && pendingDocument === null
+    readonly property var reloadLifecycle: ({phase: reloadPhase, progress:-1})
+    function settleReload() {
+        if (reloadPhase !== "running") return;
+        if (storageState === "ready" || storageState === "empty") reloadPhase = "success";
+        else if (storageState === "error" || storageState === "unsupported") reloadPhase = "failure";
+    }
     property string errorCode: ""
     property string actionError: ""
     property var document: Policy.emptyDocument()
@@ -36,8 +44,9 @@ Scope {
         errorCode = "";
     }
     function reloadFromDisk() {
-        if (storageState === "saving" || pendingDocument !== null)
+        if (!canReload)
             return false;
+        reloadPhase = "running";
         storageState = "loading";
         actionError = "";
         errorCode = "";
@@ -86,7 +95,7 @@ Scope {
         atomicWrites: true
         blockWrites: false
         printErrors: false
-        onLoaded: store.acceptLoaded(intentsFile.text())
+        onLoaded: { store.acceptLoaded(intentsFile.text()); store.settleReload(); }
         onLoadFailed: function(error) {
             if (store.storageState === "saving") return;
             if (error === FileViewError.FileNotFound) {
@@ -97,6 +106,7 @@ Scope {
                 store.storageState = "error";
                 store.errorCode = "FILE_LOAD_FAILED";
             }
+            store.settleReload();
         }
         onSaved: {
             if (store.storageState !== "saving" || !store.pendingDocument)

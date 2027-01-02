@@ -27,6 +27,19 @@ class AngelJournalContracts(unittest.TestCase):
         self.assertNotIn("ANGEL // RESERVED", WINDOW)
         self.assertIn("ANGEL // EXPLICIT JOURNAL // LOCAL ONLY", WINDOW)
 
+    def test_record_now_uses_shared_sd_art_without_changing_the_action(self):
+        button = PANE.split('id: recordClockButton', 1)[1].split(
+            'id: manualDigitsInput', 1)[0]
+        for marker in ('label: "RECORD NOW"', 'SaveActionContent {',
+                       'compactIconOnly: false', 'Accessible.name: label',
+                       'showToolTip: recordClockButton.hovered',
+                       'available: AngelObservationsStore.writable',
+                       'pane.clockCandidate !== null',
+                       'onLeftClicked: pane.recordClock()'):
+            self.assertIn(marker, button)
+        self.assertNotIn('cardRotation:', button)
+        self.assertNotIn('saved:', button)
+
     def test_one_native_writer_and_disjoint_notes_tasks_weather(self):
         self.assertIn("singleton AngelObservationsStore 1.0 AngelObservationsStore.qml", MODULE)
         self.assertIn("singleton TimeSettings 1.0 TimeSettings.qml", MODULE)

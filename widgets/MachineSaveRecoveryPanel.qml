@@ -27,6 +27,12 @@ Column {
     property bool exitOk: false
     property bool timedOut: false
     property string responseText: ""
+    RepeatOperationLifecycle { id: localAttemptsRead }
+    readonly property var localAttemptsLifecycle: localAttemptsRead
+    property var localAttemptsTicket: null
+    readonly property var localAttemptsPresentation: ({phase: localAttemptsRead.phase,
+        progress: localAttemptsRead.progress,
+        reducedMotion: !contextActive || !expanded || blocked || timedOut})
     readonly property string selectedIdentity: selectedIndex >= 0
         && selectedIndex < intentIds.length ? intentIds[selectedIndex] : ""
     spacing: 6
@@ -102,6 +108,12 @@ Column {
             statusText = "RECOVERY UNAVAILABLE // HOLD";
             return;
         }
+        if (mode === "list") {
+            const ticket = localAttemptsRead.begin(token);
+            if (!ticket)
+                return;
+            localAttemptsTicket = ticket;
+        }
         requestToken = token;
         requestMode = mode;
         requestIdentity = mode === "inspect" ? selectedIdentity : "";
@@ -142,9 +154,19 @@ Column {
                 requestToken = "";
                 displayResult = RecoveryPolicy.unavailable();
                 statusText = displayResult.status;
+                if (mode === "list")
+                    finishLocalAttempts("failure");
                 busy = false;
             }
         }
+    }
+
+    function finishLocalAttempts(outcome) {
+        if (!localAttemptsTicket)
+            return;
+        const ticket = localAttemptsTicket;
+        localAttemptsTicket = null;
+        localAttemptsRead.complete(ticket, outcome);
     }
 
     function isCurrent(process, generation) {
@@ -216,6 +238,7 @@ Column {
         responseText = "";
         if (watchdog)
             watchdog.stop();
+        let listOutcome = timedOut ? "failure" : "cancelled";
         if (current) {
             let result = RecoveryPolicy.unavailable();
             if (ok && raw.length > 0) {
@@ -227,12 +250,15 @@ Column {
                 }
             }
             if (mode === "list") {
+                listOutcome = result.valid && ok ? "success" : "failure";
                 intentIds = result.valid ? result.intentIds : [];
                 selectedIndex = 0;
             }
             displayResult = result;
             statusText = result.status;
         }
+        if (mode === "list")
+            finishLocalAttempts(listOutcome);
         requestMode = "";
         requestIdentity = "";
         streamDone = false;
@@ -297,6 +323,9 @@ Column {
         ActionButton {
             width: parent.width
             height: 32
+            objectName: "machineRefreshLocalAttempts"
+            repeatArtwork: true
+            repeatLifecycle: panel.localAttemptsPresentation
             label: panel.busy ? (panel.timedOut ? "READ TIMED OUT // HOLD" : "READING...")
                 : "REFRESH LOCAL ATTEMPTS"
             labelPixelSize: 10

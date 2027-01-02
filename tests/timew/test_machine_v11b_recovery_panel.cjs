@@ -37,6 +37,10 @@ const ctx=vm.createContext({
     streamDone:false,exitDone:false,exitOk:false,timedOut:false,responseText:"",
     RecoveryPolicy:pctx,Quickshell:{shellPath:p=>p},
     activeRead:null,activeWatchdog:null,
+    localAttemptsTicket:null,
+    localAttemptsRead:{phase:"idle",generation:0,ticket:null,
+        begin(scope){if(this.phase==="running")return null;this.phase="running";return this.ticket={scope,generation:++this.generation};},
+        complete(t,phase){assert.strictEqual(this.ticket,t);this.ticket=null;this.phase=phase;return true;}},
     Qt:{callLater:fn=>fn()},
     recoveryProcessFactory:{createObject:(_parent, props)=>({
         ...props, running:false, processId:null, kills:0,
@@ -52,7 +56,7 @@ const ctx=vm.createContext({
 Object.defineProperty(ctx,"selectedIdentity",{get(){return ctx.intentIds[ctx.selectedIndex]||"";}});
 for(const [name,args] of [
     ["invalidate","clearList"],["toggle",""],["step","delta"],["nextToken",""],
-    ["begin","mode"],["isCurrent","process, generation"],
+    ["begin","mode"],["finishLocalAttempts","outcome"],["isCurrent","process, generation"],
     ["deadlineReached","process, generation"],["streamFinished","process, generation, text"],
     ["processExited","process, generation, exitCode, exitStatus"],
     ["processStateChanged","process, generation"],["finishIfReady","process, generation"]
@@ -90,14 +94,14 @@ ctx.begin("inspect");
 check(launched.length===0,"no selection");
 ctx.begin("list");
 const first=ctx.requestToken;
-check(ctx.busy && launched.length===1 && restarts===1,"explicit list");
+check(ctx.busy && launched.length===1 && restarts===1 && ctx.localAttemptsRead.phase==="running","explicit list begins lifecycle");
 check(launched[0].slice(0,5).join("|")==="python3|-B|-I|services/time/MachineV3LocalSaveRecoveryUiRead.py|list","fixed read bridge");
 ctx.begin("list");
 check(launched.length===1,"no concurrent launch");
 complete(packet("list"));
-check(ctx.intentIds.join()===ids.join() && ctx.displayResult.valid,"list observed");
+check(ctx.intentIds.join()===ids.join() && ctx.displayResult.valid && ctx.localAttemptsRead.phase==="success","list observed and exact lifecycle successful");
 ctx.begin("inspect");
-check(ctx.requestToken!==first && ctx.requestIdentity===ids[0],"fresh token and original id");
+check(ctx.requestToken!==first && ctx.requestIdentity===ids[0] && ctx.localAttemptsRead.phase==="success","fresh inspect token and same list lifecycle");
 check(launched[1][6]===ids[0],"explicit inspect only");
 complete(packet("inspect"),true);
 check(ctx.statusText==="PARTIAL // HOLD" && ctx.displayResult.fractional==="UNLINKED","partial honest");
@@ -149,7 +153,7 @@ ctx.streamFinished(retired,retiredGeneration,old);
 check(ctx.busy,"stdout closure is not termination");
 retired.running=false;retired.processId=null;
 ctx.processStateChanged(retired,retiredGeneration);
-check(!ctx.busy&&retired.destroyed,"stopped child retired without exit signal");
+check(!ctx.busy&&retired.destroyed&&ctx.localAttemptsRead.phase==="failure","stopped list child retired without false success");
 check(ctx.displayResult===null&&ctx.intentIds.length===0,"late timeout data ignored");
 ctx.begin("list");
 const fresh=ctx.activeRead;
@@ -162,7 +166,7 @@ ctx.begin("list");
 const failed=ctx.activeRead;
 failed.running=false;failed.processId=null;
 ctx.deadlineReached(failed,failed.generation);
-check(!ctx.busy&&failed.kills===0&&failed.destroyed&&ctx.displayResult===null,"missing launch / no signals releases only when no child");
+check(!ctx.busy&&failed.kills===0&&failed.destroyed&&ctx.displayResult===null&&ctx.localAttemptsRead.phase==="failure","missing launch / no signals releases only when no child");
 ctx.begin("list");complete(packet("list"));
 ctx.begin("inspect");old=packet("inspect");
 ctx.selectedIndex=1;handler("onSelectedIdentityChanged");

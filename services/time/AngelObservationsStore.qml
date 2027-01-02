@@ -38,6 +38,9 @@ Scope {
     property var pendingNoteDraft: null
     property bool recoveryDiskChecked: false
     property bool recoveryCheckPending: false
+    Shared.RepeatOperationLifecycle { id: recoveryDiskRead }
+    readonly property var recoveryDiskLifecycle: recoveryDiskRead
+    property var recoveryDiskTicket: null
     Shared.RepeatOperationLifecycle { id: noteRetry }
     readonly property var noteRetryLifecycle: noteRetry
     property var noteRetryTicket: null
@@ -80,16 +83,19 @@ Scope {
                            ? "unsupported" : "error";
             errorCode = loaded.reason;
             feedback = "JOURNAL INVALID // DATA PRESERVED ON DISK";
+            completeRecoveryDiskRead("failure");
             return;
         }
         document = loaded.document;
         // Initial load is NOT an explicit check for the recovery action.
         // Only a fresh CHECK DISK request can arm a retry.
-        recoveryDiskChecked = recoveryCheckPending;
+        recoveryDiskChecked = recoveryCheckPending && recoveryDiskTicket !== null
+            && recoveryDiskTicket.scope === noteDraftIdentity;
         recoveryCheckPending = false;
         storageState = document.observations.length ? "ready" : "empty";
         errorCode = "";
         feedback = "JOURNAL READY // " + document.observations.length;
+        completeRecoveryDiskRead(recoveryDiskChecked ? "success" : "cancelled");
     }
 
     function reloadFromDisk() {
@@ -202,14 +208,28 @@ Scope {
     }
 
     function checkRecoveryFromDisk() {
-        if (writePhase !== "" || draftState !== "ready")
+        if (writePhase !== "" || draftState !== "ready" || recoveryCheckPending
+                || storageState === "loading" || !noteDraftIdentity)
             return false;
+        const ticket = recoveryDiskRead.begin(noteDraftIdentity);
+        if (!ticket)
+            return false;
+        recoveryDiskTicket = ticket;
         recoveryCheckPending = true;
         if (!reloadFromDisk()) {
             recoveryCheckPending = false;
+            completeRecoveryDiskRead("failure");
             return false;
         }
         return true;
+    }
+
+    function completeRecoveryDiskRead(outcome) {
+        if (!recoveryDiskTicket)
+            return;
+        const ticket = recoveryDiskTicket;
+        recoveryDiskTicket = null;
+        recoveryDiskRead.complete(ticket, outcome);
     }
 
     function retryNoteDraft() {
@@ -282,6 +302,7 @@ Scope {
                 angel.errorCode = "FILE_LOAD_FAILED";
                 angel.feedback = "JOURNAL UNAVAILABLE // NO FILE CHANGES";
             }
+            angel.completeRecoveryDiskRead("failure");
         }
         onSaved: {
             // A late acknowledgment after watchdog expiry remains valid.

@@ -589,11 +589,15 @@ Item {
                     width: Math.max(20, (parent.width - parent.spacing * 2) / 3)
                     height: parent.height
                     objectName: "angelRecoveryCheckDisk"
+                    repeatArtwork: true
+                    repeatLifecycle: AngelObservationsStore.recoveryDiskLifecycle
                     label: "CHECK DISK"
                     labelPixelSize: 8
                     accentColor: Colors.cyan
                     available: AngelObservationsStore.writePhase === ""
                                && AngelObservationsStore.draftState === "ready"
+                               && !AngelObservationsStore.recoveryCheckPending
+                               && AngelObservationsStore.storageState !== "loading"
                     onLeftClicked: AngelObservationsStore.checkRecoveryFromDisk()
                 }
                 AngelActionButton {

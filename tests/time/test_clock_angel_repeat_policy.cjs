@@ -29,4 +29,15 @@ assert.ok(angelSource.includes('reducedMotion: storageState === "stalled"'));
 const watchdog=angelSource.split('id: saveWatchdog').pop();assert.ok(!watchdog.includes('completeNoteRetry'));
 a('completeNoteRetry("a1", "success")');assert.equal(angel.noteRetry.phase,'success');assert.equal(writes.length,1);
 angel.writePhase='';angel.storageState='ready';assert.equal(a('retryNoteDraft()'),true);angel.noteDraftIdentity='a1:8';a('completeNoteRetry("a1", "failure")');assert.equal(angel.noteRetry.phase,'running');angel.noteDraftIdentity='a1:7';a('completeNoteRetry("a1","failure")');assert.equal(angel.noteRetry.phase,'failure');
+// Fresh disk check is a distinct read receipt, never an automatic authorization.
+const diskReads=[];angel.recoveryDiskRead=life();angel.recoveryDiskTicket=null;angel.recoveryCheckPending=false;
+angel.recoveryDiskChecked=false;angel.noteDraftIdentity='a1:7';angel.storageState='ready';angel.writePhase='';angel.draftState='ready';
+angel.journalFile={reload(){diskReads.push('read')}};angel.Journal.parse=raw=>raw==='valid'?{ok:true,document:{observations:[{id:'a1'}]}}:{ok:false,reason:'INVALID'};
+vm.runInContext(extract(angelSource,'acceptLoaded(raw)','beginJournalWrite(nextDocument, kind, noteId)')+
+ extract(angelSource,'checkRecoveryFromDisk()','retryNoteDraft()'),angel);
+a('acceptLoaded("valid")');assert.equal(angel.recoveryDiskChecked,false);assert.equal(angel.recoveryDiskRead.phase,'idle');
+assert.equal(a('checkRecoveryFromDisk()'),true);assert.equal(a('checkRecoveryFromDisk()'),false);assert.equal(diskReads.length,1);assert.equal(angel.recoveryDiskRead.phase,'running');assert.equal(angel.recoveryDiskChecked,false);
+a('acceptLoaded("valid")');assert.equal(angel.recoveryDiskRead.phase,'success');assert.equal(angel.recoveryDiskChecked,true);
+assert.equal(a('checkRecoveryFromDisk()'),true);angel.noteDraftIdentity='a1:8';a('acceptLoaded("valid")');assert.equal(angel.recoveryDiskRead.phase,'cancelled');assert.equal(angel.recoveryDiskChecked,false);
+angel.noteDraftIdentity='a1:7';assert.equal(a('checkRecoveryFromDisk()'),true);a('acceptLoaded("bad")');assert.equal(angel.recoveryDiskRead.phase,'failure');assert.equal(angel.recoveryDiskChecked,false);
 console.log('CLOCK_ANGEL_REPEAT_POLICY_PASS exact result + exit, shared refresh, guarded note receipt and stalled pending');

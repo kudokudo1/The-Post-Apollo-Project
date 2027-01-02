@@ -221,3 +221,22 @@ else:
     os.environ["XDG_DATA_HOME"] = old_xdg
 
 print("MACHINE M2 geometry SQLite // atomic legacy+geometry and rollback PASS")
+
+with tempfile.TemporaryDirectory() as temp:
+    previous=os.environ.get("XDG_DATA_HOME");os.environ["XDG_DATA_HOME"]=temp
+    try:
+        result=save_pair(old,geo);cid=result["checkpoint"]["id"]
+        original=load_geometry(cid)
+        assert legacy.retention("trash",cid,False)["status"]=="trashed"
+        try:load_geometry(cid)
+        except GeometryStoreError:pass
+        else:raise AssertionError("trashed geometry admitted")
+        try:legacy.retention("burn",cid,True)
+        except legacy.StoreError as e:assert "DEPENDENT" in str(e)
+        else:raise AssertionError("modern geometry destroyed")
+        assert legacy.retention("untrash",cid,True)["status"]=="untrashed"
+        assert load_geometry(cid)==original
+    finally:
+        if previous is None:os.environ.pop("XDG_DATA_HOME",None)
+        else:os.environ["XDG_DATA_HOME"]=previous
+print("MACHINE MODERN GEOMETRY TRASH/RECOVER receipt preserved; BURN refused PASS")

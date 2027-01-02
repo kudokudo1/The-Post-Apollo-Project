@@ -203,7 +203,8 @@ Column {
             }
         }
     }
-    ActionButton {
+    ResetButton {
+        objectName:"cpuplusZramReset"
         width: parent.width
         height: 28
         label: "RESET TARGET"

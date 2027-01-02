@@ -240,9 +240,14 @@ Item {
                 accentColor: Colors.magenta
                 onLeftClicked: reservePreferenceStore.save(timeline.reserveMarginPercent)
             }
-            ActionButton {
+            ResetButton {
                 width: Math.max(132,(preferenceActions.width-10)/3)
                 height: 29
+                objectName:"financeHouseholdResetPreference"
+                // Confirmation stays explicitly textual at every width.
+                // Only the first reset affordance may carry artwork.
+                resetArtworkEnabled: !timeline.armedPreferenceReset
+                    && width >= labelItem.implicitWidth + Math.min(24,height-4) + 8
                 label: timeline.armedPreferenceReset
                     ? "CONFIRM RESET 100%" : "RESET SAVED TO 100%"
                 labelPixelSize: 9

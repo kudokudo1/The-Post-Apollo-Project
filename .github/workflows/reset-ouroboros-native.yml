@@ -12,6 +12,13 @@ on:
       - 'components/qmldir'
       - 'widgets/hub/ApolloHubStopwatchControls.qml'
       - 'tests/components/*reset_ouroboros*'
+      - 'tests/components/*reset_guarded_native*'
+      - 'widgets/FinanceBankingManualStorageControls.qml'
+      - 'widgets/FinanceHouseholdTimelinePane.qml'
+      - 'widgets/cpuplus/CpuPlusZramPolicyPane.qml'
+      - 'widgets/cpuplus/CpuPlusAdvancedPolicyPane.qml'
+      - 'widgets/cpuplus/CpuPlusDiagnosticExecutionButton.qml'
+      - 'widgets/cpuplus/TabletCalibrationSurface.qml'
       - '.github/workflows/reset-ouroboros-native.yml'
 permissions:
   contents: read
@@ -33,3 +40,4 @@ jobs:
         run: |
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros.qml
           /usr/lib64/qt6/bin/qmltestrunner -input tests/components/tst_reset_ouroboros_rollout.qml
+          bash tests/components/run_reset_guarded_native.sh

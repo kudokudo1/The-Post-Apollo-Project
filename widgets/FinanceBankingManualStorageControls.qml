@@ -144,11 +144,14 @@ Item {
                 && persistence.manualSession.mode==="empty"
             onLeftClicked: persistence.clearSavedNow()
         }
-        ActionButton {
+        ResetButton {
             width: parent.width
             height: 29
             visible: !persistence.initialized && localStore.state==="failed"
+            objectName:"financeBankingRetryInitialLoad"
             label: "RETRY INITIAL LOCAL STORAGE LOAD"
+            // Preserve the full warning/intent on narrower controls.
+            resetArtworkEnabled: width >= labelItem.implicitWidth + Math.min(24,height-4) + 8
             labelPixelSize: 9
             accentColor: Colors.cyan
             onLeftClicked: localStore.refresh()

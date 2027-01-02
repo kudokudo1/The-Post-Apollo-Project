@@ -340,6 +340,8 @@ Item {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    repeatLifecycle: chartService.allLifecycle
+                    objectName: "chartAllRefresh"
                     width: 76
                     anchors.verticalCenter: parent.verticalCenter
                     label:
@@ -964,6 +966,7 @@ Item {
                     HospitalActionButton {
                         height: Math.min(35, parent.height)
                         compactIcon: "↻"
+                        repeatLifecycle: chartService.suggestionsLifecycle
                         width: 78
                         anchors.verticalCenter: parent.verticalCenter
                         label:

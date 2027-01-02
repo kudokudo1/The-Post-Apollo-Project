@@ -50,7 +50,8 @@ Scope {
           + longitudeNumber.toFixed(4) + "|"
           + Math.round(offsetNumber)
         : ""
-    readonly property bool loading: fetchProcess.running
+    readonly property bool loading: flight.busy || fetchProcess.running
+    readonly property var refreshLifecycle: flight.lifecycle
 
     function clearForInput() {
         ready = false;
@@ -83,7 +84,7 @@ Scope {
     }
 
     function refresh() {
-        if (!active || !configured || fetchProcess.running
+        if (!active || !configured || loading
                 || currentKey === loadedKey)
             return false;
 
@@ -97,6 +98,7 @@ Scope {
             String(longitude),
             String(offsetMinutes)
         ];
+        if (!flight.begin()) return false;
         fetchProcess.running = true;
         return true;
     }
@@ -139,10 +141,19 @@ Scope {
         command: []
 
         stdout: StdioCollector {
-            onStreamFinished: planets.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = !planets.configured || planets.currentKey !== planets.inflightKey;
+            if (exitCode === 0 && !stale) planets.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || planets.failed || !planets.ready?"failure":"success");
+
             const current = planets.configured ? planets.currentKey : "";
             if (exitCode !== 0 && current === planets.inflightKey
                     && !planets.ready) {

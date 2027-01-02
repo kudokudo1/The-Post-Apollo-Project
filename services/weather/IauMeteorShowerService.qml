@@ -39,10 +39,11 @@ Scope {
         configured
         ? latitudeNumber.toFixed(3) + "|" + longitudeNumber.toFixed(3)
         : ""
-    readonly property bool loading: fetchProcess.running
+    readonly property bool loading: flight.busy || fetchProcess.running
+    readonly property var refreshLifecycle: flight.lifecycle
 
     function refresh() {
-        if (!active || !configured || fetchProcess.running)
+        if (!active || !configured || loading)
             return false;
         inflightKey = currentKey;
         fetchProcess.command = [
@@ -50,6 +51,7 @@ Scope {
             Quickshell.configDir + "/scripts/weather/iau_meteor_showers.py",
             String(latitude), String(longitude)
         ];
+        if (!flight.begin()) return false;
         fetchProcess.running = true;
         return true;
     }
@@ -89,10 +91,19 @@ Scope {
         command: []
 
         stdout: StdioCollector {
-            onStreamFinished: meteors.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = !meteors.configured || meteors.currentKey !== meteors.inflightKey;
+            if (exitCode === 0 && !stale) meteors.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || meteors.failed || !meteors.ready?"failure":"success");
+
             if (exitCode !== 0 && meteors.currentKey === meteors.inflightKey) {
                 meteors.failed = true;
                 meteors.errorText = "IAU METEOR REQUEST FAILED";

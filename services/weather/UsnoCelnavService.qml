@@ -26,10 +26,11 @@ Scope {
     readonly property var request:
         CelnavPolicy.requestInfo(sampleClockMs, latitude, longitude)
     readonly property bool configured: request.valid
-    readonly property bool loading: celnavFetch.running
+    readonly property bool loading: flight.busy || celnavFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
 
     function refresh() {
-        if (!active || celnavFetch.running)
+        if (!active || loading)
             return false;
 
         sampleClockMs = Date.now();
@@ -47,6 +48,7 @@ Scope {
             "-A", "Post-Apollo-WeatherStation/0.6",
             next.endpoint
         ];
+        if (!flight.begin()) return false;
         celnavFetch.running = true;
         return true;
     }
@@ -78,11 +80,20 @@ Scope {
         command: []
 
         stdout: StdioCollector {
-            onStreamFinished: celnav.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
-            if (exitCode !== 0) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = !celnav.configured || celnav.request.key !== celnav.inflightKey;
+            if (exitCode === 0 && !stale) celnav.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || celnav.failed || !celnav.ready?"failure":"success");
+
+            if (exitCode !== 0 && !stale) {
                 celnav.failed = true;
                 celnav.errorText = "USNO CURRENT-SKY REQUEST FAILED";
             }

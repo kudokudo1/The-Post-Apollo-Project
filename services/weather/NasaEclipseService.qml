@@ -23,15 +23,17 @@ Scope {
     property bool exactMaximumTime: false
     property date lastUpdated
 
-    readonly property bool loading: fetchProcess.running
+    readonly property bool loading: flight.busy || fetchProcess.running
+    readonly property var refreshLifecycle: flight.lifecycle
 
     function refresh() {
-        if (!active || fetchProcess.running)
+        if (!active || loading)
             return false;
         fetchProcess.command = [
             "python3", "-B",
             Quickshell.configDir + "/scripts/weather/nasa_eclipse_calendar.py"
         ];
+        if (!flight.begin()) return false;
         fetchProcess.running = true;
         return true;
     }
@@ -67,10 +69,19 @@ Scope {
         command: []
 
         stdout: StdioCollector {
-            onStreamFinished: eclipses.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) eclipses.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || eclipses.failed || !eclipses.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 eclipses.failed = true;
                 eclipses.errorText = "NASA ECLIPSE REQUEST FAILED";

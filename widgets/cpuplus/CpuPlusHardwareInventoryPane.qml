@@ -53,10 +53,14 @@ Item {
                         : HardwareInventory.status === "ok" ? "Discovery complete" : "Not yet scanned"
                     wrapMode: Text.WordWrap
                 }
-                ActionButton {
+                LoadingActionButton {
+                    objectName: "cpuHardwareInventoryRefresh"
                     width: parent.width
                     height: 32
                     label: "REFRESH"
+                    loadingPhase: HardwareInventory.busy ? "running"
+                        : HardwareInventory.discoveryLoadingPhase
+                    unavailableOpacity: HardwareInventory.busy ? 1 : 0.34
                     available: !HardwareInventory.busy
                     onLeftClicked: HardwareInventory.refresh()
                 }

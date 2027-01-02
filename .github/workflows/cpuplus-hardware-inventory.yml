@@ -10,6 +10,10 @@ on:
       - 'services/input/HardwareInventory.qml'
       - 'services/input/qmldir'
       - 'widgets/cpuplus/CpuPlusHardwareInventoryPane.qml'
+      - 'tests/fixtures/HardwareInventoryLoadingNative.qml'
+      - 'tests/components/run_hardware_inventory_loading_native.sh'
+      - 'components/LoadingOuroboros.qml'
+      - 'components/LoadingActionButton.qml'
       - '.github/workflows/cpuplus-hardware-inventory.yml'
   workflow_dispatch:
 concurrency:

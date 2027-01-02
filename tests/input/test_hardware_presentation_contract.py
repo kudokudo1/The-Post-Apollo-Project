@@ -17,6 +17,14 @@ class HardwarePresentationContract(unittest.TestCase):
         self.assertIn("HardwareInventory.matching(category)", pane)
         self.assertIn("HardwareInventory.select(modelData.id)", pane)
         self.assertIn("Audio routing and controls are not connected.", pane)
+        self.assertIn('busy: scan.running || discoveryLoadingPhase === "running"', service)
+        self.assertIn('discoveryLoadingPhase = "running"', service)
+        self.assertIn('inventory.status === "ok" && code === 0', service)
+        self.assertIn('exitStatus === 0 && inventory.returned ? "success" : "failure"', service)
+        self.assertIn("LoadingActionButton {", pane)
+        self.assertIn('loadingPhase: HardwareInventory.busy ? "running"', pane)
+        self.assertIn('available: !HardwareInventory.busy', pane)
+        self.assertIn('onLeftClicked: HardwareInventory.refresh()', pane)
         for area in ("overview", "subjects", "details"):
             self.assertIn('pane.area === "' + area + '"', pane)
 

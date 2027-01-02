@@ -9,9 +9,14 @@ Scope {
     property var groups: []
     property var errors: []
     property string status: "idle"
+    // Presentation receipt: an accepted packet alone is not completion.
+    // Final loading state is set only when the read-only helper retires.
+    property string discoveryLoadingPhase: "idle"
     property string selectedId: ""
     property bool returned: false
-    readonly property bool busy: scan.running
+    // Include the admitted request before Process.running updates. This
+    // closes the same-event duplicate-refresh window.
+    readonly property bool busy: scan.running || discoveryLoadingPhase === "running"
     function select(id) {
         if (groups.some(g => g.id === id)) selectedId = id;
     }
@@ -22,6 +27,7 @@ Scope {
         if (busy) return;
         returned = false;
         status = "reading";
+        discoveryLoadingPhase = "running";
         scan.exec(["python3", "-B", "-I", Quickshell.shellPath("services/input/HardwareInventory.py")]);
     }
     function accept(raw) {
@@ -51,7 +57,10 @@ Scope {
             onStreamFinished: inventory.accept(this.text)
         }
         onExited: function(code, exitStatus) {
-            if (code !== 0 || !inventory.returned) inventory.status = "unavailable";
+            if (code !== 0 || exitStatus !== 0 || !inventory.returned)
+                inventory.status = "unavailable";
+            inventory.discoveryLoadingPhase = inventory.status === "ok" && code === 0
+                && exitStatus === 0 && inventory.returned ? "success" : "failure";
         }
     }
 }

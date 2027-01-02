@@ -90,7 +90,8 @@ Item {
             OpenButton {
                 width: (parent.width - parent.spacing) / 2
                 height: 34
-                label: "OPEN ID MANAGEMENT"
+                label: "ID MANAGEMENT"
+                actionCaption: "OPEN ID MANAGEMENT"
                 labelPixelSize: 10
                 onClicked: upperSignIn.idManagementRequested()
             }

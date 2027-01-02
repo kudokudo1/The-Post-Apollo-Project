@@ -49,7 +49,7 @@ for(const fragment of [
   'text: upperSignIn.signIn.providerStatus',
   'text: upperSignIn.signIn.batchStatus',
   'height: visible ? Math.min(journeyBody.implicitHeight + 4, 204) : 0',
-  'label: "OPEN ID MANAGEMENT"',
+  'label: "ID MANAGEMENT"',
   'onClicked: upperSignIn.idManagementRequested()',
   'INSPECT LOCAL HOST',
   'onClicked: ConnectionsHostObservation.inspect()',

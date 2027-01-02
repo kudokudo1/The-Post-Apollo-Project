@@ -10,8 +10,8 @@ from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
 root=Path(__file__).resolve().parents[2]
 src=(root/"widgets/cpuplus/CpuPlusFavoritesHubPane.qml").read_text()
-at=src.index("id: remove\n                openArtworkEnabled")
-row=src[src.rfind("        Row {",0,at):src.index("        Rectangle {width:parent.width;height:1;color:Colors.cyan}",at)]
+at=src.index("id: remove\n                    openArtworkEnabled")
+row=src[src.rfind("            Row {",0,at):src.index("            Rectangle {width:parent.width;height:1;color:Colors.cyan}",at)]
 assert "onLeftClicked:" in row and row.count("OpenButton {")==3
 qml=f'''import QtQuick
 import "{(root/"components").as_uri()}"
@@ -65,8 +65,12 @@ with tempfile.TemporaryDirectory() as temp:
         for name,action in (("Owner","OPEN OWNER"),("Item","OPEN ITEM")):
             b=label(name);a=art(b)
             assert b.property("actionCaption")==action
-            assert b.property("openArtworkEnabled") and a.isVisible() and a.property("horizontal")
-            assert b.property("captionFits"),(name,width,b.width())
+            assert b.property("openArtworkEnabled") and a.isVisible()
+            if name=="Owner":
+                assert b.width()==b.height() and b.property("rightFacing")
+                assert not a.property("horizontal") and not b.property("showLabel")
+            else:
+                assert a.property("horizontal") and b.property("captionFits") and b.property("showLabel")
             grab=a.grabToImage();QTest.qWait(70);im=grab.image()
             assert not im.isNull() and sum(im.pixelColor(x,y).alpha()>40 for x in range(im.width()) for y in range(im.height()))>15
             QTest.mouseMove(view,point(b));QTest.qWait(60);assert b.property("hovered")

@@ -792,6 +792,8 @@ ShellRoot {
                 const ownerButton=detail.ownerNavigationControl;
                 if(!ownerButton || !ownerButton.available
                         || ownerButton.label!=="Owner" || ownerButton.actionCaption!=="OPEN OWNER"
+                        || ownerButton.showLabel || !ownerButton.rightFacing
+                        || ownerButton.width!==ownerButton.height
                         || !detail.ownerNavigation.ok
                         || detail.ownerNavigation.owner!=="weather"
                         || detail.ownerNavigation.view!=="home") {

@@ -71,7 +71,7 @@ assert.ok(request.includes("readonly property bool canApprove: false"));
 assert.ok(broker.includes("readonly property bool credentialActionsEnabled: false"));
 assert.ok(flow.includes("function simulate(prev, event)"));
 assert.ok(flow.includes("simulated: true"));
-assert.ok(current.includes('label: "OPEN ID MANAGEMENT"'));
+assert.ok(current.includes('label: "ID MANAGEMENT"'));
 assert.ok(current.includes("ConnectionsHostObservation.inspect()"));
 assert.ok(current.includes("available: upperSignIn.journey.canBeginSignIn"));
 assert.ok(current.includes("available: upperSignIn.signInFlow.canCancel"));

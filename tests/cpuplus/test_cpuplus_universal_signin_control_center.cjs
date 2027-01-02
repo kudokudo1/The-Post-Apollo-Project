@@ -64,7 +64,8 @@ for(const s of [
  'text: upperSignIn.signIn.connectionStatus',
  'text: upperSignIn.signIn.providerStatus',
  'text: upperSignIn.signIn.batchStatus',
- 'label: "OPEN ID MANAGEMENT"',
+ 'label: "ID MANAGEMENT"',
+  'actionCaption: "OPEN ID MANAGEMENT"',
  'onClicked: upperSignIn.idManagementRequested()',
  'INSPECT LOCAL HOST',
  'onClicked: ConnectionsHostObservation.inspect()',
@@ -88,7 +89,7 @@ assert.ok(!overview.includes('UNIVERSAL SIGN-IN // CONTROL'));
 assert.ok(!overview.includes("overview.signIn"));
 assert.ok(overview.includes('text: "SOCIAL // REUSED IDENTITY"'));
 assert.ok(overview.includes('text: "CONNECTION INVENTORY"'));
-assert.ok(!overview.includes('label: "OPEN ID MANAGEMENT"'));
+assert.ok(!overview.includes('label: "ID MANAGEMENT"'));
 assert.ok(!overview.includes("signal idManagementRequested()"));
 assert.ok(upper.includes("signal idManagementRequested()"));
 assert.ok(upper.includes("implicitHeight: controlContent.implicitHeight + 20"));
@@ -98,7 +99,7 @@ assert.ok(cpu.includes('cpuPlusWindow.selectLocalManagementSection("IDS");'));
 assert.ok(cpu.includes('cpuPlusWindow.settingsSubMode === "CONNECTIONS"'));
 assert.ok(idView.includes("CHECK HOST CONTEXT"));
 assert.ok(details.includes("CpuPlusIdAccountEditor {"));
-assert.ok(details.includes('label: "OPEN TELEGRAM"'));
+assert.ok(details.includes('label: "TELEGRAM"'));
 assert.ok(details.includes('label: "RECHECK SESSION"'));
 assert.match(broker,/readonly property bool credentialActionsEnabled: false/);
 assert.match(request,/readonly property bool hostAuthenticated: false/);

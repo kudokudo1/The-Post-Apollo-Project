@@ -115,7 +115,7 @@ for(const str of [
     'label: "REFRESH CONTEXT VIEW"',
     'onClicked: contextReader.refresh()',
     'text: upperSignIn.signIn.identityStatus',
-    'label: "OPEN ID MANAGEMENT"',
+    'label: "ID MANAGEMENT"',
     'onClicked: upperSignIn.idManagementRequested()',
     'ConnectionsHostObservation.inspect()'
 ]) assert.ok(upper.includes(str),"missing V2 upper UI "+str);
@@ -133,7 +133,7 @@ assert.ok(existingReader.includes('snapshotProcess.command = [pythonPath, reader
 assert.ok(existingReader.includes("if (!active)"));
 assert.ok(existingId.includes("CHECK HOST CONTEXT"));
 assert.ok(overview.includes('text: "CONNECTION INVENTORY"'));
-assert.ok(providerDetails.includes('label: "OPEN TELEGRAM"'));
+assert.ok(providerDetails.includes('label: "TELEGRAM"'));
 assert.ok(providerDetails.includes('label: "RECHECK SESSION"'));
 assert.ok(providerDetails.includes("CpuPlusIdAccountEditor {"));
 assert.ok(broker.includes("readonly property bool credentialActionsEnabled: false"));

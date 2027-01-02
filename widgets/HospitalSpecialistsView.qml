@@ -272,12 +272,14 @@ Item {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    objectName: "hospitalSpecialistsRefresh"
+                    repeatLifecycle: root.registryService.refreshLifecycle
                     width: 108
                     label:
                         root.registryService.probing
                         ? "CHECKING"
                         : "REFRESH"
-                    enabledAction: !root.registryService.probing
+                    enabledAction: root.registryService.refreshAvailable
                     onTriggered:
                         root.registryService.refreshPresence()
                 }

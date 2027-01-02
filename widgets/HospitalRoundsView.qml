@@ -324,6 +324,8 @@ Item {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    objectName: "hospitalRoundsRefresh"
+                    repeatLifecycle: root.roundsService.refreshLifecycle
                     width: 86
                     label:
                         root.roundsService.running

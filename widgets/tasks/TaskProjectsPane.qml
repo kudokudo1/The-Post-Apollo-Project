@@ -457,7 +457,7 @@ Item {
             available: projectsPane.writable && projectsPane.validRename
             onLeftClicked: projectsPane.renameSelectedProject()
         }
-        ActionButton {
+        ResetButton {
             id: resetProjectButton
             width: 44
             height: parent.height

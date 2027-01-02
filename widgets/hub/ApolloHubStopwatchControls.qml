@@ -75,7 +75,7 @@ Item {
                 onLeftClicked: stopwatchUi.actionRequested("lap")
             }
         }
-        ActionButton {
+        ResetButton {
             width: parent.width
             height: 29
             label: "RESET STOPWATCH"

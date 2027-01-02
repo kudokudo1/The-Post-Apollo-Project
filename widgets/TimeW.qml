@@ -5886,7 +5886,7 @@ PanelWindow {
                                 interiorGlowEnabled: timew.menuOpen
                                 labelTextFormatter: TimePunctuation.plain
                             }
-                            ActionButton {
+                            ResetButton {
                                 id: countdownResetButton
                                 width: (countdownActions.width - countdownActions.spacing * 2) * 0.3
                                 height: parent.height

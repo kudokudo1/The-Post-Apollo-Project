@@ -108,7 +108,7 @@ Column {
         available: !CursorSettings.busy && CursorSettings.canRestore
         onLeftClicked: CursorSettings.restoreOriginal()
     }
-    ActionButton {
+    ResetButton {
         width: parent.width
         height: visible ? 30 : 0
         visible: !CursorSettings.busy && !CursorSettings.runtimeAvailable

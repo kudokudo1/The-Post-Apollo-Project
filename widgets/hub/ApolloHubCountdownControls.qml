@@ -370,7 +370,7 @@ Item {
                     softGlowEnabled: false
                     onLeftClicked: countdownUi.applyEdits()
                 }
-                ActionButton {
+                ResetButton {
                     width: Math.max(1, (parent.width - parent.spacing) / 2)
                     height: parent.height
                     label: "RESET DRAFT"
@@ -406,7 +406,7 @@ Item {
                     onLeftClicked: countdownUi.issue(
                         countdownUi.timerRunning ? "pause" : "start")
                 }
-                ActionButton {
+                ResetButton {
                     width: Math.max(1, (parent.width - parent.spacing) / 2)
                     height: parent.height
                     label: "RESET"

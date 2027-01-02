@@ -95,7 +95,7 @@ Item {
                     Row {
                         width:parent.width;height:25;spacing:4
                         ActionButton {objectName:"creationStationTelemetryNext";width:(parent.width-4)*.6;height:parent.height;label:"NEXT SAMPLE";onTriggered:pane.draft.advance()}
-                        ActionButton {objectName:"creationStationTelemetryReset";width:(parent.width-4)*.4;height:parent.height;label:"RESET";onTriggered:pane.draft.reset()}
+                        ResetButton {objectName:"creationStationTelemetryReset";width:(parent.width-4)*.4;height:parent.height;label:"RESET";onTriggered:pane.draft.reset()}
                     }
                     GohuText {width:parent.width;height:15;text:"LOCAL PREVIEW // NO MONITOR OR ACTUATOR";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
                 }

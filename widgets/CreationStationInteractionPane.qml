@@ -109,7 +109,7 @@ Item {
                     objectName:"interactionEase-"+modelData;onTriggered:{forceActiveFocus();pane.editEdge("easing",modelData)}}
             }
         }
-        ActionButton {objectName:"interactionReset";width:parent.width;height:25;label:"RESET LOCAL RECIPE";onTriggered:{forceActiveFocus();pane.replace(pane.initial())}}
+        ResetButton {objectName:"interactionReset";width:parent.width;height:25;label:"RESET LOCAL RECIPE";onTriggered:{forceActiveFocus();pane.replace(pane.initial())}}
         GohuText {width:parent.width;height:14;text:"LOCAL PREVIEW // NO LIVE ASSIGNMENT OR SAVE";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
     }
 }

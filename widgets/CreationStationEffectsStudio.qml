@@ -273,7 +273,7 @@ Item {
         }
         Row {
             width:parent.width;height:23;spacing:4
-            ActionButton {
+            ResetButton {
                 objectName:"creationStationEffectsReset";width:65;height:parent.height;label:"RESET";onTriggered:studio.draft.reset()
             }
             GohuText {

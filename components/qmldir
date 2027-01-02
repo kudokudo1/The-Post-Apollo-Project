@@ -228,3 +228,6 @@ singleton MagickSparkClock 1.0 MagickSparkClock.qml
 CancelButton 1.0 CancelButton.qml
 
 CancelActionContent 1.0 CancelActionContent.qml
+ResetOuroborosArtwork 1.0 ResetOuroborosArtwork.qml
+ResetActionContent 1.0 ResetActionContent.qml
+ResetButton 1.0 ResetButton.qml

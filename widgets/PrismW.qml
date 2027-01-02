@@ -453,6 +453,7 @@ PanelWindow {
             currentSize: root.chassisLevel
             observationSupported: !!root.outputObserver
             observationBusy: root.outputObserver ? root.outputObserver.busy : false
+            observationPhase: root.outputObserver ? root.outputObserver.status : "idle"
             observationReadout: root.observationReadout
             onObservationRequested: {
                 if (root.menuOpen && root.tesseractOpen && !descendantOpen && root.outputObserver)

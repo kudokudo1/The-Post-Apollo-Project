@@ -101,6 +101,8 @@ Item {
     property bool geometryReady: true
     property bool observationSupported: false
     property bool observationBusy: false
+    // Existing observer status is presentation-only, never an admission guard.
+    property string observationPhase: "idle"
     property string observationReadout: ""
     signal managedObservationRequested()
     function requestObservation() {
@@ -299,6 +301,7 @@ Item {
                 geometryReady: panelFrame.geometryReady
                 observationSupported: panelFrame.observationSupported
                 observationBusy: panelFrame.observationBusy
+                observationPhase: panelFrame.observationPhase
                 observationReadout: panelFrame.observationReadout
                 onObservationRequested: panelFrame.requestObservation()
                 dimensionLocked: panelFrame.dimensionLocked

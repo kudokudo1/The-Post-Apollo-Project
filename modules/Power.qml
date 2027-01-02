@@ -317,12 +317,27 @@ PanelWindow {
 
             contentGlowSource: powerGlyph
 
+            // The Gohu Mono power glyph paints substantially less ink than
+            // the legacy 35px default-font glyph. Fit the actual mark, not
+            // the font's em square, while keeping the shared dock hitbox.
+            TextMetrics {
+                id: powerGlyphReference
+                text: powerGlyph.text
+                font.family: powerGlyph.font.family
+                font.pixelSize: 35
+            }
+
             GohuGlyphText {
                 id: powerGlyph
 
                 anchors.centerIn: parent
                 text: "⏻"
-                font.pixelSize: 35
+                font.pixelSize: {
+                    const bounds = powerGlyphReference.tightBoundingRect;
+                    const extent = Math.max(bounds.width, bounds.height);
+                    const target = Math.min(powerButton.width, powerButton.height) * 0.72;
+                    return extent > 0 ? Math.max(1, Math.min(72, Math.round(35 * target / extent))) : 35;
+                }
                 color: powerButton.foregroundColor
             }
 

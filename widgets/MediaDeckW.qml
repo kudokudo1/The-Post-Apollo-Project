@@ -5417,7 +5417,7 @@ PanelWindow {
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
             shelfSource:Object.freeze(file),identity:file.identity,
             artwork:Qt.resolvedUrl("../assets/media/"+MediaFormats.artworkName(format)+".svg"),diameter:d,coverPng:file.coverPng||""});
-        return ejectedTakeDisc.issueCredenzaMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
+        return ejectedTakeDisc.issueCredenzaMedia(exact,port,ShelfTop.ejectPosition(port,d,d),d,true);
     }
     function setOutCredenzaFile(file, port) {
         if (file?.kind!=="shelf-file" || typeof file.uri!=="string" || !file.uri.startsWith("file:///")
@@ -5444,7 +5444,7 @@ PanelWindow {
         const exact=Object.freeze({kind:"shelf-file",name:file.name,caption:file.name,
             extension:ext, fileSizeBytes:file.bytes, shelfFile:Object.freeze(file),
             identity:file.identity, diameter:d, artwork:art ? Qt.resolvedUrl("../assets/media/"+art+".svg") : ""});
-        return ejectedTakeDisc.issueCredenzaMedia(exact,port,home)
+        return ejectedTakeDisc.issueCredenzaMedia(exact,port,home,exact.diameter,true)
             ? "FILE SET OUT / ORIGINAL UNCHANGED" : Photo.kind(file.name)?ejectedTakeDisc.credenzaIssueFeedback || "PHOTO COULD NOT BE SET OUT":"MOVE THE EXISTING LOOSE MEDIA CLEAR OF THE MOUTH";
     }
     function setOutCredenzaCassette(proof, port) {
@@ -5512,7 +5512,7 @@ PanelWindow {
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
         if (packet.kind==="tape")
             return px7LooseTape.park(exact,Qt.point(position.x,position.y),Qt.point(position.x,port.point.y-exact.height*.15));
-        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position,packet.diameter);
+        if (packet.kind==="cd") return ejectedTakeDisc.issueCredenzaMedia(exact,port,position,packet.diameter,true);
         return false;
     }
     function returnTrashCarrier(packet,port,position) {
@@ -6614,22 +6614,41 @@ PanelWindow {
             return true;
         }
         property string credenzaIssueFeedback:""
-        function issueCredenzaMedia(receipt,port,position,diameter=receipt?.diameter) {
+        function stackableCredenzaDisc(receipt) {
+            return !!SourceReturn.fileSpec(receipt) && DiscWheel.round(receipt)
+                && (receipt.kind==="library" || (receipt.kind==="shelf-file" && !Photo.kind(receipt.name)));
+        }
+        function issueCredenzaMedia(receipt,port,position,diameter=receipt?.diameter,allowStack=false) {
             credenzaIssueFeedback="";
             const identity=receipt?.identity ?? receipt?.video?.identity;
             if (!receipt || !position || !identity || !Number.isFinite(diameter) || port.screen!==deck.screen) {credenzaIssueFeedback="PHOTO SLOT OR SOURCE UNAVAILABLE";return false;}
             if(windows.length>=limit){credenzaIssueFeedback="LOOSE MEDIA LIMIT REACHED / SAVE OR RETURN A CARRIER";return false;}
             if(windows.some(surface=>surface.disc && (surface.disc.identity ?? surface.disc.video?.identity)===identity)){credenzaIssueFeedback="EXACT CARRIER ALREADY OUT";return false;}
             const d=diameter;
+            const stack=allowStack && stackableCredenzaDisc(receipt);
+            if (stack && (outOfStack.concat([opticalTransport.seat],deck.px7SeatedDiscs ?? [])
+                    .some(other=>other && (other.identity ?? other.video?.identity)===identity))) {
+                credenzaIssueFeedback="EXACT CARRIER ALREADY OUT";return false;
+            }
+            const sweep=Qt.rect(position.x,position.y,d,port.point.y-position.y);
+            function overlaps(a,b) { return a.x<b.x+b.width && a.x+a.width>b.x
+                && a.y<b.y+b.height && a.y+a.height>b.y; }
             const occupied=windows.concat([ejectedOpticalDisc]).filter(w=>w.disc && w.parkedOutput===deck.screen);
             const photo=receipt.kind==="shelf-file"&&!!Photo.kind(receipt.name);
-            if (occupied.some(w=>photo&&w.photoCarrier&&w.desktopSaveIdle
+            if (occupied.some(w=> {
+                if (stack && stackableCredenzaDisc(w.disc) && w.loosePlacementIdle
+                        && inSamePile(w,"credenza",port.point)) return false;
+                return photo&&w.photoCarrier&&w.desktopSaveIdle
                     ? Photo.ejectIntersects(receipt,position,d,port,w.disc,w.parkedRect,w.photoTransportAngle)
-                    : position.x<w.parkedRect.x+w.parkedRect.width && position.x+d>w.parkedRect.x
-                    && position.y<w.parkedRect.y+w.parkedRect.height && position.y+d>w.parkedRect.y)) {credenzaIssueFeedback="PHOTO PATH BLOCKED / MOVE THE EXISTING CARRIER CLEAR";return false;}
+                    : overlaps(stack?sweep:Qt.rect(position.x,position.y,d,d),w.parkedRect);
+            }) || (stack && [px7LooseTape].concat(px7MiniDisc.looseSurfaces).some(w=>
+                w.token && w.parkedOutput===deck.screen && overlaps(sweep,w.pose)))) {
+                credenzaIssueFeedback=(photo?"PHOTO":"MEDIA")+" PATH BLOCKED / MOVE THE EXISTING CARRIER CLEAR";return false;
+            }
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
             if (!surface.launchUpward(receipt,port.point,position,d)) {surface.destroy();return false;}
+            if (stack) bindPile(surface,"credenza",port.point);
             windows=windows.concat([surface]);
             return true;
         }

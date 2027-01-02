@@ -1,8 +1,10 @@
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
+import "MediaDeckRigidCarrierRotation.js" as RigidRotation
 import "../components/MediaCassettePhysical.js" as Physical
 
 PanelWindow {
@@ -24,24 +26,27 @@ PanelWindow {
     property bool cassetteCutouts: true
     property bool wheelRotationEnabled: false
     property int quarterTurns: 0
-    readonly property bool turned: quarterTurns !== 0
-    readonly property bool sideways: quarterTurns % 2 === 1
-    readonly property real poseWidth: (sideways ? token?.height : token?.width) ?? 0
-    readonly property real poseHeight: (sideways ? token?.width : token?.height) ?? 0
+    property real angleOffset:0
+    readonly property real looseAngle:quarterTurns*90+angleOffset
+    readonly property bool freeAngle:Math.abs(angleOffset)>.001
+    readonly property bool turned:quarterTurns!==0||freeAngle
+    readonly property bool sideways:!freeAngle&&quarterTurns%2===1
+    readonly property var rotatedExtent:RigidRotation.extent(token?.width??0,token?.height??0,looseAngle)
+    readonly property real poseWidth:freeAngle?rotatedExtent.width:((sideways?token?.height:token?.width)??0)
+    readonly property real poseHeight:freeAngle?rotatedExtent.height:((sideways?token?.width:token?.height)??0)
     function rotateLoose(step) {
         if (!wheelRotationEnabled || !token || !parkedOutput || desktopSaveHeld || sourceReturnPending || transferring
                 || receiving || mountedProjection || acceptsSeat || cassetteDepart.running
                 || grip.pressed || mountedPointer.pressed || !step) return false;
-        const next=(quarterTurns+(step>0 ? 1 : 3))%4;
-        const wide=next%2 ? token.height : token.width;
-        const tall=next%2 ? token.width : token.height;
+        const next=RigidRotation.next(looseAngle,step);if(!next)return false;
+        const angle=next.quarterTurns*90+next.offset,b=RigidRotation.extent(token.width,token.height,angle);
+        const wide=b.width,tall=b.height;
         if (wide>parkedOutput.width || tall>parkedOutput.height) return false;
-        const cx=position.x+poseWidth/2, cy=position.y+poseHeight/2;
-        quarterTurns=next;
+        const cx=position.x+poseWidth/2,cy=position.y+poseHeight/2;
+        quarterTurns=next.quarterTurns;angleOffset=next.offset;
         position=Qt.point(Math.max(0,Math.min(parkedOutput.width-wide,cx-wide/2)),
                           Math.max(0,Math.min(parkedOutput.height-tall,cy-tall/2)));
-        poseDragged();
-        return true;
+        poseDragged();return true;
     }
     function rotatedCutout(x,y,w,h) {
         if (quarterTurns===1) return Qt.rect(token.height-y-h,x,h,w);
@@ -138,7 +143,7 @@ PanelWindow {
         resumedOutputProof=reservation.proof;
         parkedOutput=Qt.binding(()=>Quickshell.screens.find(s=>PortableWork.sameOutput(s,window.resumedOutputProof)) ?? null);
         position=reservation.at;
-        quarterTurns=0;
+        quarterTurns=0;angleOffset=0;
         token=reservation.payload;
         return true;
     }
@@ -146,7 +151,7 @@ PanelWindow {
         if (token || desktopResumeHold || !output || !receiptValid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
                 || payload.width > output.width || payload.height > output.height) return false;
         parkedOutput = output;
-        quarterTurns = 0;
+        quarterTurns = 0;angleOffset=0;
         token = payload;
         position = anchor;
         offset = Qt.point(pointer.x-anchor.x,pointer.y-anchor.y);
@@ -178,7 +183,7 @@ PanelWindow {
         downwardDepartureCut = Number.isFinite(downwardCut) && downwardCut>=0 && from ? downwardCut : -1;
         parkedOutput = output;
         position = at;
-        quarterTurns = turns;
+        quarterTurns = turns;angleOffset=0;
         token = payload;
         if (from) {
             departureFrom = from;
@@ -209,7 +214,7 @@ PanelWindow {
         if (token !== expected) return false;
         token = null;
         if (resumedOutputProof) { resumedOutputProof=null; parkedOutput=null; }
-        quarterTurns = 0;
+        quarterTurns = 0;angleOffset=0;
         upwardDepartureCut=-1;
         downwardDepartureCut=-1;
         acceptsSeat = mountedProjection = receiving = false;
@@ -224,7 +229,7 @@ PanelWindow {
         property real inset: 0
         x: Math.ceil(window.pose.x+inset)
         y: Math.floor(window.pose.y+bandY)
-        width: !window.departureClipped && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
+        width: !window.freeAngle && !window.departureClipped && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
             ? Math.max(0,Math.floor(window.pose.width-2*inset)) : 0
         height: width > 0 ? Math.ceil(bandHeight) : 0
         intersection: Intersection.Combine
@@ -240,11 +245,14 @@ PanelWindow {
         }
         x: Math.ceil(window.pose.x+local.x)
         y: Math.ceil(window.pose.y+local.y)
-        width: window.cassetteCutouts ? Math.floor(local.width) : 0
+        width: window.cassetteCutouts && !window.freeAngle ? Math.floor(local.width) : 0
         height: Math.floor(local.height)
         intersection: Intersection.Subtract
     }
+    readonly property bool freeMaskActive:freeAngle&&!!token&&!departureClipped&&!transferring&&!receiving&&(!mountedProjection||grip.pressed)
+    readonly property var freeMaskBands:freeMaskActive?RigidRotation.bands(token.width,token.height,token.scale,looseAngle,cassetteCutouts):[]
     mask: Region {
+        id:tapeMask
         Region {
             x: Math.floor(window.effectiveMountedGrip.x)
             y: Math.floor(window.effectiveMountedGrip.y)
@@ -259,6 +267,18 @@ PanelWindow {
         TapeCutout { originX: 168; originY: 122; span: 4; rise: 4 }
         TapeCutout { originX: 77; originY: 119; span: 6; rise: 6 }
         TapeCutout { originX: 143; originY: 119; span: 6; rise: 6 }
+    }
+
+    Instantiator {
+        model:window.freeMaskBands
+        delegate:Region {
+            required property var modelData
+            x:Math.ceil(window.pose.x+modelData.x);y:Math.floor(window.pose.y+modelData.y)
+            width:modelData.width;height:modelData.height
+            intersection:modelData.subtract?Intersection.Subtract:Intersection.Combine
+        }
+        onObjectAdded:(index,region)=>tapeMask.regions.push(region)
+        onObjectRemoved:(index,region)=>tapeMask.regions=Array.from(tapeMask.regions).filter(other=>other!==region)
     }
 
     MouseArea {
@@ -316,7 +336,7 @@ PanelWindow {
                 height: article.height
                 y: -parent.lowerInset
                 round: false
-                visible: !!window.token && !window.payloadArtwork
+                visible: !!window.token && !window.payloadArtwork && !window.freeAngle
                 elevation: window.transferring || grip.dragged || cassetteDepart.running ? .55 : 0
             }
             Item {
@@ -325,7 +345,11 @@ PanelWindow {
                 // the parked face, drag bounds and mask rotate around it.
                 y: (article.height-height)/2-parent.lowerInset
                 width: window.token?.width ?? 0; height: window.token?.height ?? 0
-                rotation: window.quarterTurns*90
+                rotation: window.looseAngle
+                MediaDeckLooseMediaShadow {
+                    anchors.fill:parent;round:false;visible:window.freeAngle&&!!window.token&&!window.payloadArtwork
+                    elevation:window.transferring||grip.dragged||cassetteDepart.running ? .55 : 0
+                }
                 MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
                 Loader {
                     width:parent.width; height:parent.height
@@ -348,6 +372,7 @@ PanelWindow {
         MouseArea {
             id: grip
             anchors.fill: parent
+            containmentMask:QtObject {function contains(p:point):bool {return !window.freeAngle||!!window.token&&RigidRotation.contains(window.token.width,window.token.height,window.token.scale,window.looseAngle,window.cassetteCutouts,p);}}
             enabled: !window.desktopSaveHeld && !window.sourceReturnPending && !window.departureClipped && !window.transferring && !window.receiving
             acceptedButtons: Qt.LeftButton | (window.sourceReturnEnabled ? Qt.RightButton : Qt.NoButton)
             preventStealing: true

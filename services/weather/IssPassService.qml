@@ -38,10 +38,11 @@ Scope {
         configured
         ? latitudeNumber.toFixed(3) + "|" + longitudeNumber.toFixed(3)
         : ""
-    readonly property bool loading: fetchProcess.running
+    readonly property bool loading: flight.busy || fetchProcess.running
+    readonly property var refreshLifecycle: flight.lifecycle
 
     function refresh() {
-        if (!active || !configured || fetchProcess.running)
+        if (!active || !configured || loading)
             return false;
         inflightKey = currentKey;
         fetchProcess.command = [
@@ -49,6 +50,7 @@ Scope {
             Quickshell.configDir + "/scripts/weather/iss_passes.py",
             String(latitude), String(longitude)
         ];
+        if (!flight.begin()) return false;
         fetchProcess.running = true;
         return true;
     }
@@ -87,10 +89,19 @@ Scope {
         command: []
 
         stdout: StdioCollector {
-            onStreamFinished: iss.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = !iss.configured || iss.currentKey !== iss.inflightKey;
+            if (exitCode === 0 && !stale) iss.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || iss.failed || !iss.ready?"failure":"success");
+
             if (exitCode !== 0 && iss.currentKey === iss.inflightKey) {
                 iss.failed = true;
                 iss.errorText = "ISS PASS REQUEST FAILED";

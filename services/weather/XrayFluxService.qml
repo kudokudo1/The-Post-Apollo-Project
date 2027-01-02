@@ -22,7 +22,8 @@ Scope {
     property date lastUpdated
     property real clockMs: Date.now()
 
-    readonly property bool loading: xrayFetch.running
+    readonly property bool loading: flight.busy || xrayFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
     readonly property bool sampleFresh:
         ready && !failed && sampleTimeMs > 0 &&
         sampleTimeMs <= clockMs + 300000 &&
@@ -32,8 +33,9 @@ Scope {
         "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
 
     function refresh() {
-        if (active && !xrayFetch.running)
-            xrayFetch.running = true;
+        if (!active || loading || !flight.begin()) return false;
+        xrayFetch.running = true;
+        return true;
     }
 
     function parseResponse(rawText) {
@@ -65,9 +67,18 @@ Scope {
         command: ["curl", "-fsSL", "--compressed", "--max-time", "12",
                   xray.endpoint]
         stdout: StdioCollector {
-            onStreamFinished: xray.parseResponse(text)
+            onStreamFinished: flight.receive(text)
         }
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) xray.parseResponse(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || xray.failed || !xray.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 xray.failed = true;
                 xray.errorText = "GOES X-RAY REQUEST FAILED";

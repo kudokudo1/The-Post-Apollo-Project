@@ -896,7 +896,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; repeatLifecycle: scalesService?.refreshLifecycle ?? null; label: "REFRESH"
                     labelPixelSize: 10
                     available: !scalesService.loading
                     onClicked: scalesService.refresh()
@@ -1001,7 +1001,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; repeatLifecycle: solarCycleService?.refreshLifecycle ?? null; label: "REFRESH"
                     labelPixelSize: 10
                     available: !solarCycleService.loading
                     onClicked: solarCycleService.refresh(true)
@@ -1348,7 +1348,7 @@ Rectangle {
                 ActionButton {
                     width: 112
                     height: 30
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; repeatLifecycle: kpForecastService?.refreshLifecycle ?? null; label: "REFRESH"
                     labelPixelSize: 10
                     available: !kpForecastService.loading
                     onClicked: kpForecastService.refresh()
@@ -1729,7 +1729,7 @@ Rectangle {
                     ActionButton {
                         width: 104
                         height: 30
-                        repeatArtwork: true; label: "REFRESH"
+                        repeatArtwork: true; repeatLifecycle: ({phase: solarImage.status===Image.Loading?"running":solarImage.status===Image.Ready?"success":solarImage.status===Image.Error?"failure":"idle",progress:solarImage.status===Image.Loading?solarImage.progress:-1}); label: "REFRESH"
                         labelPixelSize: 10
                         available: !space.solarImageLoading
                         onClicked: space.refreshSolarImage()

@@ -113,10 +113,11 @@ Rectangle {
                 ActionButton {
                     width: 84
                     height: 25
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; repeatLifecycle: ({phase: focusedSuviImage.status===Image.Loading?"running":focusedSuviImage.status===Image.Ready?"success":focusedSuviImage.status===Image.Error?"failure":"idle",progress:focusedSuviImage.status===Image.Loading?focusedSuviImage.progress:-1}); label: "REFRESH"
                     labelPixelSize: 9
                     contentPadding: 1
                     accentColor: Colors.orange
+                    available: !!solarFocus.sourceSpace && focusedSuviImage.status !== Image.Loading
                     onClicked: {
                         if (solarFocus.sourceSpace)
                             solarFocus.sourceSpace.refreshSolarImage();
@@ -449,7 +450,7 @@ Rectangle {
                     width: 70
                     height: 23
                     contentPadding: 1
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; objectName: "cosmosXrayRefresh"; repeatLifecycle: solarFocus.xray?.refreshLifecycle ?? null; label: "REFRESH"
                     labelPixelSize: 9
                     available: !!solarFocus.xray && !solarFocus.xray.loading
                     onClicked: {
@@ -631,7 +632,7 @@ Rectangle {
                         width: 68
                         height: 22
                         contentPadding: 1
-                        repeatArtwork: true; label: "REFRESH"
+                        repeatArtwork: true; repeatLifecycle: solarFocus.flares?.refreshLifecycle ?? null; label: "REFRESH"
                         labelPixelSize: 9
                         available: !!solarFocus.flares && !solarFocus.flares.loading
                         onClicked: {
@@ -726,7 +727,7 @@ Rectangle {
                     width: 65
                     height: 23
                     contentPadding: 1
-                    repeatArtwork: true; label: "REFRESH"
+                    repeatArtwork: true; repeatLifecycle: solarFocus.cycle?.refreshLifecycle ?? null; label: "REFRESH"
                     labelPixelSize: 9
                     available: !!solarFocus.cycle && !solarFocus.cycle.loading
                     onClicked: {

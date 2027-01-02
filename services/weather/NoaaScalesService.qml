@@ -15,13 +15,15 @@ Scope {
     property var current: ScalesPolicy.emptyCurrent()
     property date lastUpdated
 
-    readonly property bool loading: scalesFetch.running
+    readonly property bool loading: flight.busy || scalesFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
     readonly property string endpoint:
         "https://services.swpc.noaa.gov/products/noaa-scales.json"
 
     function refresh() {
-        if (!active || scalesFetch.running)
+        if (!active || loading)
             return false;
+        if (!flight.begin()) return false;
         scalesFetch.running = true;
         return true;
     }
@@ -53,10 +55,19 @@ Scope {
         ]
 
         stdout: StdioCollector {
-            onStreamFinished: scales.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) scales.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || scales.failed || !scales.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 scales.failed = true;
                 scales.errorText = "NOAA SPACE-WEATHER SCALES REQUEST FAILED";

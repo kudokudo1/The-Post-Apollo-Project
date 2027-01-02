@@ -88,6 +88,14 @@ Rectangle {
     }
     // A single explicit refresh button requests the same three existing
     // NOAA owners. No hidden tab dictates which source is refreshed.
+    readonly property var refreshProviders: [xray,flares,cycle].filter(p=>p && p.active!==false)
+    readonly property var terminalRefreshLifecycle: {
+        const phases=refreshProviders.map(p=>p.refreshLifecycle?.phase??"idle");
+        if(!phases.length) return null;
+        const phase=phases.includes("running")?"running":phases.includes("failure")?"failure":
+            phases.includes("cancelled")?"cancelled":phases.every(p=>p==="success")?"success":"idle";
+        return {phase:phase, progress:-1};
+    }
     function updateSource() {
         if (xray && !xray.loading && xray.refresh) xray.refresh();
         if (flares && !flares.loading && flares.refresh) flares.refresh();
@@ -897,10 +905,11 @@ Rectangle {
                         ActionButton {
                             width: 62
                             height: parent.height
-                            repeatArtwork: true; label: "REFRESH"
+                            repeatArtwork: true; repeatLifecycle: sunTerminal.terminalRefreshLifecycle; label: "REFRESH"
                             labelPixelSize: 8
                             contentPadding: 1
                             accentColor: Colors.cyan
+                            available: sunTerminal.refreshProviders.length>0 && !sunTerminal.refreshProviders.some(p=>p.loading)
                             onClicked: sunTerminal.updateSource()
                         }
                     }

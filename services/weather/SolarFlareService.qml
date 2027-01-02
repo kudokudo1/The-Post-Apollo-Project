@@ -18,13 +18,15 @@ Scope {
     property int cPlus24h: 0
     property date lastUpdated
 
-    readonly property bool loading: flareFetch.running
+    readonly property bool loading: flight.busy || flareFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
     readonly property string endpoint:
         "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json"
 
     function refresh() {
-        if (active && !flareFetch.running)
-            flareFetch.running = true;
+        if (!active || loading || !flight.begin()) return false;
+        flareFetch.running = true;
+        return true;
     }
 
     function parseResponse(rawText) {
@@ -52,9 +54,18 @@ Scope {
         command: ["curl", "-fsSL", "--compressed", "--max-time", "12",
                   flareService.endpoint]
         stdout: StdioCollector {
-            onStreamFinished: flareService.parseResponse(text)
+            onStreamFinished: flight.receive(text)
         }
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) flareService.parseResponse(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || flareService.failed || !flareService.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 flareService.failed = true;
                 flareService.errorText = "GOES EVENT REQUEST FAILED";

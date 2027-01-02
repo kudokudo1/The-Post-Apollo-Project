@@ -16,13 +16,15 @@ Scope {
     property var summary: KpForecastPolicy.emptySummary()
     property date lastUpdated
 
-    readonly property bool loading: forecastFetch.running
+    readonly property bool loading: flight.busy || forecastFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
     readonly property string endpoint:
         "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json"
 
     function refresh() {
-        if (!active || forecastFetch.running)
+        if (!active || loading)
             return false;
+        if (!flight.begin()) return false;
         forecastFetch.running = true;
         return true;
     }
@@ -55,10 +57,19 @@ Scope {
         ]
 
         stdout: StdioCollector {
-            onStreamFinished: forecast.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) forecast.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || forecast.failed || !forecast.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 forecast.failed = true;
                 forecast.errorText = "NOAA PLANETARY K FORECAST REQUEST FAILED";

@@ -18,7 +18,8 @@ Scope {
     property date lastUpdated
     property string loadedMonth: ""
 
-    readonly property bool loading: predictionFetch.running
+    readonly property bool loading: flight.busy || predictionFetch.running
+    readonly property var refreshLifecycle: flight.lifecycle
     readonly property string currentMonth:
         SolarCyclePolicy.monthKeyFromMs(Date.now())
     readonly property string endpoint:
@@ -26,11 +27,12 @@ Scope {
 
     function refresh(force) {
         const month = SolarCyclePolicy.monthKeyFromMs(Date.now());
-        if (!active || predictionFetch.running || month === "")
+        if (!active || loading || month === "")
             return false;
         if (!force && ready && loadedMonth === month)
             return false;
 
+        if (!flight.begin()) return false;
         predictionFetch.running = true;
         return true;
     }
@@ -65,10 +67,19 @@ Scope {
         ]
 
         stdout: StdioCollector {
-            onStreamFinished: cycle.accept(text)
+            onStreamFinished: flight.receive(text)
         }
 
-        onExited: function(exitCode, exitStatus) {
+        onExited: function(exitCode, exitStatus) { flight.exit(exitCode) }
+    }
+
+    WeatherReadFlight {
+        id: flight
+        onReceived: function(raw,exitCode) {
+            const stale = false;
+            if (exitCode === 0 && !stale) cycle.accept(raw);
+            flight.finish(stale?"cancelled":exitCode!==0 || cycle.failed || !cycle.ready?"failure":"success");
+
             if (exitCode !== 0) {
                 cycle.failed = true;
                 cycle.errorText = "NOAA SOLAR-CYCLE REQUEST FAILED";

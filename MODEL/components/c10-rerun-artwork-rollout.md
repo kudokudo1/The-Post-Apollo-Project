@@ -19,3 +19,17 @@ Remaining separately implemented Git queue/thread, changed-file inspection and r
 The Git project map, PR queue/thread refresh, workflow refresh in GitW, changed-file reload and Run Inspector now reuse the same artwork within their existing button faces. The queue's actual busy and completion overlays and labels remain unchanged; the static C10 is shown only when idle. Hospital's prior compact reverse-arrow repeat actions adopt C10 only while the label denotes Refresh; the textual busy labels are retained. Social organization refresh-role buttons distinguish actual REFRESH/RELOAD from RESTORE and VALIDATE (which keep their labels), and the adjacent direct local file/link readers use the same static artwork.
 
 Explicitly retained: Finance's initial local storage load (not an ordinary readback), Universal Sign-In/verified host context and Telegram session rechecks (trust/authority-specific meaning), Phone readiness, Hospital PX attach capability check, status-bearing CPU++ workflow-catalog reload, and the distinct process-restart/Time sync-options affordances. Existing Camera retry Zoom and Weather retry-news already use ResetButton; CPU++ mouse endpoints and hardware inventory use actual LoadingActionButton. Hi-Fi's internal media controls do not expose a labeled generic Refresh/Rescan: disc exchange, player navigation and eject are physical operations, not repeats. No new access, background request or playback action is created by this pass.
+
+
+## Exact owner lifecycle projection
+
+`repeatLifecycle` is an optional visual-only property on existing ActionButton
+repeatArtwork, ModeButton/TimeActionButton resetArtwork, and ReloadButton. Null
+preserves static C10. An actual owner may bind an existing `{phase, progress}`
+projection or instantiate `RepeatOperationLifecycle`: begin only after an
+operation is admitted, advance only with measured progress, and complete only
+with an exact matching token and verified success, failure or cancellation.
+Unknown progress is -1. Duplicate begin and stale terminal tokens are refused.
+The helper schedules no work, changes no action/availability, and grants no
+authority. Existing LoadingActionButton/ReloadButton phase bindings continue
+to work. Owner-specific queued/admission/terminal evidence remains mandatory.

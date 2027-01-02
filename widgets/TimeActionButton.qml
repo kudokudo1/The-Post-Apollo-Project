@@ -17,6 +17,9 @@ ActionButton {
         active:timeAction.resetArtwork
         sourceComponent:ResetActionContent {
             caption: timeAction.label
+            repeatLifecycle: timeAction.repeatLifecycle
+            failureInk: timeAction.hovered || timeAction.pressed || timeAction.effectiveSelected
+                ? timeAction.foregroundColor : Colors.red
             captionPixelSize:timeAction.labelPixelSize
             ink:timeAction.foregroundColor
             glowEnabled:timeAction.available && timeAction.enabled && timeAction.contentGlowEnabled && !timeAction.pressed

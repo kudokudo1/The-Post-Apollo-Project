@@ -32,7 +32,22 @@ assert 'root.observationPhase === "unavailable" ? "failure" : "idle"' in menu
 assert "available: root.observationSupported && root.ownerControlsActive && !root.observationBusy" in menu
 for name in ("ProjectorW.qml", "PrismW.qml"):
     assert 'observationPhase: root.outputObserver ? root.outputObserver.status : "idle"' in read("widgets/"+name)
-assert "LoadingOuroboros" not in read("components/ResetActionContent.qml")
-assert "property bool loadingArtworkEnabled: false" in read("components/ReloadButton.qml")
+# The same content can opt into a genuine repeat receipt; ordinary Reset
+# remains static unless the owner explicitly supplies the lifecycle.
+content = read("components/ResetActionContent.qml")
+assert "property var repeatLifecycle: null" in content
+assert "visible: !root.repeatLifecycle" in content
+assert "active:!!root.repeatLifecycle" in content
+assert 'phase:root.repeatLifecycle?.phase ?? "idle"' in content
+assert "progress:root.repeatLifecycle?.progress ?? -1" in content
+assert not re.search(r'\bon(?:LeftClicked|Clicked|Triggered)\s*:', content)
+for control in ("ActionButton.qml", "ModeButton.qml"):
+    assert "property var repeatLifecycle: null" in read("components/"+control)
+assert "property bool loadingArtworkEnabled: !!repeatLifecycle" in read("components/ReloadButton.qml")
+assert 'property string loadingPhase: repeatLifecycle?.phase ?? "idle"' in read("components/ReloadButton.qml")
+assert "property real loadingProgress: repeatLifecycle?.progress ?? -1" in read("components/ReloadButton.qml")
+receipt = read("components/RepeatOperationLifecycle.qml")
+assert "if (busy) return null;" in receipt and "exact!==activeTicket" in receipt
+assert "Timer" not in receipt and "Process" not in receipt
 assert "active: reloadButton.loadingArtworkEnabled" in read("components/ReloadButton.qml")
 print("Exact C10 silhouette and read-only loading owner contracts PASS")

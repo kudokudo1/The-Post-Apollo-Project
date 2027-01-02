@@ -19,9 +19,9 @@ ActionButton {
     // a separate legacy symbol remains for specialized navigation/restart.
     // Only an owner with explicit evidence may opt into a loading snake.
     property bool rerunArtworkEnabled: true
-    property bool loadingArtworkEnabled: false
-    property string loadingPhase: "idle"
-    property real loadingProgress: -1
+    property bool loadingArtworkEnabled: !!repeatLifecycle
+    property string loadingPhase: repeatLifecycle?.phase ?? "idle"
+    property real loadingProgress: repeatLifecycle?.progress ?? -1
     showLabel: !loadingArtworkEnabled && !rerunArtworkEnabled && label.length>0
     contentGlowSource: loadingArtworkEnabled ? contentItem
         : rerunArtworkEnabled ? staticSnake.item : labelItem
@@ -136,6 +136,7 @@ ActionButton {
             objectName: "managedReloadLoadingArtwork"
             phase: reloadButton.loadingPhase
             progress: reloadButton.loadingProgress
+            reducedMotion: !!reloadButton.repeatLifecycle?.reducedMotion
             ink: reloadButton.foregroundColor
             failureInk: reloadButton.hovered || reloadButton.pressed || reloadButton.effectiveSelected
                 ? reloadButton.foregroundColor : Colors.red

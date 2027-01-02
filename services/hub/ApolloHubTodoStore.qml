@@ -101,10 +101,6 @@ Scope {
     readonly property bool reloadAvailable: legacyAllowedR3p7
         && storageState!=="saving" && storageState!=="loading"
     property var reloadLifecycle: ({phase:"idle",progress:-1,request:0})
-    function finishReloadRead(phase) {
-        if (reloadLifecycle.phase==="running")
-            reloadLifecycle={phase:phase,progress:-1,request:reloadLifecycle.request};
-    }
     property string errorCode: ""
     property var document: TodoPolicy.emptyDocument()
     property var pendingDocument: null
@@ -195,13 +191,15 @@ Scope {
             storageState = result.reason === "UNSUPPORTED_VERSION"
                          ? "unsupported" : "error";
             errorCode = result.reason;
-            finishReloadRead("failure");
+            if (reloadLifecycle.phase==="running")
+                reloadLifecycle={phase:"failure",progress:-1,request:reloadLifecycle.request};
             return;
         }
         document = result.document;
         storageState = document.tasks.length ? "ready" : "empty";
         errorCode = "";
-        finishReloadRead("success");
+        if (reloadLifecycle.phase==="running")
+            reloadLifecycle={phase:"success",progress:-1,request:reloadLifecycle.request};
     }
 
     function reloadFromDisk() {
@@ -320,11 +318,13 @@ Scope {
                 todo.document = TodoPolicy.emptyDocument();
                 todo.storageState = "empty";
                 todo.errorCode = "";
-                todo.finishReloadRead("success");
+                if (todo.reloadLifecycle.phase==="running")
+                    todo.reloadLifecycle={phase:"success",progress:-1,request:todo.reloadLifecycle.request};
             } else {
                 todo.storageState = "error";
                 todo.errorCode = "FILE_LOAD_FAILED";
-                todo.finishReloadRead("failure");
+                if (todo.reloadLifecycle.phase==="running")
+                    todo.reloadLifecycle={phase:"failure",progress:-1,request:todo.reloadLifecycle.request};
             }
         }
         onSaved: {

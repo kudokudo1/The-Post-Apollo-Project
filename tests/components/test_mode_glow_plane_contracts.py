@@ -62,6 +62,9 @@ assert plane.count("id: defaultContentHost") == 1
 assert mode[:start].count("TextHashGlow {") == 0
 assert mode[end:].count("TextHashGlow {") == 0
 assert "z: 0" in plane
-assert "scale:" in cpu and "customPrimaryGlowSource:" in cpu and "sampledPrimaryActive ? textModeIcon : null" in cpu
+assert "scale:" in cpu and "customPrimaryGlowSource:" in cpu
+assert 'customPrimaryGlowSource:\n                        sampledPrimaryActive\n                        ? (modelData.kind === "system" ? systemModeArtwork : textModeIcon)\n                        : null' in cpu
+assert "primaryGlowHost: modeIconSlot" in cpu and "labelGlowHost: modeCaptionSlot" in cpu
+assert "sampledCaptionActive ? modeCaption : null" in cpu
 assert "TextHashGlow {" not in cpu[cpu.index("id: modeButton"):cpu.index("// TWO-BODY MONITOR ADAPTER")]
 print("ModeButton independent glow plane contracts: PASS")

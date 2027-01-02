@@ -6,7 +6,7 @@ qml = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 mode = qml[qml.index("id: modeButton\n"):qml.index("// TWO-BODY MONITOR ADAPTER")]
 assert "ModeButton {" in qml[:qml.index("id: modeButton\n")]
 for token in (
-    "customArtwork: true", "sampledPrimaryActive ? textModeIcon : null",
+    "customArtwork: true", 'customPrimaryGlowSource:\n                        sampledPrimaryActive\n                        ? (modelData.kind === "system" ? systemModeArtwork : textModeIcon)\n                        : null' ,
     "sampledCaptionActive ? modeCaption : null",
     'sampledPrimaryActive && modelData.kind !== "thermal"',
     "id: modeIconSlot", "id: modeCaptionSlot",

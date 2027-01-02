@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -8,6 +9,12 @@ Scope {
     property var specialists: []
     property bool loaded: false
     property bool probing: false
+    property bool probeRetiring:false
+    readonly property bool refreshAvailable: loaded && !probing && !probeRetiring && !probeProcess.running
+    readonly property alias refreshLifecycle: probeLife
+    property string probeScope:""
+    RepeatOperationLifecycle {id:probeLife}
+    function currentProbeScope(){return JSON.stringify(specialists.map(row=>[String(row.id||""),String(row.command||"")]));}
     property string lastError: ""
     property string lastRefreshedAt: ""
 
@@ -192,10 +199,13 @@ Scope {
     }
 
     function refreshPresence() {
-        if (probing || !loaded)
+        if (!refreshAvailable)
             return false;
 
+        probeScope=currentProbeScope();
+        probeLife.begin(probeScope);
         if (specialists.length === 0) {
+            probeLife.complete(probeLife.ticket,lastError?"failure":"success");
             lastRefreshedAt = new Date().toLocaleString();
             presenceRefreshed();
             return true;
@@ -244,22 +254,27 @@ Scope {
     }
 
     function maybeFinishProbe() {
-        if (!probing || !exitSeen || !stdoutSeen || !stderrSeen)
-            return;
+        if(!exitSeen || !stdoutSeen || !stderrSeen)return;
+        if(probeRetiring){probeRetiring=false;return;}
+        if(!probing)return;
 
         probing = false;
         probeWatchdog.stop();
+        const exact=probeLife.ticket;
+        if(!exact)return;
+        if(exact.scope!==currentProbeScope()){probeLife.invalidate(exact);return;}
 
-        if (exitCode !== 0) {
+        if (exitCode !== 0 || String(stderrText).trim()) {
             lastError = String(
                 stderrText
                 || stdoutText
                 || ("SPECIALIST PROBE EXIT " + exitCode)
             ).trim();
+            probeLife.complete(exact,"failure");
             return;
         }
 
-        const presenceById = {};
+        const presenceById = Object.create(null);
         const rows = String(stdoutText || "").split(/\r?\n/);
 
         for (let i = 0; i < rows.length; ++i) {
@@ -271,8 +286,10 @@ Scope {
             const parts = line.split("\t");
             const id = String(parts[0] || "").trim();
 
-            if (!id)
-                continue;
+            if(!id || Object.prototype.hasOwnProperty.call(presenceById,id)
+                    || !["READY","OFFLINE","UNKNOWN"].includes(String(parts[1]||"").trim())){
+                lastError="SPECIALIST PROBE INVALID ROW";probeLife.complete(exact,"failure");return;
+            }
 
             presenceById[id] = {
                 presence: String(parts[1] || "UNKNOWN").trim(),
@@ -280,6 +297,10 @@ Scope {
             };
         }
 
+        if (Object.keys(presenceById).length !== specialists.length
+                || specialists.some(row=>!Object.prototype.hasOwnProperty.call(presenceById,String(row.id||"")))) {
+            lastError="SPECIALIST PROBE INCOMPLETE";probeLife.complete(exact,"failure");return;
+        }
         const stamp = new Date().toLocaleString();
 
         specialists = specialists.map(function(record) {
@@ -300,6 +321,7 @@ Scope {
 
         lastRefreshedAt = stamp;
         lastError = "";
+        probeLife.complete(exact,"success");
         presenceRefreshed();
     }
 
@@ -334,7 +356,7 @@ Scope {
         }
 
         onExited: function(code, exitStatus) {
-            root.exitCode = Number(code);
+            root.exitCode = Number(exitStatus)===0?Number(code):-1;
             root.exitSeen = true;
             root.maybeFinishProbe();
         }
@@ -350,6 +372,8 @@ Scope {
             if (!root.probing)
                 return;
 
+            root.probeRetiring=probeProcess.running||root.exitSeen||root.stdoutSeen||root.stderrSeen;
+            probeLife.complete(probeLife.ticket,"failure");
             root.probing = false;
             root.lastError = "SPECIALIST PRESENCE PROBE TIMEOUT";
 

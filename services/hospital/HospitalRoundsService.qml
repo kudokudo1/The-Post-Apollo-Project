@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.components
 
 Scope {
     id: roundsService
@@ -22,6 +23,14 @@ Scope {
     property var floorService: null
 
     property bool running: false
+    readonly property alias refreshLifecycle: roundLife
+    property int verifiedFloors: 0
+    RepeatOperationLifecycle {id:roundLife}
+    function recordVerifiedFloor() {
+        verifiedFloors++;
+        if(roundLife.busy && scanQueue.length>0)
+            roundLife.advance(roundLife.ticket,verifiedFloors/scanQueue.length);
+    }
     property bool available: false
     property string lastError: ""
     property string lastRefreshedAt: ""
@@ -54,6 +63,7 @@ Scope {
 
     Connections {
         target: auditProbeA
+        function onRetiringAuditChanged(){if(!auditProbeA.retiringAudit)Qt.callLater(roundsService.scanNext);}
         function onRunningChanged() {
             if (!auditProbeA.running)
                 Qt.callLater(function() { roundsService.finishSlot(0); });
@@ -61,6 +71,7 @@ Scope {
     }
     Connections {
         target: auditProbeB
+        function onRetiringAuditChanged(){if(!auditProbeB.retiringAudit)Qt.callLater(roundsService.scanNext);}
         function onRunningChanged() {
             if (!auditProbeB.running)
                 Qt.callLater(function() { roundsService.finishSlot(1); });
@@ -68,6 +79,7 @@ Scope {
     }
     Connections {
         target: auditProbeC
+        function onRetiringAuditChanged(){if(!auditProbeC.retiringAudit)Qt.callLater(roundsService.scanNext);}
         function onRunningChanged() {
             if (!auditProbeC.running)
                 Qt.callLater(function() { roundsService.finishSlot(2); });
@@ -195,6 +207,9 @@ Scope {
             return false;
         }
 
+        verifiedFloors=0;
+        roundLife.begin(scanQueue);
+        roundLife.advance(roundLife.ticket,0);
         running = true;
         scanNext();
         return true;
@@ -214,7 +229,7 @@ Scope {
         let active = Object.assign({}, inFlightFloors);
 
         for (let slot = 0; slot < probes.length; ++slot) {
-            if (active[String(slot)])
+            if (active[String(slot)] || probes[slot].retiringAudit)
                 continue;
 
             while (scanIndex + 1 < scanQueue.length) {
@@ -238,6 +253,7 @@ Scope {
                     });
                     floors = localFloors;
                     completedFloors += 1;
+                    recordVerifiedFloor();
                     continue;
                 }
 
@@ -247,6 +263,7 @@ Scope {
                 probe.repository = String(floor.repository || "");
                 probe.resetResult();
                 probe.runAudit(true);
+                if(!probe.running)Qt.callLater(function(){roundsService.finishSlot(slot);});
                 break;
             }
         }
@@ -288,6 +305,7 @@ Scope {
             floors = failedFloors;
         } else {
             captureCurrentFloor(floor, probe);
+            recordVerifiedFloor();
         }
 
         completedFloors += 1;
@@ -405,6 +423,7 @@ Scope {
               + " UNAVAILABLE"
             : "";
 
+        roundLife.complete(roundLife.ticket,failures.length?"failure":"success");
         refreshed();
     }
 

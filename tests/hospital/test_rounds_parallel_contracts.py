@@ -49,7 +49,8 @@ const ctx = {
         floorIndex:i, bedCount:0
     })),
     scanIndex: -1, completedFloors: 0, inFlightFloors: {},
-    floors: [], rooms: [], running: true, finished:0,
+    floors: [], rooms: [], running: true, finished:0, verified:0,
+    recordVerifiedFloor(){ctx.verified++;},
     auditors(){return probes;},
     Qt:{callLater(fn){queue.push(fn);}},
     rebuildMetrics(){},
@@ -78,7 +79,7 @@ while (ctx.running && count++<100){
     while(queue.length)queue.shift()();
 }
 if(ctx.running || ctx.finished!==1 || ctx.completedFloors!==8 ||
-   ctx.floors.length!==8 || maxConcurrent!==3)
+   ctx.floors.length!==8 || ctx.verified!==7 || maxConcurrent!==3)
     throw Error(JSON.stringify({running:ctx.running,done:ctx.completedFloors,
         floors:ctx.floors,maximum:maxConcurrent,finish:ctx.finished,active:ctx.inFlightFloors,next:ctx.scanIndex,queued:queue.length,loops:count}));
 const seen=new Set(ctx.floors.map(f=>f.floorId));

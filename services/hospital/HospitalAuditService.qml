@@ -27,6 +27,7 @@ Scope {
     property string snapshotFloorKey: ""
 
     property bool running: false
+    property bool retiringAudit: false
     property bool quietRun: false
     readonly property bool visibleRunning: running && !quietRun
     property bool available: false
@@ -73,7 +74,7 @@ Scope {
     }
 
     function runAudit(quiet) {
-        if (running)
+        if (running || retiringAudit || auditProcess.running)
             return;
 
         quietRun = Boolean(quiet);
@@ -122,6 +123,13 @@ Scope {
             throw new Error("EMPTY AUDIT RESPONSE");
 
         const data = JSON.parse(raw);
+        if (!data || data.requested !== inFlightRepository || !data.repository || !data.status
+                || !data.workflows || !Number.isSafeInteger(data.workflows.count)
+                || !Array.isArray(data.workflows.items) || data.workflows.count !== data.workflows.items.length
+                || !data.runs || !Number.isSafeInteger(data.runs.count)
+                || !data.rooms || !Array.isArray(data.rooms.items)
+                || data.rooms.count !== data.rooms.items.length)
+            throw new Error("AUDIT RECEIPT INCOMPLETE OR FOREIGN");
 
         status = String(data.status || "UNKNOWN").toUpperCase();
         defaultBranch = String(data.default_branch || "");
@@ -202,8 +210,9 @@ Scope {
     }
 
     function maybeFinish() {
-        if (!running || !exitSeen || !stdoutSeen || !stderrSeen)
-            return;
+        if (!exitSeen || !stdoutSeen || !stderrSeen) return;
+        if (retiringAudit) {retiringAudit=false;return;}
+        if (!running)return;
 
         traceSubprocessLag("complete:begin", stdoutText.length);
         const wasQuiet = quietRun;
@@ -222,7 +231,7 @@ Scope {
             return;
         }
 
-        if (exitCode !== 0) {
+        if (exitCode !== 0 || String(stderrText).trim()) {
             available = false;
             lastError = String(stderrText || stdoutText || ("PX AUDIT EXIT " + exitCode)).trim();
             return;
@@ -283,7 +292,7 @@ Scope {
 
         onExited: function(code, exitStatus) {
             auditService.traceSubprocessLag("exit:begin", 0);
-            auditService.exitCode = Number(code);
+            auditService.exitCode = Number(exitStatus) === 0 ? Number(code) : -1;
             auditService.exitSeen = true;
             auditService.maybeFinish();
             auditService.traceSubprocessLag("exit:end", 0);
@@ -299,6 +308,7 @@ Scope {
             if (!auditService.running)
                 return;
 
+            auditService.retiringAudit = auditProcess.running || auditService.exitSeen || auditService.stdoutSeen || auditService.stderrSeen;
             auditService.running = false;
             auditService.quietRun = false;
             auditService.available = false;

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import "../components"
 import "../components/DaggerGlyph.js" as DaggerGlyph
 import "../components/OpenPresentationPolicy.js" as OpenPresentation
@@ -619,6 +620,7 @@ FocusScope {
         property bool openKey: false
         property bool cancelKey: false
         property bool retryKey: false
+        property string loadingPhase: "idle"
         property int engravingSize: 12
         property real engravingRotation: 0
         property real engravingCenterOffsetX: 0
@@ -678,15 +680,36 @@ FocusScope {
                 Loader {
                     anchors.fill:parent
                     active:key.retryKey
-                    opacity:key.available ? .94 : .68
-                    sourceComponent:ResetActionContent {
+                    opacity:key.available || key.loadingPhase==="running" ? .94 : .68
+                    sourceComponent:Item {
+                        id: loadingCap
                         objectName:key.objectName+"RetryArtwork"
-                        caption:key.accessibleLabel
-                        compactIconOnly:true
-                        ink:engravedButton.pressed?Colors.magenta:retryHover.hovered?Colors.orange:key.accentColor
-                        glowEnabled:key.available&&!engravedButton.pressed
-                        showToolTip:key.available&&retryHover.hovered&&!engravedButton.pressed
-                        tooltipText:key.accessibleLabel
+                        readonly property bool compactIconOnly:true
+                        readonly property Item artworkItem: glyph
+                        readonly property color ink:engravedButton.pressed?Colors.magenta:retryHover.hovered?Colors.orange:key.accentColor
+                        readonly property bool glowEnabled:key.available&&!engravedButton.pressed
+                        readonly property bool showToolTip:key.available&&retryHover.hovered&&!engravedButton.pressed
+                        readonly property string tooltipText:key.accessibleLabel
+                        Controls.ToolTip.visible:showToolTip&&visible
+                        Controls.ToolTip.delay:500
+                        Controls.ToolTip.text:tooltipText
+                        LoadingOuroboros {
+                            id:glyph
+                            objectName:key.objectName+"LoadingArtwork"
+                            anchors.centerIn:parent
+                            width:Math.max(0,Math.min(parent.width-4,parent.height-4,24))
+                            height:width
+                            phase:key.loadingPhase
+                            ink:loadingCap.ink
+                            failureInk:engravedButton.pressed||retryHover.hovered ? loadingCap.ink : Colors.red
+                        }
+                        ArtworkHashGlow {
+                            anchors.fill:glyph
+                            safeSource:glyph
+                            requestedVisible:loadingCap.visible&&loadingCap.glowEnabled
+                            stateOpacity:requestedVisible?1:0
+                            z:-1
+                        }
                     }
                 }
             ]
@@ -765,8 +788,12 @@ FocusScope {
         id: legend
         property string text: ""
         property int alignment: Text.AlignRight
-        readonly property int fittedPixelSize: largerLegend.advanceWidth <= width ? root.readable(13) : root.readable(11)
-        readonly property bool fittedBold: compactLegend.advanceWidth <= width
+        property string loadingPhase: "idle"
+        property real loadingProgress: -1
+        readonly property bool showLoading: loadingPhase !== "idle" && width >= 16
+        readonly property real loadingInset: showLoading ? Math.min(height,20)+3 : 0
+        readonly property int fittedPixelSize: largerLegend.advanceWidth <= width-loadingInset ? root.readable(13) : root.readable(11)
+        readonly property bool fittedBold: compactLegend.advanceWidth <= width-loadingInset
         implicitHeight: root.readable(17)
         Layout.minimumWidth: 0
         TextMetrics {
@@ -783,9 +810,24 @@ FocusScope {
             font.pixelSize: root.readable(11)
             font.bold: true
         }
+        Loader {
+            anchors.left:parent.left
+            anchors.verticalCenter:parent.verticalCenter
+            width:Math.min(parent.height,20)
+            height:width
+            active:legend.showLoading
+            visible:active
+            sourceComponent:LoadingOuroboros {
+                objectName:legend.objectName+"Loading"
+                phase:legend.loadingPhase
+                progress:legend.loadingProgress
+                ink:Colors.yellow
+            }
+        }
         // No illuminated ink: the offset material lip shapes the recess.
         GohuText {
             anchors.fill: parent
+            anchors.leftMargin: legend.loadingInset
             anchors.topMargin: 1
             text: legend.text
             textFormat: Text.PlainText
@@ -799,6 +841,7 @@ FocusScope {
         }
         GohuText {
             anchors.fill: parent
+            anchors.leftMargin: legend.loadingInset
             text: legend.text
             textFormat: Text.PlainText
             color: root.material.recess
@@ -911,6 +954,12 @@ FocusScope {
                     }
                     HardwareKey { label: "RESCAN"; accentColor: Colors.cyan
                         retryKey: true
+                        // Existing readback, not a simulated progress clock. A
+                        // stale browse receipt cannot complete another location.
+                        loadingPhase: root.scanning ? "running"
+                            : root.fileProvider.scanError && root.fileProvider.scanActiveDir===root.currentPath ? "failure"
+                            : !root.fileProvider.scanError && !!root.currentPath
+                                && root.fileProvider.browseRowsDirectory===root.currentPath ? "success" : "idle"
                         accessibleLabel: root.fileProvider.scanError ? "Retry reading current location" : "Refresh current location"
                         objectName: "shelfRefresh"
                         available: !root.scanning
@@ -954,8 +1003,11 @@ FocusScope {
                         onTriggered:root.measureRowsNow(false)
                     }
                     EngravedStatus {
+                        objectName:"credenzaMeasurementStatus"
                         Layout.fillWidth:true
                         alignment:Text.AlignLeft
+                        loadingPhase:folderMeter.manualPresentationPhase
+                        loadingProgress:folderMeter.manualPresentationProgress
                         text:folderMeter.notice || (root.fileFilter ? root.rows.length+" MATCHES" : "")
                     }
                 }

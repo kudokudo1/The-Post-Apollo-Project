@@ -588,6 +588,7 @@ Item {
                 AngelActionButton {
                     width: Math.max(20, (parent.width - parent.spacing * 2) / 3)
                     height: parent.height
+                    objectName: "angelRecoveryCheckDisk"
                     label: "CHECK DISK"
                     labelPixelSize: 8
                     accentColor: Colors.cyan
@@ -596,11 +597,30 @@ Item {
                     onLeftClicked: AngelObservationsStore.checkRecoveryFromDisk()
                 }
                 AngelActionButton {
+                    id: recoveryRetryButton
+                    objectName: "angelRecoveryRetryButton"
                     width: Math.max(20, (parent.width - parent.spacing * 2) / 3)
                     height: parent.height
                     label: AngelObservationsStore.noteDraftDisposition === "already-saved"
                            ? "CLEAR" : "RETRY"
                     labelPixelSize: 8
+                    // Only a genuinely recoverable draft is a Retry. CLEAR and
+                    // conflict/unverified text retain the original presentation.
+                    readonly property bool retryArtwork: AngelObservationsStore.noteDraftDisposition === "recoverable"
+                    showLabel: !retryArtwork
+                    Accessible.name: label
+                    contentGlowEnabled: !retryArtwork
+                    Loader {
+                        anchors.fill: parent
+                        active: recoveryRetryButton.retryArtwork
+                        sourceComponent: ResetActionContent {
+                            caption: recoveryRetryButton.label
+                            captionPixelSize: recoveryRetryButton.labelPixelSize
+                            ink: recoveryRetryButton.foregroundColor
+                            glowEnabled: recoveryRetryButton.available && !recoveryRetryButton.pressed
+                            showToolTip: recoveryRetryButton.hovered
+                        }
+                    }
                     accentColor: Colors.orange
                     available: AngelObservationsStore.writePhase === ""
                                && AngelObservationsStore.recoveryDiskChecked

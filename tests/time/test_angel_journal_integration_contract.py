@@ -46,6 +46,23 @@ class AngelJournalContracts(unittest.TestCase):
             self.assertNotIn('cardRotation:', button)
             self.assertNotIn('saved:', button)
 
+    def test_recovery_retry_uses_c10_only_for_recoverable_draft(self):
+        button = PANE.split('id: recoveryRetryButton', 1)[1].split(
+            'label: pane.reviewingDraft ?', 1)[0]
+        for marker in (
+            'AngelObservationsStore.noteDraftDisposition === "recoverable"',
+            'showLabel: !retryArtwork', 'contentGlowEnabled: !retryArtwork',
+            'active: recoveryRetryButton.retryArtwork', 'sourceComponent: ResetActionContent',
+            'Accessible.name: label', '? "CLEAR" : "RETRY"',
+            'available: AngelObservationsStore.writePhase === ""',
+            '&& AngelObservationsStore.recoveryDiskChecked',
+            '&& AngelObservationsStore.draftState === "ready"',
+            '|| AngelObservationsStore.noteDraftDisposition === "already-saved")',
+            'AngelObservationsStore.clearVerifiedDraft();', 'pane.retryDraft();',
+        ):
+            self.assertIn(marker, button)
+        self.assertNotIn('onTriggered:', button)
+
     def test_one_native_writer_and_disjoint_notes_tasks_weather(self):
         self.assertIn("singleton AngelObservationsStore 1.0 AngelObservationsStore.qml", MODULE)
         self.assertIn("singleton TimeSettings 1.0 TimeSettings.qml", MODULE)

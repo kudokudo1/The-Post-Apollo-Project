@@ -5417,8 +5417,9 @@ PanelWindow {
                                 labelTextFormatter: TimePunctuation.plain
                             }
 
-                            ActionButton {
+                            ResetButton {
                                 id: stopwatchSecondaryButton
+                                resetArtworkEnabled: !timew.stopwatchRunning
                                 width: (stopwatchActions.width
                                         - stopwatchActions.spacing) / 2
                                 height: parent.height

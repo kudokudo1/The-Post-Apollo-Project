@@ -212,7 +212,7 @@ Item {
                 softGlowEnabled: false
                 onLeftClicked: audioMini.applyVolume()
             }
-            ActionButton {
+            ResetButton {
                 width: Math.max(1, (parent.width - parent.spacing) / 2)
                 height: parent.height
                 label: "RESET DRAFT"

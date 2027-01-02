@@ -188,7 +188,7 @@ Item {
                             color: Colors.white; font.pixelSize: 10
                             verticalAlignment: Text.AlignVCenter
                         }
-                        ModeButton {
+                        ModeButton {resetArtwork:true;
                             objectName: "creationStationTextureReset"
                             width: 66; height: parent.height
                             textOnly: true; bordered: false; labelText: "Reset"; labelFontSize: 10

@@ -200,7 +200,7 @@ SectionFrame {
                 Keys.onReturnPressed:pane.updateFormat({dividerVisible:!selected})
                 Keys.onSpacePressed:pane.updateFormat({dividerVisible:!selected})
             }
-            ModeButton {
+            ModeButton {resetArtwork:true;
                 objectName:"creationStationFormatReset"
                 width:(parent.width-parent.spacing)/2;height:parent.height
                 textOnly:true;bordered:false;labelFontSize:10;labelText:"Reset Format"

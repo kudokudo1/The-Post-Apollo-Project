@@ -309,7 +309,7 @@ Rectangle {
             accentColor:Colors.orange
             onClicked:annualPane.fitWheel()
         }
-        ActionButton {
+        ResetButton {
             width:48;height:24;label:"RESET"
             labelPixelSize:9
             accentColor:Colors.orange

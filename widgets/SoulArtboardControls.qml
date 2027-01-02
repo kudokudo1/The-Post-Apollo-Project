@@ -232,7 +232,7 @@ Item{
             SoulSettingsModeButton{objectName:"soulArtboardCenter";width:parent.width;height:24;textOnly:true;labelFontSize:9;labelText:"CENTER SELECTED";enabled:!!panel.doc.selectedBoard;onTriggered:panel.canvas.centerSelected()}
             SoulMenuHashText{width:parent.width;text:panel.doc.notice;font.pixelSize:9;color:Colors.orange;wrapMode:Text.Wrap}
             SoulMenuHashText{width:parent.width;text:"OPEN CANVASES // "+panel.doc.openBoardIds.length;color:Colors.yellow;font.pixelSize:10}
-            SoulSettingsModeButton{
+            SoulSettingsModeButton{resetArtwork:true;
                 objectName:"soulArtboardResetNumber";width:parent.width;height:24;textOnly:true;labelFontSize:9
                 labelText:"RESET NUMBER";Accessible.name:"Reset next default Canvas name; retain every document and identity"
                 onTriggered:panel.doc.resetCanvasNumber()

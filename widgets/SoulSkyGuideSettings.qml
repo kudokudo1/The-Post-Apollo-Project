@@ -125,7 +125,7 @@ Column{
     Row{
         width:parent.width;height:24;spacing:2;visible:!panel.draftOnly&&["fixed","live"].includes(panel.current?.mode)
         ModeButton{objectName:"soulSkyIssToggle";width:Math.max(0,parent.width-76);height:24;textOnly:true;labelText:"ISS TRACKER";labelFontSize:10;selected:panel.doc.selectedBoard?.skyIss===true;onTriggered:panel.doc.setSkyIss(!selected)}
-        ModeButton{objectName:"soulSkyIssRetry";width:74;height:24;textOnly:true;labelText:"RETRY GP";labelFontSize:9;enabled:panel.doc.selectedBoard?.skyIss===true;onTriggered:panel.doc.requestIssRetry()}
+        ModeButton{resetArtwork:true;objectName:"soulSkyIssRetry";width:74;height:24;textOnly:true;labelText:"RETRY GP";labelFontSize:9;enabled:panel.doc.selectedBoard?.skyIss===true;onTriggered:panel.doc.requestIssRetry()}
     }
     Row{
         width:parent.width;height:25;spacing:3;visible:!panel.draftOnly&&panel.doc.selectedBoard?.skyIss===true&&["fixed","live"].includes(panel.current?.mode)

@@ -34,7 +34,7 @@ Column {
         }
         SoulAdjustmentFields{id:fields;width:parent.width;inputPrefix:"soulProofTone";modes:["levels","curves"];channelDescription:root.channel+" ink";editable:!root.session.busy}
         SoulSettingsModeButton{objectName:"soulProofToneApply";width:parent.width;height:26;textOnly:true;labelText:"APPLY "+root.channel+" CORRECTION";enabled:!root.session.busy&&fields.valid;onTriggered:root.apply()}
-        SoulSettingsModeButton{objectName:"soulProofToneResetChannel";width:parent.width;height:26;textOnly:true;labelText:"RESET "+root.channel;enabled:!root.session.busy&&!!root.tone?.[root.channel];onTriggered:root.removeChannel()}
+        SoulSettingsModeButton{resetArtwork:true;objectName:"soulProofToneResetChannel";width:parent.width;height:26;textOnly:true;labelText:"RESET "+root.channel;enabled:!root.session.busy&&!!root.tone?.[root.channel];onTriggered:root.removeChannel()}
         SoulSettingsModeButton{objectName:"soulProofToneOff";width:parent.width;height:26;textOnly:true;labelText:"TONAL CORRECTION OFF";enabled:!root.session.busy&&!!root.tone;onTriggered:root.session.changeTone(null)}
     }
 }

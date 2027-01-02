@@ -127,7 +127,7 @@ Item {
             Row{
                 width:parent.width;height:23;spacing:2
                 SoulSettingsModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
-                SoulSettingsModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
+                SoulSettingsModeButton{resetArtwork:true;objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
             }
             SoulMenuHashText{width:parent.width;text:"PANES // "+(editor.paneRail?editor.draft.rail(editor.paneRail).label:"");font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Grid{

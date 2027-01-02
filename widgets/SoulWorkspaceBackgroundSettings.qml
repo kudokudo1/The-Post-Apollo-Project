@@ -46,7 +46,7 @@ Column{
             objectName:"soulWorkspaceIssToggle";width:Math.max(0,parent.width-76);height:25;textOnly:true;labelFontSize:10;labelText:"ISS TRACKER";selected:root.draft.workspaceIssEnabled
             activeFocusOnTab:visible;onTriggered:root.draft.setWorkspaceIss(!selected)
         }
-        SoulSettingsModeButton{objectName:"soulWorkspaceIssRetry";width:74;height:25;textOnly:true;labelFontSize:9;labelText:"RETRY GP";enabled:root.draft.workspaceIssEnabled;onTriggered:root.draft.requestWorkspaceIssRetry()}
+        SoulSettingsModeButton{resetArtwork:true;objectName:"soulWorkspaceIssRetry";width:74;height:25;textOnly:true;labelFontSize:9;labelText:"RETRY GP";enabled:root.draft.workspaceIssEnabled;onTriggered:root.draft.requestWorkspaceIssRetry()}
     }
     Row{
         width:parent.width;height:25;spacing:3;visible:root.draft.workspaceIssEnabled&&["fixed","live"].includes(root.draft.workspaceBackground.mode)

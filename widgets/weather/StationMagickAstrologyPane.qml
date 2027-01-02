@@ -553,7 +553,8 @@ Rectangle {
                 {id:"unlock",label:"UNLOCK"},
                 {id:"reset",label:"RESET"}
             ]
-            delegate: ActionButton {
+            delegate: ResetButton {
+                    resetArtworkEnabled:modelData.id==="reset"
                 required property var modelData
                 width: Math.max(1,(eventAndTimeControls.width-
                          5*eventAndTimeControls.spacing)/6)

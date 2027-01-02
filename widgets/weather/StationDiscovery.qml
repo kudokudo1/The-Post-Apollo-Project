@@ -1828,7 +1828,7 @@ Rectangle {
             height: stationDiscovery.compactOverviewReportsToolbar ? 19 : 25
             spacing: 4
             visible: stationDiscovery.newsGroupVisible("request")
-            ActionButton {
+            ResetButton {
                 objectName: "media-m7-retry-news"
                 width: (reportsRequestRail.width - 2*reportsRequestRail.spacing)/3
                 height: stationDiscovery.compactOverviewReportsToolbar ? 18 : 24
@@ -2471,7 +2471,7 @@ Rectangle {
                         font.pixelSize: 9
                     }
 
-                    ActionButton {
+                    ResetButton {
                         width: 110
                         height: 26
                         label: "RESET VIEW"
@@ -4088,7 +4088,7 @@ Rectangle {
                 visible: stationDiscovery.domain === "news"
                          && !stationDiscovery.reportsToolbarActive
                 spacing: 12
-                ActionButton {
+                ResetButton {
                     width: 102
                     height: 30
                     label: "RETRY NEWS"

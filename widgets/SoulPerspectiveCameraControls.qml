@@ -19,7 +19,7 @@ Item{
             GohuText{width:parent.width;height:16;text:"CAMERA";font.pixelSize:11;color:Colors.yellow;elide:Text.ElideRight}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.cyan;text:panel.target?.name??"Select a 3D layer or Advanced 3D grid"}
             GohuText{width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.white;visible:!!panel.target;text:"Left drag: orbit. Right drag: camera pan. Wheel: camera dolly. Canvas zoom and object positions stay unchanged."}
-            ModeButton{objectName:"soulCameraResetPose";width:parent.width;height:24;textOnly:true;labelText:"RESET POSE";bordered:true;enabled:panel.editable;opacity:enabled?1:.35;onTriggered:panel.viewport.resetCameraTool()}
+            ModeButton{resetArtwork:true;objectName:"soulCameraResetPose";width:parent.width;height:24;textOnly:true;labelText:"RESET POSE";bordered:true;enabled:panel.editable;opacity:enabled?1:.35;onTriggered:panel.viewport.resetCameraTool()}
             Column{
                 width:parent.width;spacing:3;visible:panel.stageId!==""
                 StarCheckModeButton{objectName:"soulCameraShowArtwork";width:parent.width;height:24;labelText:"SHOW ARTWORK";selected:panel.viewport.sceneArtworkVisible;onTriggered:panel.viewport.toggleSceneArtwork()}

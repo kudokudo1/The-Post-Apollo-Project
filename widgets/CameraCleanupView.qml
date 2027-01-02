@@ -1839,7 +1839,7 @@ Column {
                             onLeftClicked: camera.huntSetAutoRounds(
                                                !camera.huntAutoRounds)
                         }
-                        ActionButton {
+                        ResetButton {
                             width: parent.width
                             height: 32
                             label: "RESET DEFAULTS // SETTINGS"

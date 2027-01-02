@@ -536,7 +536,7 @@ SoulPopup {
                           +" / Y "+Math.round(positionField.displayPosition.y)
                           +(positionField.dragging?" // RELEASE TO MOVE":"") : ""
                 }
-                ActionButton {
+                ResetButton {
                     visible: root.positionSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30

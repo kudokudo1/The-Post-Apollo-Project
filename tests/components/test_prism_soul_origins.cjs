@@ -383,9 +383,18 @@ test("knowledge search uses full-width Post Apollo prompt and existing label glo
     assert.match(header,/onLeftClicked: library\.submitSearch\(\)/);
     assert.match(header,/DOCUMENT TEXT ONLY/);
     assert.match(library,/if \(searchOpen\) searchField\.forceActiveFocus\(\)/);
-    const buttons = library.match(/ActionButton \{/g) || [];
+    // Ordinary, actual loading and approved Open key controls all retain
+    // the reader's exact label-glow recipe. Counting only ActionButton
+    // would miss OPEN REFERENCE after the canonical Open migration.
+    const buttons=[...library.matchAll(/\b(?:ActionButton|LoadingActionButton|OpenButton)\s*\{/g)];
     assert.ok(buttons.length >= 10);
     assert.equal((library.match(/contentGlowIdleOpacity: 0\.70/g)||[]).length,buttons.length);
+    for(const button of buttons){
+        const body=library.slice(button.index+button[0].length);
+        assert.match(body,/^\s*contentGlowEnabled: true\s+contentGlowIdleOpacity: 0\.70\s+contentGlowHoverOpacity: 0\.85\s+contentGlowRadius: 7\s+contentGlowSamples: 9/);
+    }
+    assert.match(library,/OpenButton\s*\{[^{}]*label: "OPEN REFERENCE"[^{}]*onLeftClicked: library\.openReference\(\)/s);
+    assert.match(library,/LoadingActionButton\s*\{[^{}]*id: refresh[^{}]*loadingPhase:library\.indexLifecycle\.phase[^{}]*label: "INDEX"/s);
     assert.doesNotMatch(library,/onTextChanged:\s*library\.submitSearch/);
 });
 

@@ -179,6 +179,8 @@ Rectangle {
                 HospitalActionButton {
                     height: Math.min(35, parent.height)
                     compactIcon: "↻"
+                    repeatLifecycle: chartService.suggestionsLifecycle
+                    objectName: "chartSuggestionsRefresh"
                     width: 70
                     label:
                         chartService.loading

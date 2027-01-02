@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 Scope {
     id: root
@@ -14,10 +15,10 @@ Scope {
     property var patientSuggestions: []
     property var roomSuggestions: []
 
-    property bool patientLoading: false
-    property bool roomLoading: false
-    property bool patientSuggestionLoading: false
-    property bool roomSuggestionLoading: false
+    readonly property bool patientLoading: patientRead.busy
+    readonly property bool roomLoading: roomRead.busy
+    readonly property bool patientSuggestionLoading: patientSuggestionRead.busy
+    readonly property bool roomSuggestionLoading: roomSuggestionRead.busy
     property bool writing: false
     property bool suggestionWriting: false
     property string lastError: ""
@@ -35,6 +36,42 @@ Scope {
         patientLoading || roomLoading
         || patientSuggestionLoading || roomSuggestionLoading
 
+    property var allRemaining: ({})
+    property var suggestionRemaining: ({})
+    property bool allFailed: false
+    property bool suggestionsFailed: false
+    property int allTotal: 0
+    property int allVerified: 0
+    property int suggestionTotal: 0
+    property int suggestionsVerified: 0
+    property string allScope: ""
+    property string suggestionScope: ""
+    readonly property string readScope: JSON.stringify([patientId,roomId])
+    readonly property var allLifecycle: allScope === readScope ? allLife : ({phase:"idle",progress:-1})
+    readonly property var suggestionsLifecycle: suggestionScope === readScope ? suggestionLife : ({phase:"idle",progress:-1})
+    RepeatOperationLifecycle {id:allLife}
+    RepeatOperationLifecycle {id:suggestionLife}
+
+    function finishAggregate(key,current,success,error) {
+        if(allLife.busy && allRemaining[key]) {
+            if(!current || allScope!==readScope) allLife.invalidate(allLife.ticket);
+            else {
+                let pending=Object.assign({},allRemaining);delete pending[key];allRemaining=pending;
+                if(!success)allFailed=true;else allVerified++;
+                allLife.advance(allLife.ticket,allVerified/allTotal);
+                if(!Object.keys(pending).length)allLife.complete(allLife.ticket,allFailed?"failure":"success");
+            }
+        }
+        if(suggestionLife.busy && suggestionRemaining[key]) {
+            if(!current || suggestionScope!==readScope)suggestionLife.invalidate(suggestionLife.ticket);
+            else {
+                let pending=Object.assign({},suggestionRemaining);delete pending[key];suggestionRemaining=pending;
+                if(!success)suggestionsFailed=true;else suggestionsVerified++;
+                suggestionLife.advance(suggestionLife.ticket,suggestionsVerified/suggestionTotal);
+                if(!Object.keys(pending).length)suggestionLife.complete(suggestionLife.ticket,suggestionsFailed?"failure":"success");
+            }
+        }
+    }
     signal entriesRefreshed()
     signal suggestionsRefreshed()
     signal entrySaved(var entry)
@@ -105,10 +142,6 @@ Scope {
         roomEntries = [];
         patientSuggestions = [];
         roomSuggestions = [];
-        patientLoading = false;
-        roomLoading = false;
-        patientSuggestionLoading = false;
-        roomSuggestionLoading = false;
         lastError = "";
     }
 
@@ -120,13 +153,12 @@ Scope {
             return false;
         }
 
-        if (patientLoading || patientListProcess.running)
+        if (patientLoading)
             return false;
 
-        patientLoading = true;
         lastError = "";
 
-        patientListProcess.exec(pxArgs([
+        return patientRead.read(id, pxArgs([
             "hospital",
             "chart-entries",
             "--scope",
@@ -139,7 +171,6 @@ Scope {
             "200",
             "--json"
         ]));
-        return true;
     }
 
     function refreshRoom() {
@@ -150,13 +181,12 @@ Scope {
             return false;
         }
 
-        if (roomLoading || roomListProcess.running)
+        if (roomLoading)
             return false;
 
-        roomLoading = true;
         lastError = "";
 
-        roomListProcess.exec(pxArgs([
+        return roomRead.read(id, pxArgs([
             "hospital",
             "chart-entries",
             "--scope",
@@ -169,7 +199,6 @@ Scope {
             "200",
             "--json"
         ]));
-        return true;
     }
 
     function refreshPatientSuggestions() {
@@ -180,12 +209,11 @@ Scope {
             return false;
         }
 
-        if (patientSuggestionLoading || patientSuggestionProcess.running)
+        if (patientSuggestionLoading)
             return false;
 
-        patientSuggestionLoading = true;
         lastError = "";
-        patientSuggestionProcess.exec(pxArgs([
+        return patientSuggestionRead.read(id, pxArgs([
             "hospital",
             "chart-suggestions",
             "--scope",
@@ -198,7 +226,6 @@ Scope {
             "200",
             "--json"
         ]));
-        return true;
     }
 
     function refreshRoomSuggestions() {
@@ -209,12 +236,11 @@ Scope {
             return false;
         }
 
-        if (roomSuggestionLoading || roomSuggestionProcess.running)
+        if (roomSuggestionLoading)
             return false;
 
-        roomSuggestionLoading = true;
         lastError = "";
-        roomSuggestionProcess.exec(pxArgs([
+        return roomSuggestionRead.read(id, pxArgs([
             "hospital",
             "chart-suggestions",
             "--scope",
@@ -227,19 +253,40 @@ Scope {
             "200",
             "--json"
         ]));
-        return true;
     }
 
     function refreshSuggestions() {
+        const canBegin = !patientSuggestionLoading && !roomSuggestionLoading && !suggestionLife.busy;
         const patientStarted = refreshPatientSuggestions();
         const roomStarted = refreshRoomSuggestions();
+        if(canBegin && (patientStarted || roomStarted)){
+            const pending={};
+            if(patientStarted)pending.patientSuggestion=true;
+            if(roomStarted)pending.roomSuggestion=true;
+            suggestionRemaining=pending;suggestionTotal=Object.keys(pending).length;
+            suggestionsFailed=false;suggestionsVerified=0;suggestionScope=readScope;
+            suggestionLife.begin(readScope);
+            suggestionLife.advance(suggestionLife.ticket,0);
+        }
         return patientStarted || roomStarted;
     }
 
     function refreshAll() {
+        const canBegin=!loading && !allLife.busy;
         const patientStarted = refreshPatient();
         const roomStarted = refreshRoom();
         const suggestionStarted = refreshSuggestions();
+        if(canBegin && (patientStarted || roomStarted || suggestionStarted)){
+            const pending={};
+            if(patientStarted)pending.patient=true;
+            if(roomStarted)pending.room=true;
+            if(suggestionStarted && patientSuggestionLoading)pending.patientSuggestion=true;
+            if(suggestionStarted && roomSuggestionLoading)pending.roomSuggestion=true;
+            allRemaining=pending;allTotal=Object.keys(pending).length;
+            allFailed=false;allVerified=0;allScope=readScope;
+            allLife.begin(readScope);
+            allLife.advance(allLife.ticket,0);
+        }
         return patientStarted || roomStarted || suggestionStarted;
     }
 
@@ -441,86 +488,32 @@ Scope {
         }
     }
 
-    Process {
-        id: patientListProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-                if (!body)
-                    return;
-
-                try {
-                    const result = JSON.parse(body);
-                    if (!Array.isArray(result))
-                        throw new Error("Patient Chart returned non-array data");
-
-                    root.patientEntries = result;
-                    root.lastError = "";
-                } catch (error) {
-                    root.patientEntries = [];
-                    root.lastError = root.compactPxError(
-                        body || error
-                    );
-                }
+    HospitalRoomListRead {
+        id: patientRead
+        onSettled:function(scope,success,rows,error) {
+            const current=scope === String(root.patientId || "").trim();
+            root.finishAggregate("patient",current,success,error);
+            if(!current){
+                if(root.patientId)Qt.callLater(root.refreshPatient);
+                return;
             }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(detail);
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.patientLoading = false;
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX PATIENT CHART EXIT " + String(code);
+            root.patientEntries=rows;
+            if(!success)root.lastError=root.compactPxError(error);
             root.entriesRefreshed();
         }
     }
 
-    Process {
-        id: roomListProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-                if (!body)
-                    return;
-
-                try {
-                    const result = JSON.parse(body);
-                    if (!Array.isArray(result))
-                        throw new Error("Room Chart returned non-array data");
-
-                    root.roomEntries = result;
-                    root.lastError = "";
-                } catch (error) {
-                    root.roomEntries = [];
-                    root.lastError = root.compactPxError(
-                        body || error
-                    );
-                }
+    HospitalRoomListRead {
+        id: roomRead
+        onSettled:function(scope,success,rows,error) {
+            const current=scope === String(root.roomId || "").trim();
+            root.finishAggregate("room",current,success,error);
+            if(!current){
+                if(root.roomId)Qt.callLater(root.refreshRoom);
+                return;
             }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(detail);
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.roomLoading = false;
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX ROOM CHART EXIT " + String(code);
+            root.roomEntries=rows;
+            if(!success)root.lastError=root.compactPxError(error);
             root.entriesRefreshed();
         }
     }
@@ -575,78 +568,32 @@ Scope {
     }
 
 
-    Process {
-        id: patientSuggestionProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-                if (!body)
-                    return;
-                try {
-                    const result = JSON.parse(body);
-                    if (!Array.isArray(result))
-                        throw new Error("Patient suggestions returned non-array data");
-                    root.patientSuggestions = result;
-                    root.lastError = "";
-                } catch (error) {
-                    root.patientSuggestions = [];
-                    root.lastError = root.compactPxError(body || error);
-                }
+    HospitalRoomListRead {
+        id: patientSuggestionRead
+        onSettled:function(scope,success,rows,error) {
+            const current=scope === String(root.patientId || "").trim();
+            root.finishAggregate("patientSuggestion",current,success,error);
+            if(!current){
+                if(root.patientId)Qt.callLater(root.refreshPatientSuggestions);
+                return;
             }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(detail);
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.patientSuggestionLoading = false;
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX PATIENT CHART SUGGESTIONS EXIT " + String(code);
+            root.patientSuggestions=rows;
+            if(!success)root.lastError=root.compactPxError(error);
             root.suggestionsRefreshed();
         }
     }
 
-    Process {
-        id: roomSuggestionProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const body = String(this.text || "").trim();
-                if (!body)
-                    return;
-                try {
-                    const result = JSON.parse(body);
-                    if (!Array.isArray(result))
-                        throw new Error("Room suggestions returned non-array data");
-                    root.roomSuggestions = result;
-                    root.lastError = "";
-                } catch (error) {
-                    root.roomSuggestions = [];
-                    root.lastError = root.compactPxError(body || error);
-                }
+    HospitalRoomListRead {
+        id: roomSuggestionRead
+        onSettled:function(scope,success,rows,error) {
+            const current=scope === String(root.roomId || "").trim();
+            root.finishAggregate("roomSuggestion",current,success,error);
+            if(!current){
+                if(root.roomId)Qt.callLater(root.refreshRoomSuggestions);
+                return;
             }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(this.text || "").trim();
-                if (detail)
-                    root.lastError = root.compactPxError(detail);
-            }
-        }
-
-        onExited: function(code, exitStatus) {
-            root.roomSuggestionLoading = false;
-            if (Number(code) !== 0 && !root.lastError)
-                root.lastError =
-                    "PX ROOM CHART SUGGESTIONS EXIT " + String(code);
+            root.roomSuggestions=rows;
+            if(!success)root.lastError=root.compactPxError(error);
             root.suggestionsRefreshed();
         }
     }

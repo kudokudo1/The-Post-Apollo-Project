@@ -656,6 +656,7 @@ Item {
 
             ListView {
                 id: angelHistoryList
+                objectName: "angelHistoryList"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.rightMargin: 21
@@ -668,6 +669,7 @@ Item {
 
                 delegate: Item {
                     id: observationEntry
+                    objectName: "angelHistoryEntry_" + modelData.id
                     readonly property bool isMarkedErr: modelData.errMarked === true
                     readonly property string numberKey:
                         AngelPolicy.favoriteKey(modelData.digits)
@@ -688,6 +690,8 @@ Item {
 
                     AngelActionButton {
                         id: observationSelect
+                        objectName: "angelHistorySelect_" + modelData.id
+                        onWheel: wheel => angelHistoryScrollRail.handleWheel(wheel)
                         x: favoriteObservation.width + 4
                         width: Math.max(0, parent.width - 68)
                         height: parent.height
@@ -719,6 +723,8 @@ Item {
                     }
                     AngelActionButton {
                         id: favoriteObservation
+                        objectName: "angelHistoryFavorite_" + modelData.id
+                        onWheel: wheel => angelHistoryScrollRail.handleWheel(wheel)
                         x: 0
                         width: 30
                         height: parent.height
@@ -737,6 +743,8 @@ Item {
                     }
                     AngelActionButton {
                         id: noteObservation
+                        objectName: "angelHistoryNote_" + modelData.id
+                        onWheel: wheel => angelHistoryScrollRail.handleWheel(wheel)
                         x: observationSelect.x + observationSelect.width + 4
                         width: 30
                         height: parent.height
@@ -756,6 +764,8 @@ Item {
             }
 
             NeonScrollBar {
+                id: angelHistoryScrollRail
+                objectName: "angelHistoryScrollRail"
                 flickable: angelHistoryList
                 accountForContentOrigin: true
                 geometryMode: "viewport"

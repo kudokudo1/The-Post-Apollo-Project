@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Io
 import qs.services.time
 import "widgets"
 
@@ -8,7 +9,11 @@ ShellRoot {
     id: h
     property int stage: -8
     property int ticks: 0
+    property bool seatClickStarted: false
+    property bool seatClickDone: false
+    Process { id: seatClick; onExited: code => { if(code!==0) h.check(false, 'private seat click failed'); else h.seatClickDone=true; } }
     TestEvent { id: pointer }
+    Component { id: focusedTextProbe; TextInput { text: "synthetic input"; width: 50; height: 20 } }
     TimeW {
         id: panel
         screen: Quickshell.screens[0]
@@ -55,13 +60,33 @@ ShellRoot {
                 pointer.mouseRelease(settings,settings.width/2,settings.height/2,Qt.LeftButton,Qt.NoModifier,0);h.stage++;return;
             }
             if(h.stage===-2){
-                if(!h.check(panel.selectedMode==="settings"&&col(settings)==="#c74ec7"&&label(settings)==="#c74ec7"&&col(clock)==="#dcf3fa","settings open, clock idle"))return;
-                panel.restoreKeyboardFocus();
-                if(!h.check(pointer.keyClick(Qt.Key_Tab,Qt.NoModifier,0),"actual Tab mode navigation"))return;
+                if(!h.seatClickStarted && !h.check(panel.selectedMode==="settings"&&col(settings)==="#c74ec7"&&label(settings)==="#c74ec7"&&col(clock)==="#dcf3fa","settings open, clock idle"))return;
+                // QTest mouseClick does not give an OnDemand layer-shell
+                // surface Wayland keyboard focus. Acquire the actual seat
+                // with a real private compositor pointer click first.
+                if (!h.seatClickStarted) {
+                    const p=settings.mapToItem(panel.contentItem,settings.width/2,settings.height/2);
+                    const x=Math.round(panel.screen.width-panel.width-panel.margins.right+p.x);
+                    const y=Math.round(panel.margins.top+p.y);
+                    panel.restoreKeyboardFocus();
+                    h.seatClickStarted=true;
+                    seatClick.exec(["/usr/bin/python3","-B",Quickshell.shellPath("tests/time/clock_login_private_pointer.py"),String(x),String(y),String(panel.screen.width),String(panel.screen.height)]);
+                    return;
+                }
+                if (!h.seatClickDone) return;
+                if(!h.check(panel.selectedMode==="clock"&&panel.modeRailKeyboardPrimary,
+                            "actual compositor seat click then Tab mode navigation"))return;
                 h.stage++;return;
             }
             if(h.stage===-1){
                 if(!h.check(panel.selectedMode==="clock"&&panel.modeRailKeyboardPrimary&&clock.keyboardSelected,"keyboard primary survives stationary cursor"))return;
+                const input=focusedTextProbe.createObject(panel.contentItem);
+                input.forceActiveFocus();
+                if(!h.check(panel.contentItem.Window.window.activeFocusItem===input&&!panel.navigationKeysAvailable,"real Qt text focus reserves navigation"))return;
+                panel.restoreKeyboardFocus();
+                if(!h.check(panel.contentItem.Window.window.activeFocusItem===input,"restore does not steal editor focus"))return;
+                input.focus=false;
+                input.destroy();
                 pointer.mouseMove(calc,calc.width/2,calc.height/2,20,Qt.NoButton,Qt.NoModifier);
                 pointer.mouseMove(settings,settings.width/2,settings.height/2,20,Qt.NoButton,Qt.NoModifier);
                 if(!h.check(!panel.modeRailKeyboardPrimary&&settings.primaryHovered&&h.click(settings)&&panel.selectedMode==="settings","real pointer takes primary back; genuine Settings selection"))return;

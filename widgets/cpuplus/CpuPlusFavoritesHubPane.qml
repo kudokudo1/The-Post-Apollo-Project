@@ -1403,7 +1403,9 @@ Item {
                 OpenButton {
                     id: remove
                     openArtworkEnabled: !!pane.selectedResource && pane.selectedResource.readOnly
-                    width: 128
+                    rightFacing: openArtworkEnabled
+                    compactIconOnly: openArtworkEnabled
+                    width: openArtworkEnabled ? height : 128
                     height: 30
                     label: pane.selectedResource && pane.selectedResource.readOnly
                         ? "Owner"

@@ -538,7 +538,8 @@ Item {
                 OpenButton {
                     width: Math.min(parent.width, 186)
                     height: 32
-                    label: "OPEN TELEGRAM"
+                    label: "TELEGRAM"
+                    actionCaption: "OPEN TELEGRAM"
                     labelPixelSize: 10
                     onClicked: details.telegramOpenRequested()
                 }

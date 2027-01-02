@@ -245,7 +245,7 @@ class TelegramRevocationContracts(unittest.TestCase):
         self.assertNotIn('label: "DISCONNECT"', details)
         self.assertNotIn('label: "REVOKE TELEGRAM"', details)
         self.assertIn('label: "RECHECK SESSION"', details)
-        self.assertIn('label: "OPEN TELEGRAM"', details)
+        self.assertIn('label: "TELEGRAM"', details)
 
 
 if __name__ == "__main__":

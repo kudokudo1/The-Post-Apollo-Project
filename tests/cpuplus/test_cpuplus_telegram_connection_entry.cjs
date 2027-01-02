@@ -37,10 +37,11 @@ const bridge=read("services/messaging/bridges/telegram/bridge.py");
 for(const part of [
   "signal telegramOpenRequested()",
   'visible: details.selectedId === "telegram"',
-  'label: "OPEN TELEGRAM"',
+  'label: "TELEGRAM"',
+  'actionCaption: "OPEN TELEGRAM"',
   "onClicked: details.telegramOpenRequested()"
 ])assert.ok(details.includes(part),part);
-assert.equal((details.match(/label: "OPEN TELEGRAM"/g)||[]).length,1);
+assert.equal((details.match(/label: "TELEGRAM"/g)||[]).length,1);
 assert.ok(cpu.includes("signal telegramAccessRequested()"));
 assert.ok(cpu.includes("onTelegramOpenRequested:"));
 assert.ok(cpu.includes('cpuPlusWindow.selectedConnectionId === "telegram"'));

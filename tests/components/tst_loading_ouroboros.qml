@@ -42,8 +42,15 @@ Item {
             art.reducedMotion=true;tryCompare(art,"rotationAngle",0);compare(art.filledTailCount,3)
             art.reducedMotion=false;tryVerify(()=>art.rotationAngle>10)
             art.phase="success";tryCompare(art,"rotationAngle",0);compare(art.filledTailCount,6);verify(!art.animationActive)
-            art.phase="running";art.phase="failure";compare(art.filledTailCount,0);compare(art.activeInk,C.Colors.red)
-            art.phase="running";art.phase="cancelled";compare(art.filledTailCount,0);verify(!art.animationActive)
+            art.progress=0;art.phase="running";compare(art.filledTailCount,0)
+            art.progress=.5;compare(art.filledTailCount,3)
+            art.phase="failure";tryCompare(art,"rotationAngle",0);compare(art.filledTailCount,3);compare(art.activeInk,C.Colors.red)
+            art.progress=-1;compare(art.filledTailCount,3) // frozen, even if owner clears working field
+            art.phase="running";compare(art.filledTailCount,0);tryVerify(()=>art.rotationAngle>10)
+            art.phase="failure";compare(art.filledTailCount,0);verify(!art.animationActive)
+            art.progress=0;art.phase="running";art.progress=1;art.phase="failure";compare(art.filledTailCount,5)
+            art.progress=0;art.phase="running";art.progress=.5;art.phase="cancelled";compare(art.filledTailCount,0);verify(!art.animationActive)
+            compare(art.activeInk,C.Colors.cyan)
             art.phase="idle";art.progress=-1
         }
         function test_button_style_and_pointer() {
@@ -56,8 +63,16 @@ Item {
             mousePress(control,100,17,Qt.LeftButton);wait(30)
             verify(control.pressed);compare(glyph.ink,C.Colors.black);compare(root.calls,0)
             mouseRelease(control,100,17,Qt.LeftButton);compare(root.calls,1)
-            control.available=false;control.loadingPhase="running"
-            mouseClick(control,100,17,Qt.LeftButton);compare(root.calls,1)
+            control.loadingProgress=.5;control.loadingPhase="running"
+            control.loadingPhase="failure";compare(glyph.filledTailCount,3)
+            mouseMove(elsewhere,20,20);compare(glyph.activeInk,C.Colors.red)
+            mouseMove(control,100,17);wait(30);compare(glyph.activeInk,C.Colors.orange)
+            mousePress(control,100,17,Qt.LeftButton);verify(control.pressed);compare(glyph.activeInk,C.Colors.black);compare(root.calls,1)
+            mouseRelease(control,100,17,Qt.LeftButton);compare(root.calls,2)
+            // Same owner admits the next request, only then reset progress.
+            control.loadingProgress=-1;control.loadingPhase="running";compare(glyph.filledTailCount,0)
+            control.available=false
+            mouseClick(control,100,17,Qt.LeftButton);compare(root.calls,2)
             verify(glyph.animationActive)
             control.visible=false;tryCompare(glyph,"rotationAngle",0)
         }

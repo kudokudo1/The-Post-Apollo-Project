@@ -13,11 +13,41 @@ Item {
     property bool reducedMotion: false
     readonly property bool animationActive: visible && phase === "running" && !reducedMotion
     readonly property real normalizedProgress: isFinite(progress) && progress >= 0 && progress <= 1 ? progress : -1
-    // Preserve the final tip until a verified success receipt, even at a
-    // measured 100% while an operation is still settling.
+    // Track only an actual running operation. On failure freeze its last
+    // measured progress; when remounted on an already-failed receipt, the
+    // owner may supply that receipt's measured value directly. Subsequent
+    // progress changes cannot alter a settled failure.
+    QtObject {
+        id: lifecycle
+        property bool initialized: false
+        property bool observedRun: false
+        property real lastMeasured: -1
+        property real failedProgress: -1
+    }
+    function applyPhase() {
+        if (phase === "running") {
+            lifecycle.observedRun = true;
+            lifecycle.lastMeasured = normalizedProgress;
+            lifecycle.failedProgress = -1;
+        } else if (phase === "failure") {
+            lifecycle.failedProgress = lifecycle.observedRun
+                ? lifecycle.lastMeasured : normalizedProgress;
+        } else {
+            lifecycle.observedRun = false;
+            lifecycle.lastMeasured = -1;
+            lifecycle.failedProgress = -1;
+        }
+    }
+    Component.onCompleted: { lifecycle.initialized = true; applyPhase(); }
+    onPhaseChanged: if (lifecycle.initialized) applyPhase()
+    onNormalizedProgressChanged: if (lifecycle.initialized && phase === "running" && normalizedProgress >= 0)
+        lifecycle.lastMeasured = normalizedProgress
+    readonly property real displayedProgress: phase === "failure" ? lifecycle.failedProgress
+        : phase === "running" ? normalizedProgress : -1
+    // Final tip requires verified success, even when a measured 100%
+    // operation fails during settlement. Cancellation is hollow, not red.
     readonly property int filledTailCount: phase === "success" ? 6
-        : phase === "running" && normalizedProgress >= 0
-          ? Math.min(5, Math.floor(normalizedProgress * 6)) : 0
+        : displayedProgress >= 0 ? Math.min(5, Math.floor(displayedProgress * 6)) : 0
     readonly property color activeInk: phase === "failure" ? failureInk : ink
     readonly property alias rotationAngle: rotor.rotation
     Shape {

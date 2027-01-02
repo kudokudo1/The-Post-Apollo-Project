@@ -17,8 +17,9 @@ for full, hollow in zip(reset[1:], loading[1:]):
 assert re.findall(r'PathSvg\s*\{ path: "([^"]+)"', native) == reset
 assert 'visible && phase === "running" && !reducedMotion' in native
 assert 'phase === "success" ? 6' in native
-assert 'Math.min(5, Math.floor(normalizedProgress * 6))' in native
+assert 'Math.min(5, Math.floor(displayedProgress * 6))' in native
 assert 'onStopped: rotor.rotation = 0' in native
+assert 'lifecycle.observedRun' in native and 'lifecycle.failedProgress' in native
 assert "MouseArea" not in native and "Timer" not in native and "Process" not in native
 button = read("components/LoadingActionButton.qml")
 assert "ActionButton {" in button and "ink: button.foregroundColor" in button

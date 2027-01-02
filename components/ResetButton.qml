@@ -20,6 +20,9 @@ ActionButton {
         active:button.resetArtworkEnabled
         sourceComponent:ResetActionContent {
             caption:button.label
+            repeatLifecycle:button.repeatLifecycle
+            failureInk:button.hovered || button.pressed || button.effectiveSelected
+                ? button.foregroundColor : Colors.red
             captionPixelSize:button.labelPixelSize
             compactIconOnly:button.compactIconOnly
             ink:button.foregroundColor

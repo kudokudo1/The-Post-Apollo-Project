@@ -132,7 +132,9 @@ Item {
                 TimeActionButton {
                     required property var modelData
                     actionRole: modelData.reset ? "cancel" : "time"
-                        resetArtwork: modelData.reset === true
+                    resetArtwork: modelData.reset === true
+                    calibrationResetFace: modelData.reset === true
+                    objectName: modelData.reset ? "timeCalibrationCompactReset" : "timeCalibrationCompact" + modelData.label
                     width: (offsetControls.width - 6 * offsetControls.spacing) / 7
                     height: 30
                     label: modelData.label

@@ -116,6 +116,19 @@ class ClockVisualCalibrationTests(unittest.TestCase):
             self.assertNotIn("requestTimezone()", branch)
             self.assertNotIn("submitResponse()", branch)
 
+    def test_only_display_calibration_reset_uses_red_shared_press(self):
+        self.assertIn("property bool calibrationResetFace: false", ACTION)
+        self.assertIn("hoverFillColor: calibrationResetFace ? Colors.yellow : Colors.black", ACTION)
+        self.assertIn("pressedFillColor: calibrationResetFace ? destructiveColor : Colors.black", ACTION)
+        self.assertIn("pressedForegroundColor: calibrationResetFace ? Colors.black : roleColor", ACTION)
+        self.assertIn("pressedBorderColor: calibrationResetFace ? Colors.black : roleColor", ACTION)
+        compact = (ROOT / "widgets/TimeSettingsCompact.qml").read_text()
+        for surface in (PANE, compact):
+            self.assertEqual(surface.count("calibrationResetFace: modelData.reset === true"), 1)
+            self.assertIn("TimeSettings.resetDisplay();", surface)
+            self.assertIn("TimeSettings.adjustDisplayMs(modelData.delta);", surface)
+        self.assertIn("return persistOffset(0);", SERVICE)
+
     def test_rapid_calibration_queues_last_value_with_single_writer(self):
         self.assertIn('storageState === "saving"', SERVICE)
         self.assertIn("property var queuedDocument: null", SERVICE)

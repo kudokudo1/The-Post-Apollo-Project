@@ -28,8 +28,11 @@ for mode in host recoverable already-saved conflict write-failure disk-missing; 
     env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$state/data" XDG_CONFIG_HOME="$state/config" XDG_CACHE_HOME="$state/cache" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system" XDG_SESSION_ID=pa-synthetic-not-a-real-session PA_CLOCK_HOST_REPEAT=PRIVATE_SYNTHETIC_ONLY PA_CLOCK_REPEAT_ROOT="$work" PA_ANGEL_RECOVERY_TEST="$mode" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND="$backend" LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 40s dbus-run-session quickshell --no-color -p "$work/source/shell.qml" > "$state/native.log" 2>&1 || { tail -100 "$state/native.log"; exit 1; }
     if [[ $mode == host ]]; then
         grep 'CLOCK_HOST_REPEAT_NATIVE_PASS' "$state/native.log"
+        grep 'CLOCK_CALIBRATION_RESET_NATIVE_PASS' "$state/native.log"
         python3 -B - "$state/data" <<'PY'
-import pathlib,sys
+import pathlib,sys,json
+root=pathlib.Path(sys.argv[1]); files=list(root.rglob("time-settings-v1.json"));assert len(files)==1 and json.loads(files[0].read_text())["displayOffsetMs"]==0
+print("CLOCK_CALIBRATION_RESET_PRIVATE_STORE_PASS")
 p=pathlib.Path(sys.argv[1])/'host-repeat-fixture.trace';assert p.read_text().splitlines()==['1','2','3','4']
 print('CLOCK_HOST_REPEAT_PRIVATE_PROCESS_PASS four exact host status requests')
 PY

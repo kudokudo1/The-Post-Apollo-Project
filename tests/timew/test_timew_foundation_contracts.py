@@ -31,7 +31,13 @@ assert "id: clockDock" in clock_section
 assert "timeWindow: timewWindow" in clock_section
 assert "TimeW {" in clock_section
 assert "id: timewWindow" in clock_section
-assert 'screen: Quickshell.screens.find(s => s.name === "DP-5")' in clock_section
+assert "screen: shellRoot.bottomDockOutput" in clock_section
+assert "visible: shellRoot.bottomDockMayMap" in clock_section
+assert "readonly property var preferredShellOutput: shellDisplayPreferences.effectiveOutput" in shell
+assert "backingWindowVisible && preferredShellOutput && screen === preferredShellOutput" in shell
+assert "? preferredShellOutput : null" in shell
+assert "bottomDockMayMap = bottomDockOutput !== null" in shell
+assert 'screen: Quickshell.screens.find(s => s.name === "DP-5")' not in clock_section
 assert "keyboardActive: !relationshipFocus.active" in clock_section
 assert "relationshipFocusModeActive: relationshipFocus.active" in clock_section
 assert "anchors.fill: parent" not in clock_section, "Clock uses self-sized geometry"
@@ -183,8 +189,14 @@ assert 'text: timew.selectedName + " // TIMEW"\n                        color: t
 assert 'import "../services/hub/ApolloHubTimePolicy.js" as LocalTimePolicy' in window
 assert "LocalTimePolicy.snapshot(localClock.date.getTime(), use24Hour)" in window
 assert window.count("SystemClock {") == 1
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 assert window.count("ElapsedTimer {") == 3
+retention_timer = window.split("id: machineRetentionAdvanceTimer", 1)[1].split("\n    }", 1)[0]
+assert "interval: 350" in retention_timer
+assert "onTriggered: timew.machineRetentionAdvanceGuard=false" in retention_timer
+assert "repeat:" not in retention_timer and "running:" not in retention_timer
+assert "machineRetentionAdvanceTimer.restart()" in window
+
 assert "interval: 30000" in window
 assert "running: timew.menuOpen && timew.selectedMode === \"clock\"" in window
 assert "property bool use24Hour: true" in window
@@ -387,7 +399,7 @@ assert '!converterDateInput.activeFocus && !converterTimeInput.activeFocus' in w
 assert 'TIME CALCULATOR // NOT CONNECTED' not in window
 # Conversion adds one on-demand process, no persistent interval or clock tick.
 assert window.count("SystemClock {") == 1
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 assert window.count("ElapsedTimer {") == 3
 
 # Two independent CALC 12/24-hour presentation controls. The input is
@@ -559,7 +571,7 @@ assert 'REPEATED HOUR // 2 RESULTS' in window
 assert 'MATH // 1 RESULT' in window
 assert 'TIME DOES NOT EXIST // DST CLOCK JUMP' in window
 assert window.count("SystemClock {") == 1
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 assert window.count("ElapsedTimer {") == 3
 assert window.count('arithmeticProcess.exec([') == 1
 assert window.count('converterProcess.exec([') == 1
@@ -626,7 +638,7 @@ assert 'DST OVERLAP // MULTIPLE DURATIONS' in window
 assert 'ELAPSED DURATION // ZONES AND DST AWARE' in window
 assert 'visible: timew.mathView === "elapsed"' in window
 assert window.count("SystemClock {") == 1
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 assert window.count("ElapsedTimer {") == 3
 difference = (ROOT / "services/time/TimeDifference.py").read_text(encoding="utf-8")
 assert 'ZoneInfo(zone)' in difference
@@ -768,7 +780,7 @@ assert 'function format(milliseconds)' in countdown_policy
 # No notifier side effects, wall-clock queries or new background processes.
 assert window.count("SystemClock {") == 1
 assert window.count("ElapsedTimer {") == 3
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 assert 'property bool countdownStarted: false' not in window
 
 # MACHINE milestone: a read-only TimeW-instance timer plus user-initiated
@@ -809,7 +821,7 @@ assert 'function utcStamp(nowMs)' in machine_policy
 # Preserve the dedicated CLOCK/STOPWATCH/COUNTDOWN clock architecture.
 assert window.count("SystemClock {") == 1
 assert window.count("ElapsedTimer {") == 3
-assert window.count("\n    Timer {") == 3
+assert window.count("\n    Timer {") == 4  # three display clocks plus one non-repeating retention gesture guard
 # MACHINE retains legacy preview/store Processes plus one explicit v2 SAVE bridge Process.
 assert window.count("Process {") == 17  # V2 review plus one explicitly clicked M5 preview
 assert "id: machineM5PreviewProcess" in window

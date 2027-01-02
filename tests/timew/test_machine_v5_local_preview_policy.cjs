@@ -229,7 +229,7 @@ const lifecycle = vm.createContext({
   loadWorldZoneCatalog(){},
   restoreKeyboardFocus(){},
   TimeSettings: {checkOnClockOpened(){}},
-  Qt: {callLater(){}}
+  Qt: {callLater(){}, point(x,y){return {x,y};}}
 });
 vm.runInContext(
   "function machineInvalidateM5Preview() {" + invalidateBody
@@ -264,6 +264,8 @@ lifecycle.machineM5PreviewIndex = 1;
 lifecycle.machineM5PreviewStatus = "LOCAL FRACTIONAL CAPTURES // 1 // UNTRUSTED";
 lifecycle.menuOpen = false;
 vm.runInContext("menuChanged()", lifecycle);
+check(lifecycle.modeRailPointerScene.x === -10000 && lifecycle.modeRailPointerScene.y === -10000,
+      "window transition invalidates the previous mode-rail pointer scene");
 check(lifecycle.machineM5PreviewKey === ""
       && lifecycle.machineM5PreviewResult === null,
       "closing TimeW clears a completed preview");
@@ -271,6 +273,8 @@ check(lifecycle.machineM5PreviewStatus === "LOCAL PREVIEW NOT RUN // READ ONLY",
       "closing TimeW resets status");
 lifecycle.menuOpen = true;
 vm.runInContext("menuChanged()", lifecycle);
+check(lifecycle.modeRailPointerScene.x === -10000 && lifecycle.modeRailPointerScene.y === -10000,
+      "window transition invalidates the previous mode-rail pointer scene");
 check(lifecycle.machineM5PreviewKey === ""
       && lifecycle.machineM5PreviewResult === null,
       "reopening TimeW requires a new explicit click");

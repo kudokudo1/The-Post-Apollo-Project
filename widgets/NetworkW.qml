@@ -97,7 +97,7 @@ PanelWindow {
     property int viewEpoch:0
     property int editorRequestEpoch:-1
     property string editorRequestMode:""
-    onMenuOpenChanged:{viewEpoch++;if(!menuOpen){nativeVpn?.discard();editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
+    onMenuOpenChanged:{viewEpoch++;extraReadEpoch++;if(!menuOpen){extraReadPhase=extraReadPhase==="running"?"cancelled":"idle";nativeVpn?.discard();editorRequestEpoch=-1;savedProfilesMode=false;creationMode=false;profileContext=null;recentGearType="";extraReceipt=null;clearInfo();}else {revealCurrentFolder();if(extraType)extraRefreshTimer.restart()}}
     Connections{
         target:root.networkSource;ignoreUnknownSignals:true
         function onConnectionEditorSettled(ok,notice){
@@ -144,7 +144,7 @@ PanelWindow {
     property var favoriteStore:FavoritesDefaultStore
     readonly property var observedFavoriteWifi:(networkSource.wifiObservedNetworks??[]).map(n=>({key:FavoritePolicy.wifiKey(n?.name,wifiActions?.securityKey?.(n)??"")}))
     readonly property var displayExtraProfiles:favoritesMode?FavoritePolicy.rows(favoriteStore.favoriteKeys,extraReceipt,observedFavoriteWifi):(extraReceipt?.savedProfiles??[])
-    function setMemoryTab(tab){if(!lastUsedMode||savedProfilesMode||!["history","favorites"].includes(tab)||memoryTab===tab)return false;memoryTab=tab;extraReceipt=null;extraNotice="";extraRefreshTimer.restart();return true;}
+    function setMemoryTab(tab){if(!lastUsedMode||savedProfilesMode||!["history","favorites"].includes(tab)||memoryTab===tab)return false;memoryTab=tab;extraReadEpoch++;extraReadPhase=extraReadPhase==="running"?"cancelled":"idle";extraReceipt=null;extraNotice="";extraRefreshTimer.restart();return true;}
     function profileFavoriteKey(row,rows){if(!row||row.favoriteEligible===false||!FavoritePolicy.profileKey(row.id))return "";return (rows??[]).filter(r=>r.id===row.id).length===1?FavoritePolicy.profileKey(row.id):"";}
     function observationFavoriteKey(row,mode){
         if(!row)return "";
@@ -186,14 +186,16 @@ PanelWindow {
     property string extraNotice:""
     property string pendingExtraType:""
     property int pendingExtraEpoch:-1
+    property int extraReadEpoch:0
+    property string extraReadPhase:"idle"
     function refreshExtraType(){
         if(!menuOpen||!extraType||profiles.busy)return false;
-        pendingExtraType=inventoryType;pendingExtraEpoch=viewEpoch;extraReceipt=null;extraNotice="READING NETWORKMANAGER INVENTORY...";
-        if(!profiles.readType(inventoryType)){pendingExtraType="";extraNotice="INVENTORY UNAVAILABLE // REFRESH";return false;}
+        pendingExtraType=inventoryType;pendingExtraEpoch=extraReadEpoch;extraReceipt=null;extraReadPhase="running";extraNotice="READING NETWORKMANAGER INVENTORY...";
+        if(!profiles.readType(inventoryType)){pendingExtraType="";pendingExtraEpoch=-1;extraReadPhase="failure";extraNotice="INVENTORY UNAVAILABLE // REFRESH";return false;}
         return true;
     }
     Timer{id:extraRefreshTimer;interval:0;repeat:false;onTriggered:root.refreshExtraType()}
-    onSelectedModeChanged:{revealCurrentFolder();extraReceipt=null;extraNotice="";if(menuOpen)extraRefreshTimer.restart()}
+    onSelectedModeChanged:{extraReadEpoch++;revealCurrentFolder();extraReceipt=null;extraNotice="";extraReadPhase=extraReadPhase==="running"?"cancelled":"idle";if(menuOpen)extraRefreshTimer.restart()}
     readonly property var bluetoothOwner:menuOpen&&selectedMode==="bluetooth"?(bluetoothSource??Blue.Bluetooth):null
     readonly property var adapter:bluetoothOwner?.defaultAdapter??null
     readonly property var bluetoothAdapters:ReadPolicy.bluetoothAdapters(bluetoothOwner)
@@ -363,8 +365,9 @@ PanelWindow {
             if(action==="read-type"){
                 const requested=root.pendingExtraType,epoch=root.pendingExtraEpoch;root.pendingExtraType="";root.pendingExtraEpoch=-1;
                 if(!root.menuOpen||!root.extraType)return;
-                if(requested!==root.inventoryType||epoch!==root.viewEpoch){extraRefreshTimer.restart();return;}
+                if(requested!==root.inventoryType||epoch!==root.extraReadEpoch){extraRefreshTimer.restart();return;}
                 root.extraReceipt=ok&&result?.type===requested?result:null;
+                root.extraReadPhase=root.extraReceipt?"success":"failure";
                 root.extraNotice=root.extraReceipt?"READ-ONLY NETWORKMANAGER INVENTORY":"INVENTORY UNAVAILABLE // REFRESH";
                 return;
             }
@@ -1183,7 +1186,7 @@ PanelWindow {
                             width:parent.width;visible:!root.hotspotMode;text:root.extraType?(root.lastUsedMode?"ACTUAL USE HISTORY // GEAR WHERE SUPPORTED":root.extraProfileEditable||root.vpnMode?"PROFILE SETTINGS APPLY NEXT CONNECTION // NO ACTIVATION":"INVENTORY ONLY // NO CONNECTION CHANGES"):root.actionNotice||(root.selectedMode==="wifi"&&root.wifiActions?.status?root.wifiActions.status:"")|| (root.selectedMode==="bluetooth"?"ONLY ALREADY-PAIRED DEVICES CAN CONNECT HERE.":"SELECT A NETWORK FOR INFORMATION. CONNECT AND FORGET ARE SEPARATE ACTIONS.")
                             font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap;elide:Text.ElideRight
                         }
-                        ActionButton{repeatArtwork:true;objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!profiles.busy;onTriggered:root.refreshExtraType()}
+                        ActionButton{repeatArtwork:true;repeatLifecycle:({phase:root.extraReadPhase,progress:-1});objectName:"networkExtraRefresh";width:parent.width;height:30;visible:root.extraType&&!root.savedProfilesMode;label:"REFRESH";labelPixelSize:10;accentColor:Colors.yellow;available:!profiles.busy;onTriggered:root.refreshExtraType()}
                         NetworkSettingsModeButton{
                             objectName:"networkSavedProfiles"
                             width:parent.width;height:30;visible:root.selectedMode!=="bluetooth"&&!root.hotspotMode&&!root.savedProfilesMode&&(!root.extraType||root.extraProfileEditable)

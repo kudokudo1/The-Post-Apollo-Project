@@ -33,3 +33,9 @@ Unknown progress is -1. Duplicate begin and stale terminal tokens are refused.
 The helper schedules no work, changes no action/availability, and grants no
 authority. Existing LoadingActionButton/ReloadButton phase bindings continue
 to work. Owner-specific queued/admission/terminal evidence remains mandatory.
+
+## Network and CPU++ owner lifecycles
+
+The shared Repeat lifecycle is bound to the actual receipt, with unknown progress (-1) rather than a timed estimate. Network hotspot reads settle only on the typed list result; inventory mode/read epochs reject stale and wrong-type results (including switching away and back). CPU++ VM and ZRAM observations use existing stdout/exit parse gates; selected ZRAM identity/size and revocation cancel stale reads. Memory refresh observes its actual scanner result. Screen inventory handles verified private output readback and timeout retirement, diagnostic archive tracks list separately from saves, and keyboard config inspection waits for both stdout and exit and accepts only an actual installed/not-installed observation. None of these controls start another service or grant additional permission.
+
+Existing hardware and mouse inventory loading owners remain intact. The CPU++ chassis-wide reload is a distinct combined refresh of shared SystemTelemetry and optional Memory pane; it does not yet have one exact combined completion receipt and is not given a fabricated terminal indicator. Time host status and local Social/ID use their separately owned shared readback lifecycle implementations.

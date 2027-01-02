@@ -46,6 +46,11 @@ Scope {
     property string installedNum: ""
     property string installedCaps: ""
     property bool inspecting: false
+    property string inspectReadPhase: "idle"
+    property bool inspectStreamSeen: false
+    property bool inspectExitSeen: false
+    property bool inspectExitOk: false
+    property string inspectRaw: ""
     property bool applying: false
     property string feedback: "STARTUP POLICY NOT YET INSPECTED"
     readonly property bool profileInstalled:
@@ -130,9 +135,10 @@ Scope {
         return true;
     }
     function inspectHost() {
-        if (inspecting || applying || rememberSyncing)
+        if (inspecting || inspectProcess.running || applying || rememberSyncing)
             return false;
         inspecting = true;
+        inspectReadPhase="running";inspectStreamSeen=false;inspectExitSeen=false;inspectExitOk=false;inspectRaw="";
         hostError = "";
         inspectProcess.exec([
             "python3", "-B", "-I",
@@ -301,15 +307,26 @@ Scope {
         id: inspectProcess
         running: false
         stdout: StdioCollector {
-            onStreamFinished: settings.acceptHostReply(this.text)
-        }
-        onExited: function(code, exitStatus) {
-            settings.inspecting = false;
-            if (code !== 0 && settings.hostStatus !== "unavailable") {
-                settings.hostStatus = "unavailable";
-                settings.hostError = "HOST_INSPECT_FAILED";
+            onStreamFinished: {
+                if(!settings.inspecting)return;
+                settings.inspectRaw=this.text;settings.inspectStreamSeen=true;settings.finishInspect();
             }
         }
+        onExited: function(code, exitStatus) {
+            if(!settings.inspecting)return;
+            settings.inspectExitSeen=true;settings.inspectExitOk=code===0&&exitStatus===0;settings.finishInspect();
+        }
+    }
+    function finishInspect() {
+        if(!inspecting||!inspectStreamSeen||!inspectExitSeen)return;
+        if(inspectExitOk)acceptHostReply(inspectRaw);
+        else{
+            hostStatus="unavailable";
+            hostError="HOST_INSPECT_FAILED";
+        }
+        inspectReadPhase=inspectExitOk&&(hostStatus==="installed"||hostStatus==="not_installed")&&!hostError?"success":"failure";
+        inspectRaw="";
+        inspecting=false;
     }
     Process {
         id: rememberSyncProcess

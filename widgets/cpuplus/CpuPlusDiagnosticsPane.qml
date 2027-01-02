@@ -784,7 +784,7 @@ Column {
             ActionButton {
                 width: Math.max(0,(historyActions.width-historyActions.spacing)/2)
                 height: 26
-                repeatArtwork: true; label: "RELOAD ARCHIVE"
+                repeatArtwork: true; repeatLifecycle: ({phase:CpuPlusDiagnostics.archiveReadPhase,progress:-1}); label: "RELOAD ARCHIVE"
                 available: !CpuPlusDiagnostics.busy && !CpuPlusDiagnostics.archiveBusy
                 onLeftClicked: CpuPlusDiagnostics.loadHistory()
             }

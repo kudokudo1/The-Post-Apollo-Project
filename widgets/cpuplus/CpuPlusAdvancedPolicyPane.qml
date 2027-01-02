@@ -17,6 +17,7 @@ Column {
     }
     property var observation: null
     property string status: "NOT CHECKED"
+    readonly property string readPhase: status === "READING" ? "running" : status === "NOT CHECKED" ? "idle" : observation ? "success" : "failure"
     property bool received: false
     property bool exited: false
     property bool exitOk: false
@@ -110,9 +111,10 @@ Column {
         }
         ActionButton {
             id: refreshButton
+            objectName: "cpuplusAdvancedRefresh"
             width: 76
             height: parent.height
-            repeatArtwork: true; label: "REFRESH"
+            repeatArtwork: true; repeatLifecycle: ({phase:root.readPhase,progress:-1}); label: "REFRESH"
             accentColor: Colors.yellow
             idleFillColor: Colors.yellow
             idleForegroundColor: Colors.magenta

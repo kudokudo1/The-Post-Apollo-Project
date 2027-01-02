@@ -157,12 +157,12 @@ Item {
                 width: parent.width
                 height: 30
                 visible: editor.controller !== null
-                repeatArtwork: true; label: "REFRESH SCREENS"
+                repeatArtwork: true; repeatLifecycle: ({phase:editor.controller?.readPhase??"idle",progress:-1}); label: "REFRESH SCREENS"
                 accentColor: Colors.cyan
-                available: editor.editing
+                available: editor.editing && editor.controller?.readRetiring!==true
                 acceptedButtons: Qt.LeftButton
                 keyboardActivationSignal: "leftClicked"
-                onLeftClicked: if (editor.visible && editor.editing) editor.controller.refresh()
+                onLeftClicked: if (editor.visible && editor.editing && editor.controller?.readRetiring!==true) editor.controller.refresh()
             }
             ComboBox {
                 width: parent.width

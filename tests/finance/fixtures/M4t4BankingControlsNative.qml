@@ -94,7 +94,7 @@ ShellRoot {
                 root.stage++;return;
             case 1:
                 if(!backup.rowsLoaded)return;
-                if(!root.check(backup.rows.length===0,"empty list"))return;
+                if(!root.check(backup.rows.length===0&&backup.readbackPhase==="success","empty list exact readback success"))return;
                 if(!root.click(backup,"CREATE SAVED BACKUP"))return;
                 if(!root.check(backup.armed!==null,"first click arms only"))return;
                 backup.dirty=true;
@@ -164,11 +164,11 @@ ShellRoot {
                 portable.active=true;
                 if(!root.click(backup,"REFRESH BACKUPS"))return;
                 backup.active=false;backup.active=true;
-                if(!root.check(backup.requestBusy&&!backup.refresh(),"no overlapping refresh after reopen"))return;
+                if(!root.check(backup.readbackPhase==="cancelled"&&backup.requestBusy&&!backup.refresh(),"no overlapping refresh after reopen"))return;
                 root.stage++;return;
             case 9:
                 if(backup.requestBusy)return;
-                if(!root.check(!backup.rowsLoaded&&backup.rows.length===0,"old context result discarded"))return;
+                if(!root.check(!backup.rowsLoaded&&backup.rows.length===0&&backup.readbackPhase==="cancelled","old context result discarded"))return;
                 if(!root.click(backup,"REFRESH BACKUPS"))return;
                 root.stage++;return;
             case 10:

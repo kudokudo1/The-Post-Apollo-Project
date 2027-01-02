@@ -19,6 +19,15 @@ Scope {
     property string activeAction: ""
     property string submittedContext: ""
     property bool pendingReload: false
+    // Explicit reload only. A serialized worker and its own validated
+    // result settle this presentation, never the shared write state.
+    property string readbackPhase:"idle"
+    property bool manualReadback:false
+    function cancelReadback() {
+        if (manualReadback) readbackPhase="cancelled";
+        else if (readbackPhase!=="cancelled") readbackPhase="idle";
+        manualReadback=false;
+    }
     signal preferenceLoaded()
     signal preferenceSaved()
     signal preferenceReset()
@@ -35,34 +44,41 @@ Scope {
         message="RESERVE PREFERENCE NOT LOADED";
     }
     onContextIdChanged: {
+        cancelReadback();
         clearView();
         if (monitoring) refresh();
     }
     onMonitoringChanged: {
+        cancelReadback();
         if (monitoring) refresh();
         else clearView();
     }
     Component.onCompleted: {
         if (monitoring) refresh();
     }
-    function refresh() {
+    function refresh(explicitReadback=false) {
+        if (explicitReadback && (activeAction!=="" || worker.running)) return false;
         if (!monitoring || !validContext()) return false;
         marginPercent=100;
         savedOnDisk=false;
         revision=0;
-        if (worker.running || state==="pending" || state==="loading") {
+        if (worker.running || activeAction!=="" || state==="pending" || state==="loading") {
+            if (explicitReadback) return false;
             pendingReload=true;
             state="loading";
             message="WAITING FOR SELECTED CONTEXT";
             return false;
         }
-        return invoke({action:"list",contextId:contextId});
+        return invoke({action:"list",contextId:contextId},explicitReadback);
     }
-    function invoke(command) {
-        if (!monitoring || !validContext() || worker.running
+    function invoke(command,explicitReadback=false) {
+        if (!monitoring || !validContext() || worker.running || activeAction!==""
                 || state==="loading" || state==="pending") return false;
         submittedContext=contextId;
         activeAction=command.action;
+        manualReadback=explicitReadback && command.action==="list";
+        if (manualReadback) readbackPhase="running";
+        else if (command.action!=="list") readbackPhase="idle";
         output="";
         inputFrame=JSON.stringify(command)+"\n";
         state=command.action==="list"?"loading":"pending";
@@ -110,7 +126,8 @@ Scope {
         onExited: function(exitCode,exitStatus) {
             Qt.callLater(function() {
                 const same=store.monitoring
-                    && store.submittedContext===store.contextId;
+                    && store.submittedContext===store.contextId
+                    && !(store.activeAction==="list" && store.pendingReload);
                 let accepted=false;
                 if(exitCode===0 && same && store.output) {
                     try {
@@ -148,6 +165,11 @@ Scope {
                     // Do not silently overwrite or fall back to a saved guess.
                     store.revision=0;
                     store.preferenceUnavailable();
+                }
+                if (store.manualReadback) {
+                    store.readbackPhase=same && !store.pendingReload
+                        ? (accepted?"success":"failure") : "cancelled";
+                    store.manualReadback=false;
                 }
                 store.output="";
                 store.activeAction="";

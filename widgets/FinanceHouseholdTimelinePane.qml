@@ -268,6 +268,7 @@ Item {
                 width: Math.max(116,(preferenceActions.width-10)/3)
                 height: 29
                 repeatArtwork: true; label: "REFRESH SAVED"
+                repeatLifecycle: ({phase:reservePreferenceStore.readbackPhase,progress:-1})
                 labelPixelSize: 9
                 available: !["loading","pending"].includes(reservePreferenceStore.state)
                     && timeline.active
@@ -275,7 +276,7 @@ Item {
                 onLeftClicked: {
                     timeline.armedPreferenceReset=false;
                     timeline.reserveMarginPercent=100;
-                    reservePreferenceStore.refresh();
+                    reservePreferenceStore.refresh(true);
                 }
             }
         }
